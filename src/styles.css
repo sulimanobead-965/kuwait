@@ -1110,3 +1110,240 @@ body {
   white-space: nowrap;
   overflow-wrap: normal;
 }
+
+/* ============================================================ navy theme
+ * Deep navy glossy buttons with a light ring, white icons and text; the active
+ * button turns green; light panels with navy edges; glass chips over the map. */
+:root {
+  --nv-hi: #2f73c4;
+  --nv-mid: #174c8f;
+  --nv-lo: #0b2b57;
+  --nv-ink: #071a36;
+  --nv-ring: rgb(170 210 245 / 0.75);
+  --nv-on-hi: #6be27a;
+  --nv-on-mid: #2fae4b;
+  --nv-on-lo: #167a32;
+  --color-sc-mint: #edf4fb;
+  --color-sc-ink: #0a1f3d;
+}
+
+.sc-round,
+.sc-menu,
+.sc-x {
+  border: 2px solid var(--nv-ink);
+  color: #fff;
+  background: radial-gradient(120% 100% at 50% 0%, var(--nv-hi), var(--nv-mid) 48%, var(--nv-lo));
+  box-shadow:
+    inset 0 0 0 2px var(--nv-ring),
+    inset 0 2px 0 rgb(255 255 255 / 0.35),
+    0 3px 8px rgb(4 16 36 / 0.45);
+  text-shadow: 0 1px 1px rgb(4 16 36 / 0.6);
+}
+
+.sc-menu {
+  border-radius: 1.1rem;
+}
+
+.sc-round svg,
+.sc-menu svg {
+  filter: drop-shadow(0 1px 1px rgb(4 16 36 / 0.5));
+}
+
+.sc-on,
+.sc-menu.sc-on,
+.sc-round.sc-on {
+  background: radial-gradient(120% 100% at 50% 0%, var(--nv-on-hi), var(--nv-on-mid) 50%, var(--nv-on-lo));
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 2px rgb(200 255 205 / 0.7),
+    inset 0 2px 0 rgb(255 255 255 / 0.4),
+    0 3px 10px rgb(10 60 25 / 0.45);
+  text-shadow: 0 1px 1px rgb(5 40 15 / 0.6);
+}
+
+.sc-choice {
+  border: 2px solid var(--nv-ink);
+  background: radial-gradient(120% 100% at 50% 0%, var(--nv-hi), var(--nv-mid) 48%, var(--nv-lo));
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 2px var(--nv-ring),
+    0 2px 6px rgb(4 16 36 / 0.35);
+}
+
+/* Bottom bar: big rounded tabs with the icon over the label. */
+.sc-tab {
+  display: flex;
+  min-height: 3.6rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  border-radius: 1.2rem;
+  font-size: 0.85rem;
+}
+
+.sc-tab-icon {
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.sc-x {
+  border-radius: 999px;
+}
+
+.sc-panel {
+  border: 2px solid var(--nv-lo);
+  border-radius: 1.1rem;
+  background: color-mix(in srgb, #f6f9fd 96%, transparent);
+  color: var(--color-sc-ink);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.8),
+    0 14px 34px rgb(4 16 36 / 0.4);
+}
+
+.sc-title {
+  border-radius: 0.8rem;
+  background: radial-gradient(120% 100% at 50% 0%, var(--nv-hi), var(--nv-mid) 50%, var(--nv-lo));
+  color: #fff;
+}
+
+.sc-lcd {
+  border: 2px solid color-mix(in srgb, var(--nv-lo) 70%, transparent);
+  background: #fff;
+  color: var(--color-sc-ink);
+}
+
+.sc-textbtn {
+  border: 2px solid var(--nv-mid);
+  background: #fff;
+  color: var(--nv-lo);
+}
+
+.sc-status {
+  background: linear-gradient(180deg, #154a8a, #0a2550 55%, #061733);
+  border-top: 2px solid rgb(170 210 245 / 0.55);
+  box-shadow: 0 -6px 18px rgb(4 16 36 / 0.35);
+}
+
+/* The status chips under the tabs: glass on navy. */
+.hud-status .sc-lcd {
+  border: 1.5px solid rgb(170 210 245 / 0.6);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.sc-ticker {
+  background: #061733;
+  color: #ffd75e;
+}
+
+.sc-round:focus-visible,
+.sc-menu:focus-visible,
+.sc-x:focus-visible,
+.sc-textbtn:focus-visible {
+  outline: 2px solid #9fd4ff;
+}
+
+/* Glass over the map: the governor card, the demand meter, small pills. */
+.nv-glass {
+  border: 1.5px solid rgb(170 210 245 / 0.7);
+  background: linear-gradient(180deg, rgb(20 66 125 / 0.92), rgb(7 26 54 / 0.92));
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(4 16 36 / 0.4);
+  backdrop-filter: blur(6px);
+}
+
+.district-focus,
+.view-3d-badge,
+.graphics-note {
+  border: 1.5px solid rgb(170 210 245 / 0.7);
+  background: linear-gradient(180deg, rgb(20 66 125 / 0.92), rgb(7 26 54 / 0.92));
+  color: #fff;
+  box-shadow: 0 3px 10px rgb(4 16 36 / 0.4);
+}
+
+.more-item {
+  border: 2px solid var(--nv-mid);
+  border-radius: 0.9rem;
+  background: #fff;
+  color: var(--nv-lo);
+  box-shadow: 0 2px 6px rgb(4 16 36 / 0.15);
+}
+
+.more-item:active {
+  background: #d9ebff;
+}
+
+/* The tutorial: a white card, a green step tag, a friendly guide. */
+.tutorial-card {
+  border-radius: 1.3rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.tut-tag {
+  display: inline-block;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--nv-on-mid), var(--nv-on-lo));
+  color: #fff;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.tut-guide {
+  display: grid;
+  flex-shrink: 0;
+  height: 3.4rem;
+  width: 3.4rem;
+  place-items: center;
+  border-radius: 999px;
+  border: 3px solid var(--nv-on-mid);
+  background: radial-gradient(circle at 50% 35%, #ffffff, #dcecff);
+  font-size: 1.9rem;
+  box-shadow: 0 3px 8px rgb(4 16 36 / 0.25);
+}
+
+.tut-primary {
+  border-radius: 999px;
+  border: 2px solid var(--nv-on-lo);
+  background: linear-gradient(180deg, var(--nv-on-hi), var(--nv-on-mid) 55%, var(--nv-on-lo));
+  color: #fff;
+  font-weight: 800;
+  padding: 0.5rem 1rem;
+  text-shadow: 0 1px 1px rgb(5 40 15 / 0.5);
+}
+
+.tut-secondary {
+  border-radius: 999px;
+  border: 2px solid var(--nv-mid);
+  background: #fff;
+  color: var(--nv-lo);
+  font-weight: 800;
+  padding: 0.5rem 1rem;
+}
+
+@keyframes tut-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(107 226 122 / 0.95);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgb(107 226 122 / 0);
+  }
+}
+
+/* Phones: the taller tab bar leaves less map height; the side buttons shrink a bit
+ * so the demand meter stays in view. */
+@media (max-height: 900px) {
+  .hud-tools .sc-round,
+  .hud-left .sc-round {
+    height: 2.45rem;
+    width: 2.45rem;
+  }
+
+  .sc-tab {
+    min-height: 3.2rem;
+    font-size: 0.8rem;
+  }
+}

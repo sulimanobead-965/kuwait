@@ -593,20 +593,45 @@ export function createPlaceLabels() {
     const font = `bold ${px}px "Noto Kufi Arabic", "Noto Sans Arabic", sans-serif`;
     const ctx = canvas.getContext("2d")!;
     ctx.font = font;
-    const width = Math.ceil(ctx.measureText(name).width + px * 0.9);
+    const width = Math.ceil(ctx.measureText(name).width + px * 1.6);
     canvas.width = Math.min(1024, width);
-    canvas.height = Math.ceil(px * 1.9);
+    canvas.height = Math.ceil(px * 2.1);
+    const water = place.name === "جون الكويت";
+    // A navy pill with a light rim and white text (water names: a pale sea pill).
+    const pad = px * 0.18;
+    const w = canvas.width - pad * 2,
+      h = canvas.height - pad * 2,
+      r = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(pad + r, pad);
+    ctx.lineTo(pad + w - r, pad);
+    ctx.arc(pad + w - r, pad + r, r, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(pad + r, pad + h);
+    ctx.arc(pad + r, pad + r, r, Math.PI / 2, (Math.PI * 3) / 2);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(0, pad, 0, pad + h);
+    if (water) {
+      g.addColorStop(0, "rgba(230, 246, 252, 0.92)");
+      g.addColorStop(1, "rgba(180, 222, 240, 0.92)");
+    } else {
+      g.addColorStop(0, "rgba(28, 82, 150, 0.95)");
+      g.addColorStop(1, "rgba(8, 30, 62, 0.95)");
+    }
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.lineWidth = px * 0.09;
+    ctx.strokeStyle = water ? "rgba(20, 90, 120, 0.8)" : "rgba(175, 214, 247, 0.9)";
+    ctx.stroke();
     ctx.font = font;
     ctx.direction = rtl ? "rtl" : "ltr";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = px * 0.22;
-    const water = place.name === "جون الكويت";
-    ctx.strokeStyle = water ? "rgba(18, 74, 86, 0.75)" : "rgba(250, 243, 226, 0.92)";
-    ctx.fillStyle = water ? "#eaf6f4" : "#173c40";
-    ctx.strokeText(name, canvas.width / 2, canvas.height / 2);
-    ctx.fillText(name, canvas.width / 2, canvas.height / 2);
+    ctx.fillStyle = water ? "#0e4a5e" : "#ffffff";
+    ctx.shadowColor = water ? "transparent" : "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = px * 0.08;
+    ctx.shadowOffsetY = px * 0.04;
+    ctx.fillText(name, canvas.width / 2, canvas.height / 2 + px * 0.06);
+    ctx.shadowColor = "transparent";
   };
   const canvases: [HTMLCanvasElement, Place, THREE.CanvasTexture, THREE.Sprite][] = [];
   for (const place of PLACES) {

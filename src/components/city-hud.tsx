@@ -33,6 +33,9 @@ import {
   RotateCw,
   Navigation2,
   Banknote,
+  Wallet,
+  Globe2,
+  Map as MapIcon,
 } from "lucide-react";
 import { CATALOG, kindsIn, maxLevelOf, ROAD_COST, type Category, type Kind } from "@/game/catalog";
 import {
@@ -756,7 +759,7 @@ export function CityHud({
             type="button"
             data-testid="rank"
             onClick={() => togglePanel("advisors")}
-            className="hud-badge pointer-events-auto absolute left-2 top-0 mt-2 flex flex-col items-start rounded-md bg-sc-ink/85 px-2 py-1 text-start text-sc-mint"
+            className="hud-badge nv-glass pointer-events-auto absolute left-2 top-0 mt-2 flex flex-col items-start rounded-2xl px-2.5 py-1.5 text-start text-white"
             dir={dir}
           >
             <span className="flex items-center gap-1.5 text-sm font-extrabold">
@@ -1246,13 +1249,14 @@ export function CityHud({
                 tut="menu-budget"
                 testid="menu-budget"
                 onClick={() => togglePanel("budget")}
+                icon={<Wallet size={20} />}
               >
                 {t("الميزانية")}
               </Menu>
-              <Menu on={inGroup(panel, 3)} testid="menu-companies" onClick={() => togglePanel("companies")}>
+              <Menu on={inGroup(panel, 3)} testid="menu-companies" onClick={() => togglePanel("companies")} icon={<Globe2 size={20} />}>
                 {t("الاستثمار")}
               </Menu>
-              <Menu on={inGroup(panel, 1)} testid="menu-board" onClick={() => togglePanel("board")}>
+              <Menu on={inGroup(panel, 1)} testid="menu-board" onClick={() => togglePanel("board")} icon={<Landmark size={20} />}>
                 {t("المجلس")}
               </Menu>
               {stored > 0 ? (
@@ -1268,7 +1272,7 @@ export function CityHud({
                   <Banknote size={24} strokeWidth={2.4} aria-hidden="true" />
                 </button>
               ) : null}
-              <Menu on={more} testid="menu-more" onClick={() => setMore((m) => !m)}>
+              <Menu on={more} testid="menu-more" onClick={() => setMore((m) => !m)} icon={<MapIcon size={20} />}>
                 {t("المزيد")}
               </Menu>
             </div>
@@ -2257,7 +2261,7 @@ function Disasters({
 function Rci({ r, c, i }: { r: number; c: number; i: number }) {
   return (
     <div
-      className="mt-1 flex gap-1 rounded-md bg-sc-ink px-1 py-1"
+      className="nv-glass mt-1 flex gap-1 rounded-xl px-1.5 py-1"
       aria-label={t("طلب السكن والتجارة والصناعة")}
       dir="ltr"
     >
@@ -2273,8 +2277,8 @@ function Meter({ label, value, tone }: { label: string; value: number; tone: str
   const h = Math.round((Math.abs(value) / 100) * 50);
   return (
     <div className="flex flex-col items-center">
-      <span className="text-xs font-extrabold text-sc-lime">{label}</span>
-      <div className="relative h-16 w-3 overflow-hidden rounded-full bg-sc-bar">
+      <span className="text-xs font-extrabold text-white">{label}</span>
+      <div className="relative h-16 w-3 overflow-hidden rounded-full bg-black/40">
         <div
           className={`absolute inset-x-0 ${tone}`}
           style={{ height: `${h}%`, top: up ? `${50 - h}%` : "50%" }}
@@ -2320,12 +2324,15 @@ function Menu({
   children,
   testid,
   tut,
+  icon,
 }: {
   on?: boolean;
   onClick: () => void;
   children: ReactNode;
   testid?: string;
   tut?: string;
+  /** Shown above the label (the bottom bar's big buttons). */
+  icon?: ReactNode;
 }) {
   return (
     <button
@@ -2334,8 +2341,9 @@ function Menu({
       data-tut={tut}
       aria-pressed={on}
       onClick={onClick}
-      className={`sc-menu min-w-0 flex-1 px-1 leading-tight ${on ? "sc-on" : ""}`}
+      className={`sc-menu min-w-0 flex-1 px-1 leading-tight ${icon ? "sc-tab" : ""} ${on ? "sc-on" : ""}`}
     >
+      {icon && <span className="sc-tab-icon" aria-hidden="true">{icon}</span>}
       <span className="block truncate">{children}</span>
     </button>
   );

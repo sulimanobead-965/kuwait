@@ -144,7 +144,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "72";
+export const GAME_VERSION = "73";
 
 export function MoreSheet({
   snap,
@@ -1386,15 +1386,22 @@ export function TutorialCard({ step, onSkip }: { step: number; onSkip: () => voi
   if (!item || hidden) return null;
   return (
     <div className="tutorial-card sc-panel pointer-events-auto" dir={dirOf()} data-testid="tutorial">
-      <p className="text-xs font-bold text-sc-leaf">
-        {t("تعلّم اللعب")} · {step + 1}/{TUTORIAL.length}
-      </p>
-      <p className="mt-1 text-sm font-extrabold leading-relaxed">{t(item.text)}</p>
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <span className="tut-tag">
+            {t("تعلّم اللعب")} · {step + 1}/{TUTORIAL.length}
+          </span>
+          <p className="mt-1.5 text-sm font-extrabold leading-relaxed">{t(item.text)}</p>
+        </div>
+        <span className="tut-guide self-center" aria-hidden="true">
+          🤖
+        </span>
+      </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className="sc-textbtn text-xs" onClick={() => setHidden(true)}>
+        <button type="button" className="tut-primary flex-1 text-xs" onClick={() => setHidden(true)}>
           {t("إخفاء مؤقت")}
         </button>
-        <button type="button" className="sc-textbtn text-xs" onClick={onSkip}>
+        <button type="button" className="tut-secondary flex-1 text-xs" onClick={onSkip}>
           {t("تخطَّ الشرح")}
         </button>
       </div>
