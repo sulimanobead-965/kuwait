@@ -5,6 +5,7 @@ import { CAMERA_PITCH_DEGREES, CELL_SIZE, LAND_HEIGHT, cellWorld } from "./camer
 import { PALETTE as P } from "./palette.ts";
 import { roadIsSchematic, type Sim } from "../sim.ts";
 import { roadMarkingsAt } from "./road-markings.ts";
+import { beachHeight, coastAt, coastField, COAST_SOLID } from "./coast.ts";
 import { districtById, sectorAt } from "../districts.ts";
 import { lonLatToCell, PLACES, type Place } from "../places.ts";
 import { getLang, t } from "../../i18n/index.ts";
@@ -125,40 +126,51 @@ function buildBoxes(batch: BoxBatch) {
 /** Terrain is split into squares of this many cells, so off-screen land is skipped. */
 const TERRAIN_CHUNK = 64;
 
+/** The beach surface of one terrain chunk: a grid of shared corners per coast cell. */
+class Beach {
+  pos: number[] = [];
+  col: number[] = [];
+  idx: number[] = [];
+  build() {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.col), 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array((this.pos.length / 3) * 2), 2));
+    geo.setIndex(new THREE.BufferAttribute(Uint32Array.from(this.idx), 1));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    return geo;
+  }
+}
+
 /** Desert sand, warm and slightly varied (the shader adds the fine detail). */
 const DESERT_TONES = ["#d6b17a", "#d2ac74", "#d9b680", "#cfa86f"];
 
 export function createTerrain() {
-  // One batch of land boxes and one of shore walls per chunk.
-  const chunks = new Map<number, { tiles: BoxBatch; coast: BoxBatch }>();
+  // Per chunk: land boxes inland, and the smooth beach surface along the coast.
+  const chunks = new Map<number, { tiles: BoxBatch; beach: Beach }>();
   const chunkOf = (c: number, r: number) => {
     const id = Math.floor(r / TERRAIN_CHUNK) * 1000 + Math.floor(c / TERRAIN_CHUNK);
     let ch = chunks.get(id);
-    if (!ch) chunks.set(id, (ch = { tiles: [], coast: [] }));
+    if (!ch) chunks.set(id, (ch = { tiles: [], beach: new Beach() }));
     return ch;
   };
+  const F = coastField();
+  const solid = (c: number, r: number) => F[r * COLS + c]! >= COAST_SOLID;
   for (let r = 0; r < ROWS; r += 1) {
     let c = 0;
     while (c < COLS) {
-      if (!LAND[r]![c]) {
+      // Land near the sea is drawn by the beach surface below.
+      if (!LAND[r]![c] || !solid(c, r)) {
         c += 1;
         continue;
       }
       const start = c;
       const kind = LAND[r]![c];
       const block = Math.floor(start / TERRAIN_CHUNK);
-      const { tiles, coast } = chunkOf(start, r);
-      let shore = false;
+      const { tiles } = chunkOf(start, r);
       // A run stops at the edge of its chunk.
-      while (c < COLS && LAND[r]![c] === kind && Math.floor(c / TERRAIN_CHUNK) === block) {
-        shore ||= [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ].some(([dc, dr]) => LAND[r + dr!]?.[c + dc!] === 0);
-        c += 1;
-      }
+      while (c < COLS && LAND[r]![c] === kind && solid(c, r) && Math.floor(c / TERRAIN_CHUNK) === block) c += 1;
       const a = cellWorld(start, r);
       const b = cellWorld(c - 1, r);
       const width = b.x - a.x + CELL_SIZE * 0.997;
@@ -170,42 +182,54 @@ export function createTerrain() {
         width,
         LAND_HEIGHT,
         CELL_SIZE * 0.997,
-        // Land across the border is a darker, greyer desert; beaches are pale dry
-        // sand; the desert varies a little from strip to strip (the shader adds the
-        // patches, pebbles and shrubs).
+        // Land across the border is a darker, greyer desert; one even sand tone here
+        // (stripes by row looked artificial; the shader adds patches and pebbles).
         kind === 2
           ? (start + r) % 2 === 0
             ? "#b3a588"
             : "#afa184"
-          : shore
-            ? "#e6cc98"
-            : DESERT_TONES[(start * 7 + r * 13) % DESERT_TONES.length]!,
+          : DESERT_TONES[0]!,
       );
-      for (let col = start; col < c; col += 1) {
-        const at = cellWorld(col, r);
-        for (const [dc, dr] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ] as const) {
-          if (LAND[r + dr]?.[col + dc] !== 0) continue;
-          // A beach: a strip of wet sand stepping down from the land into the sea.
-          const out = CELL_SIZE * 0.5;
-          addBox(
-            coast,
-            at.x + dc * (CELL_SIZE * 0.5 + out / 2),
-            -0.06,
-            at.z + dr * (CELL_SIZE * 0.5 + out / 2),
-            dc ? out : CELL_SIZE,
-            0.36,
-            dr ? out : CELL_SIZE,
-            "#c9a970",
-          );
-        }
-      }
     }
   }
+  // The beach: a smooth surface over every cell where land meets sea, its height and
+  // colour from the blurred land field (dry sand on top, wet sand down the slope).
+  const SUB = 2;
+  const dry = new THREE.Color("#e8d2a0"),
+    wet = new THREE.Color("#c7a56d"),
+    desert = new THREE.Color(DESERT_TONES[0]!),
+    tmp = new THREE.Color();
+  const colorAt = (f: number) => {
+    if (f >= 0.8) return tmp.copy(desert);
+    if (f >= 0.6) return tmp.copy(dry).lerp(desert, (f - 0.6) / 0.2);
+    if (f >= 0.45) return tmp.copy(dry);
+    return tmp.copy(wet).lerp(dry, Math.max(0, (f - 0.3) / 0.15));
+  };
+  for (let r = 0; r < ROWS; r += 1)
+    for (let c = 0; c < COLS; c += 1) {
+      const f0 = F[r * COLS + c]!;
+      if (f0 >= COAST_SOLID && LAND[r]![c]) continue;
+      // Deep under the water line: nothing to see.
+      if (f0 < 0.12 && coastAt(c - 0.5, r - 0.5) < 0.2 && coastAt(c + 0.5, r + 0.5) < 0.2 && coastAt(c + 0.5, r - 0.5) < 0.2 && coastAt(c - 0.5, r + 0.5) < 0.2) continue;
+      const { beach } = chunkOf(c, r);
+      const base = beach.pos.length / 3;
+      for (let j = 0; j <= SUB; j += 1)
+        for (let i = 0; i <= SUB; i += 1) {
+          const cc = c - 0.5 + i / SUB,
+            rr = r - 0.5 + j / SUB;
+          const f = coastAt(cc, rr);
+          const at = cellWorld(cc, rr);
+          const col = colorAt(f);
+          beach.pos.push(at.x, beachHeight(f), at.z);
+          beach.col.push(col.r, col.g, col.b);
+        }
+      for (let j = 0; j < SUB; j += 1)
+        for (let i = 0; i < SUB; i += 1) {
+          const v = base + j * (SUB + 1) + i;
+          // Counter-clockwise seen from above (+z is "down" the rows).
+          beach.idx.push(v, v + SUB + 1, v + 1, v + 1, v + SUB + 1, v + SUB + 2);
+        }
+    }
   const group = new THREE.Group();
   // Flat, matte ground: Lambert shading looks the same here and is much cheaper per
   // pixel than the physically based material, and land fills most of the screen.
@@ -250,15 +274,16 @@ export function createTerrain() {
   // Separate meshes per chunk: the camera only draws the chunks it can see, and
   // the shadow pass only those near the player. The low shore walls cast no shadow
   // worth its cost.
-  for (const { tiles, coast } of chunks.values()) {
+  for (const { tiles, beach } of chunks.values()) {
     if (tiles.length) {
       const land = new THREE.Mesh(buildBoxes(tiles), material);
       land.receiveShadow = true;
       land.name = "land";
       group.add(land);
     }
-    if (coast.length) {
-      const shore = new THREE.Mesh(buildBoxes(coast), material);
+    if (beach.pos.length) {
+      const geo = beach.build();
+      const shore = new THREE.Mesh(geo, material);
       shore.receiveShadow = true;
       shore.name = "shore";
       group.add(shore);
@@ -457,6 +482,21 @@ class Surface {
     for (const p of pts) {
       this.pos.push(p[0], y, p[1]);
       this.col.push(tone.r, tone.g, tone.b);
+    }
+  }
+  /** A sloped quad with its own heights and colours at each corner (upward facing). */
+  quad(...q: { x: number; y: number; z: number; col: THREE.Color }[]) {
+    const [a, b, c, d] = q as [typeof q[0], typeof q[0], typeof q[0], typeof q[0]];
+    for (const [p, r, t] of [
+      [a, b, c],
+      [a, c, d],
+    ] as const) {
+      const cross = (r.x - p.x) * (t.z - p.z) - (r.z - p.z) * (t.x - p.x);
+      const tri = cross > 0 ? [p, t, r] : [p, r, t];
+      for (const v of tri) {
+        this.pos.push(v.x, v.y, v.z);
+        this.col.push(v.col.r, v.col.g, v.col.b);
+      }
     }
   }
   /** A ribbon along a polyline, from each point to its offset point. */
@@ -731,9 +771,56 @@ export const HIGHWAY_WIDTH = CELL_SIZE * 1.35;
  * light kerbs, white edge lines and a dashed centre line, a little above the grid
  * roads so side streets join under it.
  */
-export function createHighways(paths: readonly (readonly [number, number])[][]) {
+export function createHighways(input: readonly (readonly [number, number])[][]) {
   const surf = new Surface();
   const W = HIGHWAY_WIDTH;
+  // Keep only stretches whose whole width (and kerbs) stands on firm land.
+  const half = (W / 2 + 0.3) / CELL_SIZE;
+  const onLand = (path: readonly (readonly [number, number])[], i: number) => {
+    const [c, r] = path[i]!;
+    const a = path[Math.max(0, i - 1)]!,
+      b = path[Math.min(path.length - 1, i + 1)]!;
+    let dc = b[0] - a[0],
+      dr = b[1] - a[1];
+    const len = Math.hypot(dc, dr) || 1;
+    dc /= len;
+    dr /= len;
+    return coastAt(c, r) >= 0.7 && coastAt(c - dr * half, r + dc * half) >= 0.62 && coastAt(c + dr * half, r - dc * half) >= 0.62;
+  };
+  const paths: (readonly [number, number])[][] = [];
+  for (const path of input) {
+    // Resample long straight runs so the land check sees the whole length.
+    const dense: [number, number][] = [];
+    for (let i = 0; i + 1 < path.length; i += 1) {
+      const [c0, r0] = path[i]!,
+        [c1, r1] = path[i + 1]!;
+      const n = Math.max(1, Math.ceil(Math.hypot(c1 - c0, r1 - r0) / 0.5));
+      for (let k = 0; k < n; k += 1) dense.push([c0 + ((c1 - c0) * k) / n, r0 + ((r1 - r0) * k) / n]);
+    }
+    dense.push([...path[path.length - 1]!] as [number, number]);
+    // Straight stretches need only their ends.
+    const thin = (pts: [number, number][]) => {
+      const res: [number, number][] = [pts[0]!];
+      for (let i = 1; i + 1 < pts.length; i += 1) {
+        const a = res[res.length - 1]!,
+          b = pts[i]!,
+          c = pts[i + 1]!;
+        const turn = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+        if (Math.min(turn, Math.PI * 2 - turn) > 0.035 || Math.hypot(b[0] - a[0], b[1] - a[1]) > 40) res.push(b);
+      }
+      res.push(pts[pts.length - 1]!);
+      return res;
+    };
+    let cur: [number, number][] = [];
+    for (let i = 0; i < dense.length; i += 1) {
+      if (onLand(dense, i)) cur.push(dense[i]!);
+      else {
+        if (cur.length > 2) paths.push(thin(cur));
+        cur = [];
+      }
+    }
+    if (cur.length > 2) paths.push(thin(cur));
+  }
   const y = ROAD_TOP + 0.003;
   const offset = (pts: { x: number; z: number }[], d: number): [number, number][] =>
     pts.map((p, i) => {

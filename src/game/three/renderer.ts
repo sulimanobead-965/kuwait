@@ -21,6 +21,7 @@ import {
 } from "./camera.ts";
 import { lightingAt, type DayMode } from "./day-night.ts";
 import { createSea } from "./sea.ts";
+import { coastAt } from "./coast.ts";
 import { BuildingBatch, buildingModel, modelHeight, type Detail } from "./models.ts";
 import { createSiteObject, disposeSiteObject, updateSiteObject, type SiteObject } from "./construction.ts";
 import { progressOf } from "../developments.ts";
@@ -1267,6 +1268,8 @@ export class CityWorld {
         this.highwayMesh.name = "highways";
         this.scene.add(this.highwayMesh);
       }
+      // Palms are placed around the highways: place them again now.
+      this.refreshPalms(sim);
     }
     const roads = sim.roads;
     const n = roads.length;
@@ -1760,7 +1763,9 @@ export class CityWorld {
     const free = (x: number, z: number) => {
       const cell = worldCell(x, z);
       const k = `${cell.c},${cell.r}`;
-      return LAND[cell.r]?.[cell.c] === 1 && !this.roadSet.has(k) && !lots.has(k) && clearOfHighways(x, z);
+      // Firm ground only: not the beach slope or the shallows (coast.ts).
+      const firm = coastAt(x / CELL_SIZE + COLS / 2 - 0.5, z / CELL_SIZE + ROWS / 2 - 0.5) >= 0.75;
+      return firm && LAND[cell.r]?.[cell.c] === 1 && !this.roadSet.has(k) && !lots.has(k) && clearOfHighways(x, z);
     };
     const put = (x: number, z: number) => {
       matrix.makeTranslation(x, LAND_HEIGHT, z);

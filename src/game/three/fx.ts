@@ -358,7 +358,7 @@ export class CityFx {
   });
   private hazeColor = new THREE.Color();
   private birds: THREE.InstancedMesh;
-  private birdMaterial = new THREE.MeshBasicMaterial({ color: "#26363a", side: THREE.DoubleSide });
+  private birdMaterial = new THREE.MeshBasicMaterial({ color: "#f3f5f4", side: THREE.DoubleSide });
   private flocks: Flock[] = [];
   private seaCells: number[] = [];
   private flocksPlaced = false;
@@ -927,7 +927,8 @@ export class CityFx {
       this.placeFlocks(input, true);
     } else this.placeFlocks(input, false);
     // Slightly larger birds when zoomed out so they stay a readable few pixels.
-    const size = 1.25 * THREE.MathUtils.clamp(input.viewHeight / 40, 1, 1.7);
+    // White gulls, small (dark, large shapes read as spikes over the water).
+    const size = 0.65 * THREE.MathUtils.clamp(input.viewHeight / 40, 1, 1.7);
     let n = 0;
     for (let f = 0; f < this.flocks.length; f += 1) {
       const flock = this.flocks[f]!;

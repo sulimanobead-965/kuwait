@@ -5,31 +5,36 @@
  * nearest land (worked out once from the map into a small texture).
  */
 import * as THREE from "three";
-import { COLS, LAND, ROWS } from "../land.ts";
+import { COLS, ROWS } from "../land.ts";
+import { coastAt, SHORE_F } from "./coast.ts";
 import { CELL_SIZE } from "./camera.ts";
 
 /** Distance to land is kept up to this many cells (open sea beyond). */
 const MAX_DIST = 40;
 
 function distanceTexture() {
-  // Two-pass chamfer distance (3-4 weights): exact enough, and no queue to overflow.
-  const dist = new Float32Array(COLS * ROWS);
-  for (let r = 0; r < ROWS; r += 1)
-    for (let c = 0; c < COLS; c += 1) dist[r * COLS + c] = LAND[r]?.[c] ? 0 : 1e6;
-  const at = (c: number, r: number) => (c < 0 || r < 0 || c >= COLS || r >= ROWS ? 1e6 : dist[r * COLS + c]!);
-  for (let r = 0; r < ROWS; r += 1)
-    for (let c = 0; c < COLS; c += 1) {
-      const i = r * COLS + c;
-      dist[i] = Math.min(dist[i]!, at(c - 1, r) + 1, at(c, r - 1) + 1, at(c - 1, r - 1) + 1.414, at(c + 1, r - 1) + 1.414);
+  // Twice the map's resolution, measured from the smooth shoreline (coast.ts), so the
+  // shallows and the foam follow the flowing beach rather than the square cells.
+  const W = COLS * 2,
+    H = ROWS * 2;
+  const dist = new Float32Array(W * H);
+  for (let y = 0; y < H; y += 1)
+    for (let x = 0; x < W; x += 1) dist[y * W + x] = coastAt((x + 0.5) / 2 - 0.5, (y + 0.5) / 2 - 0.5) >= SHORE_F ? 0 : 1e6;
+  // Two-pass chamfer distance, in half cells.
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 1e6 : dist[y * W + x]!);
+  for (let y = 0; y < H; y += 1)
+    for (let x = 0; x < W; x += 1) {
+      const i = y * W + x;
+      dist[i] = Math.min(dist[i]!, at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.414, at(x + 1, y - 1) + 1.414);
     }
-  for (let r = ROWS - 1; r >= 0; r -= 1)
-    for (let c = COLS - 1; c >= 0; c -= 1) {
-      const i = r * COLS + c;
-      dist[i] = Math.min(dist[i]!, at(c + 1, r) + 1, at(c, r + 1) + 1, at(c + 1, r + 1) + 1.414, at(c - 1, r + 1) + 1.414);
+  for (let y = H - 1; y >= 0; y -= 1)
+    for (let x = W - 1; x >= 0; x -= 1) {
+      const i = y * W + x;
+      dist[i] = Math.min(dist[i]!, at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.414, at(x - 1, y + 1) + 1.414);
     }
-  const data = new Uint8Array(COLS * ROWS);
-  for (let i = 0; i < data.length; i += 1) data[i] = Math.round((Math.min(MAX_DIST, dist[i]!) / MAX_DIST) * 255);
-  const tex = new THREE.DataTexture(data, COLS, ROWS, THREE.RedFormat, THREE.UnsignedByteType);
+  const data = new Uint8Array(W * H);
+  for (let i = 0; i < data.length; i += 1) data[i] = Math.round((Math.min(MAX_DIST, dist[i]! / 2) / MAX_DIST) * 255);
+  const tex = new THREE.DataTexture(data, W, H, THREE.RedFormat, THREE.UnsignedByteType);
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
