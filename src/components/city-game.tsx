@@ -106,6 +106,7 @@ declare global {
       place: (kind: string, c: number, r: number) => string;
       road: (c: number, r: number) => string;
       coins: () => number;
+      focus: (c: number, r: number, height?: number) => void;
       grant?: (amount: number, days?: number) => void;
       pop: () => number;
       started: () => void;
@@ -617,6 +618,10 @@ export function CityGame() {
         return act.fresh ? "ok" : "exists";
       },
       coins: () => simRef.current.coins,
+      /** Point the camera at a cell (for visual checks). */
+      focus(c: number, r: number, height = 30) {
+        worldRef.current?.focus({ c, r }, height);
+      },
       // Development-only helper for visual checks; absent from production builds.
       grant: import.meta.env.DEV
         ? (amount: number, days = 0) => {

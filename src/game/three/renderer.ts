@@ -3,7 +3,7 @@ import type { HudTool } from "../../components/city-hud.tsx";
 import type { Sim } from "@/game/sim";
 import { cellKey, createInitial, isCelebrating, isLand, nearestOpenLot } from "@/game/sim";
 import type { CrisisKind, DisasterKind } from "@/game/sim";
-import { COLS, FINE_ROW0, OLD_COL0, ROWS } from "@/game/land";
+import { COLS, FINE_ROW0, LAND, OLD_COL0, ROWS } from "@/game/land";
 import { isLandmark } from "@/game/catalog";
 import { districtBounds, districtById, highwayPaths, highwaySet, sectorsForZone } from "@/game/districts";
 import {
@@ -34,6 +34,7 @@ import {
   createParcels,
   createDistrictNumbers,
   createHighways,
+  HIGHWAY_WIDTH,
   createRoads,
   createPlaceLabels,
   createTerrain,
@@ -372,7 +373,7 @@ export class CityWorld {
     // Drawn after the land and city, so the water shader only runs where sea shows.
     this.sea.mesh.renderOrder = 2;
     this.scene.add(this.sea.mesh);
-    this.palms = new THREE.InstancedMesh(palmGeometry(), this.materials.opaque, 160);
+    this.palms = new THREE.InstancedMesh(palmGeometry(), this.materials.opaque, 600);
     this.palms.count = 0;
     this.palms.castShadow = true;
     this.palms.receiveShadow = true;
@@ -1734,15 +1735,80 @@ export class CityWorld {
   private refreshPalms(sim: Sim) {
     const matrix = new THREE.Matrix4();
     let index = 0;
+    const MAX = 598;
+    const highways = sim.district === "free" ? highwaySet() : null;
+    const lots = new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
+    // Highway centre lines in world space, to keep every palm off the wide roads.
+    const segs: [number, number, number, number][] = [];
+    const paths = sim.district === "free" ? highwayPaths() : [];
+    for (const path of paths)
+      for (let i = 0; i + 1 < path.length; i += 1) {
+        const a = cellWorld(path[i]![0], path[i]![1]),
+          b = cellWorld(path[i + 1]![0], path[i + 1]![1]);
+        segs.push([a.x, a.z, b.x, b.z]);
+      }
+    const clearOfHighways = (x: number, z: number) => {
+      const room = HIGHWAY_WIDTH / 2 + 0.35;
+      for (const [ax, az, bx, bz] of segs) {
+        const dx = bx - ax,
+          dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - (ax + dx * t), z - (az + dz * t)) < room) return false;
+      }
+      return true;
+    };
+    const free = (x: number, z: number) => {
+      const cell = worldCell(x, z);
+      const k = `${cell.c},${cell.r}`;
+      return LAND[cell.r]?.[cell.c] === 1 && !this.roadSet.has(k) && !lots.has(k) && clearOfHighways(x, z);
+    };
+    const put = (x: number, z: number) => {
+      matrix.makeTranslation(x, LAND_HEIGHT, z);
+      this.palms.setMatrixAt(index++, matrix);
+    };
+    // Rows of palms along both sides of the highways.
+    for (const path of paths) {
+      const pts = path.map(([c, r]) => cellWorld(c, r));
+      let run = 0,
+        side = 1;
+      for (let i = 0; i + 1 < pts.length && index < 420; i += 1) {
+        const a = pts[i]!,
+          b = pts[i + 1]!;
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (!len) continue;
+        const ux = (b.x - a.x) / len,
+          uz = (b.z - a.z) / len;
+        for (; run < len && index < 420; run += CELL_SIZE * 3.2) {
+          const off = HIGHWAY_WIDTH / 2 + 0.55;
+          const x = a.x + ux * run - uz * off * side,
+            z = a.z + uz * run + ux * off * side;
+          if (free(x, z)) put(x, z);
+          side = -side;
+        }
+        run -= len;
+      }
+    }
+    // Street palms: on the land just past the kerb, beside every fifth street cell.
     for (const key of sim.roads) {
-      if (index >= 158) break;
+      if (index >= MAX) break;
+      if (highways?.has(key)) continue;
       const comma = key.indexOf(",");
       const c = +key.slice(0, comma),
         r = +key.slice(comma + 1);
       if ((c * 5 + r * 3) % 5 !== 0) continue;
       const at = cellWorld(c, r);
-      matrix.makeTranslation(at.x + CELL_SIZE * 0.37, LAND_HEIGHT, at.z + CELL_SIZE * 0.37);
-      this.palms.setMatrixAt(index++, matrix);
+      for (const [dc, dr] of [
+        [0, 1],
+        [1, 0],
+        [0, -1],
+        [-1, 0],
+      ] as const) {
+        const x = at.x + dc * CELL_SIZE * 0.66,
+          z = at.z + dr * CELL_SIZE * 0.66;
+        if (!free(x, z)) continue;
+        put(x, z);
+        break;
+      }
     }
     this.palms.count = index;
     this.palms.instanceMatrix.needsUpdate = true;

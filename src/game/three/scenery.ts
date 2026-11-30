@@ -723,6 +723,9 @@ export function createRoads(
   };
 }
 
+/** Width of a highway ribbon (world units). */
+export const HIGHWAY_WIDTH = CELL_SIZE * 1.35;
+
 /**
  * Highways along their smooth lines (cell coordinates): a wide asphalt ribbon with
  * light kerbs, white edge lines and a dashed centre line, a little above the grid
@@ -730,7 +733,7 @@ export function createRoads(
  */
 export function createHighways(paths: readonly (readonly [number, number])[][]) {
   const surf = new Surface();
-  const W = CELL_SIZE * 1.35;
+  const W = HIGHWAY_WIDTH;
   const y = ROAD_TOP + 0.003;
   const offset = (pts: { x: number; z: number }[], d: number): [number, number][] =>
     pts.map((p, i) => {
