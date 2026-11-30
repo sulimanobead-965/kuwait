@@ -448,6 +448,8 @@ export function createRoads(
   roadKeys: readonly string[],
   all?: ReadonlySet<string>,
   occupied?: { has(key: string): boolean },
+  /** Highway cells drawn as smooth lines instead (createHighways). */
+  highways?: ReadonlySet<string>,
 ) {
   const asphalt: BoxBatch = [];
   const markings: BoxBatch = [];
@@ -457,6 +459,15 @@ export function createRoads(
   const curves = new Surface();
   const roads = all ?? new Set(roadKeys);
   const isRoad = (c: number, r: number) => roads.has(`${c},${r}`);
+  // A highway cell with no side street: the smooth highway line covers it.
+  const hidden = (c: number, r: number) => {
+    if (!highways?.has(`${c},${r}`)) return false;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const k = `${c + dc},${r + dr}`;
+      if (roads.has(k) && !highways.has(k)) return false;
+    }
+    return true;
+  };
   /** A turn: exactly two road neighbours, at a right angle (on land). */
   const turnOf = (c: number, r: number) => {
     if (LAND[r]?.[c] !== 1) return null;
@@ -479,6 +490,7 @@ export function createRoads(
     const comma = key.indexOf(",");
     const c = +key.slice(0, comma),
       r = +key.slice(comma + 1);
+    if (hidden(c, r)) continue;
     const turn = turnOf(c, r);
     if (!turn) continue;
     turns.add(key);
@@ -545,6 +557,7 @@ export function createRoads(
     const comma = key.indexOf(",");
     const c = +key.slice(0, comma),
       r = +key.slice(comma + 1);
+    if (hidden(c, r)) continue;
     // Kerbs along the sides that open onto land (merged into runs below).
     if (LAND[r]?.[c] === 1)
       for (const [dc, dr] of [
@@ -599,6 +612,7 @@ export function createRoads(
   }
   for (const key of [...roadKeys].sort()) {
     const [c, r] = key.split(",").map(Number);
+    if (hidden(c!, r!)) continue;
     const { x, z } = cellWorld(c!, r!);
     if (LAND[r!]?.[c!] === 0) {
       // A bridge over the sea: concrete deck, piers down into the water, and railings
@@ -653,14 +667,80 @@ export function createRoads(
     }
   }
   const details = buildBoxes(posts);
-  const surface = mergeGeometries([buildBoxes(asphalt), curves.build()], false);
-  surface?.computeBoundingSphere();
+  // Merge only the parts that have something in them (an empty batch has no colours).
+  const parts = [asphalt.length ? buildBoxes(asphalt) : null, curves.pos.length ? curves.build() : null].filter(
+    (g): g is THREE.BufferGeometry => g !== null,
+  );
+  const surface = parts.length === 0 ? buildBoxes(asphalt) : parts.length === 1 ? parts[0]! : mergeGeometries(parts, false)!;
+  surface.computeBoundingSphere();
   return {
-    asphalt: surface ?? buildBoxes(asphalt),
+    asphalt: surface,
     markings: buildBoxes(markings),
     details,
     lights: buildBoxes(lights),
   };
+}
+
+/**
+ * Highways along their smooth lines (cell coordinates): a wide asphalt ribbon with
+ * light kerbs, white edge lines and a dashed centre line, a little above the grid
+ * roads so side streets join under it.
+ */
+export function createHighways(paths: readonly (readonly [number, number])[][]) {
+  const surf = new Surface();
+  const W = CELL_SIZE * 1.35;
+  const y = ROAD_TOP + 0.003;
+  const offset = (pts: { x: number; z: number }[], d: number): [number, number][] =>
+    pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)]!,
+        b = pts[Math.min(pts.length - 1, i + 1)]!;
+      let dx = b.x - a.x,
+        dz = b.z - a.z;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      return [p.x - dz * d, p.z + dx * d];
+    });
+  for (const path of paths) {
+    const pts = path.map(([c, r]) => cellWorld(c, r));
+    if (pts.length < 2) continue;
+    const left = offset(pts, W / 2),
+      right = offset(pts, -W / 2);
+    surf.ribbon(left, right, y, P.asphalt);
+    // Kerbs on both sides.
+    surf.ribbon(offset(pts, W / 2 + KERB_W), left, y + 0.004, KERB);
+    surf.ribbon(right, offset(pts, -W / 2 - KERB_W), y + 0.004, KERB);
+    // White edge lines.
+    const e = W / 2 - 0.12;
+    surf.ribbon(offset(pts, e), offset(pts, e - 0.05), y + 0.005, "#efece2");
+    surf.ribbon(offset(pts, -e + 0.05), offset(pts, -e), y + 0.005, "#efece2");
+    // Dashed centre line: dashes at a fixed spacing along the whole road.
+    const dash = CELL_SIZE * 0.45,
+      gap = CELL_SIZE * 0.55;
+    let carry = 0;
+    for (let i = 0; i + 1 < pts.length; i += 1) {
+      const a = pts[i]!,
+        b = pts[i + 1]!;
+      const len = Math.hypot(b.x - a.x, b.z - a.z);
+      if (!len) continue;
+      if (carry >= len) {
+        carry -= len;
+        continue;
+      }
+      const ux = (b.x - a.x) / len,
+        uz = (b.z - a.z) / len;
+      for (let t0 = carry; t0 < len; t0 += dash + gap) {
+        const t1 = Math.min(len, t0 + dash);
+        const p0 = { x: a.x + ux * t0, z: a.z + uz * t0 },
+          p1 = { x: a.x + ux * t1, z: a.z + uz * t1 };
+        surf.ribbon([[p0.x - uz * 0.03, p0.z + ux * 0.03], [p1.x - uz * 0.03, p1.z + ux * 0.03]], [[p0.x + uz * 0.03, p0.z - ux * 0.03], [p1.x + uz * 0.03, p1.z - ux * 0.03]], y + 0.005, "#efece2");
+        carry = t0 + dash + gap - len;
+      }
+    }
+  }
+  const geo = surf.build();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
 export function palmGeometry() {

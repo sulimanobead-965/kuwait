@@ -313,6 +313,81 @@ export function highwayCells(): string[] {
   return kept;
 }
 
+/** The free zone's highway cells (the grid squares the smooth lines below were drawn on). */
+export const highwaySet = (): ReadonlySet<string> => roadSet.get("free") ?? new Set();
+
+/**
+ * The same highways as smooth lines in cell coordinates (fractional c, r), for
+ * drawing: ring roads as true arcs and radials as straight runs between waypoints.
+ * A line is cut where it leaves the land or the highway cells it was drawn on.
+ */
+export function highwayPaths(): [number, number][][] {
+  const rows = LAND.length;
+  const cols = LAND[0]?.length ?? 0;
+  const cells = highwaySet();
+  const toCell = (lon: number, lat: number) => ({
+    c: ((lon - MAP_BOUNDS.west) / (MAP_BOUNDS.east - MAP_BOUNDS.west)) * cols - 0.5,
+    r: ((MAP_BOUNDS.north - lat) / (MAP_BOUNDS.north - MAP_BOUNDS.south)) * rows - 0.5,
+  });
+  const out: [number, number][][] = [];
+  const near = (c: number, r: number) => {
+    const rc = Math.round(c),
+      rr = Math.round(r);
+    for (const [dc, dr] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const)
+      if (cells.has(`${rc + dc},${rr + dr}`)) return true;
+    return false;
+  };
+  // Drop points on straight stretches (a straight road needs only its two ends).
+  const thin = (pts: [number, number][]) => {
+    const res: [number, number][] = [pts[0]!];
+    for (let i = 1; i + 1 < pts.length; i += 1) {
+      const a = res[res.length - 1]!,
+        b = pts[i]!,
+        c = pts[i + 1]!;
+      const turn = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+      if (Math.min(turn, Math.PI * 2 - turn) > 0.035 || Math.hypot(b[0] - a[0], b[1] - a[1]) > 40) res.push(b);
+    }
+    res.push(pts[pts.length - 1]!);
+    return res;
+  };
+  // Keep the parts of a dense polyline that stay on highway cells.
+  const keep = (pts: [number, number][]) => {
+    let cur: [number, number][] = [];
+    for (const p of pts) {
+      if (near(p[0], p[1])) cur.push(p);
+      else {
+        if (cur.length > 2) out.push(thin(cur));
+        cur = [];
+      }
+    }
+    if (cur.length > 2) out.push(thin(cur));
+  };
+  const center = toCell(47.975, 29.385);
+  const crossing = toCell(47.98, 29.385).c;
+  for (const lat of [29.362, 29.35, 29.335, 29.318, 29.3, 29.275, 29.24]) {
+    const radius = Math.hypot(crossing - center.c, toCell(47.98, lat).r - center.r);
+    const end = lat < 29.26 ? Math.PI * 0.75 : Math.PI;
+    const pts: [number, number][] = [];
+    for (let a = 0; a <= end; a += 0.6 / radius) pts.push([center.c + Math.cos(a) * radius, center.r + Math.sin(a) * radius]);
+    keep(pts);
+  }
+  const road = (points: readonly (readonly [number, number])[]) => {
+    const pts: [number, number][] = [];
+    for (let i = 1; i < points.length; i += 1) {
+      const a = toCell(...points[i - 1]!),
+        b = toCell(...points[i]!);
+      const n = Math.max(1, Math.ceil(Math.hypot(b.c - a.c, b.r - a.r) / 0.6));
+      for (let k = i === 1 ? 0 : 1; k <= n; k += 1) pts.push([a.c + ((b.c - a.c) * k) / n, Math.min(rows - 1, a.r + ((b.r - a.r) * k) / n)]);
+    }
+    keep(pts);
+  };
+  road([[47.95, 29.36], [47.905, 29.32], [47.85, 29.318], [47.78, 29.33], [47.68, 29.34]]);
+  road([[47.99, 29.36], [48.05, 29.25], [48.1, 29.1], [48.13, 28.95]]);
+  road([[47.98, 29.33], [48.02, 29.2], [48.06, 29.1], [48.08, 28.95]]);
+  road([[47.98, 29.35], [47.97, 29.2]]);
+  return out;
+}
+
 export const isDistrictId = (value: unknown): value is DistrictId =>
   value === "yarmouk" || value === "adailiya" || value === "surra" || value === "free";
 export const districtById = (id: DistrictId | null | undefined) =>

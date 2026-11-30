@@ -5,7 +5,7 @@ import { cellKey, createInitial, isCelebrating, isLand, nearestOpenLot } from "@
 import type { CrisisKind, DisasterKind } from "@/game/sim";
 import { COLS, FINE_ROW0, OLD_COL0, ROWS } from "@/game/land";
 import { isLandmark } from "@/game/catalog";
-import { districtBounds, districtById, sectorsForZone } from "@/game/districts";
+import { districtBounds, districtById, highwayPaths, highwaySet, sectorsForZone } from "@/game/districts";
 import {
   CAMERA_DISTANCE,
   CAMERA_PITCH_DEGREES,
@@ -32,6 +32,7 @@ import {
   createGrid,
   createParcels,
   createDistrictNumbers,
+  createHighways,
   createRoads,
   createPlaceLabels,
   createTerrain,
@@ -192,6 +193,8 @@ export class CityWorld {
   private puffed = new Set<string>();
   private landmarkSignature = "";
   private waterAt = -1e9;
+  private highwayMesh: THREE.Mesh | null = null;
+  private highwayDistrict: Sim["district"] | undefined = undefined;
   private waterSignature = "";
   private sky = new THREE.Color();
   private carColor = new THREE.Color();
@@ -1247,6 +1250,21 @@ export class CityWorld {
    * only the road chunks around the cells that actually changed.
    */
   private syncRoads(sim: Sim, district: Sim["district"]) {
+    // The free zone's highways: smooth lines, built once.
+    if (district !== this.highwayDistrict) {
+      this.highwayDistrict = district;
+      if (this.highwayMesh) {
+        this.scene.remove(this.highwayMesh);
+        this.highwayMesh.geometry.dispose();
+        this.highwayMesh = null;
+      }
+      if (district === "free") {
+        this.highwayMesh = new THREE.Mesh(createHighways(highwayPaths()), this.materials.opaque);
+        this.highwayMesh.receiveShadow = true;
+        this.highwayMesh.name = "highways";
+        this.scene.add(this.highwayMesh);
+      }
+    }
     const roads = sim.roads;
     const n = roads.length;
     const same =
@@ -1332,7 +1350,7 @@ export class CityWorld {
       if (!keys?.length) continue;
       // Building lots (from the city itself: roads are drawn before buildings on load).
       lots ??= new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
-      const built = createRoads(keys, fresh, lots);
+      const built = createRoads(keys, fresh, lots, district === "free" ? highwaySet() : undefined);
       const meshes: THREE.Mesh[] = [];
       const asphalt = new THREE.Mesh(built.asphalt, this.materials.opaque);
       asphalt.receiveShadow = true;
