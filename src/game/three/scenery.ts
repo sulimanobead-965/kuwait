@@ -125,6 +125,9 @@ function buildBoxes(batch: BoxBatch) {
 /** Terrain is split into squares of this many cells, so off-screen land is skipped. */
 const TERRAIN_CHUNK = 64;
 
+/** Desert sand, warm and slightly varied (the shader adds the fine detail). */
+const DESERT_TONES = ["#d6b17a", "#d2ac74", "#d9b680", "#cfa86f"];
+
 export function createTerrain() {
   // One batch of land boxes and one of shore walls per chunk.
   const chunks = new Map<number, { tiles: BoxBatch; coast: BoxBatch }>();
@@ -167,16 +170,16 @@ export function createTerrain() {
         width,
         LAND_HEIGHT,
         CELL_SIZE * 0.997,
-        // Land across the border is a darker, greyer desert.
+        // Land across the border is a darker, greyer desert; beaches are pale dry
+        // sand; the desert varies a little from strip to strip (the shader adds the
+        // patches, pebbles and shrubs).
         kind === 2
           ? (start + r) % 2 === 0
             ? "#b3a588"
             : "#afa184"
           : shore
-            ? P.sand
-            : (start + r) % 2 === 0
-              ? "#d5c298"
-              : "#d1bd93",
+            ? "#e6cc98"
+            : DESERT_TONES[(start * 7 + r * 13) % DESERT_TONES.length]!,
       );
       for (let col = start; col < c; col += 1) {
         const at = cellWorld(col, r);
@@ -187,15 +190,17 @@ export function createTerrain() {
           [0, -1],
         ] as const) {
           if (LAND[r + dr]?.[col + dc] !== 0) continue;
+          // A beach: a strip of wet sand stepping down from the land into the sea.
+          const out = CELL_SIZE * 0.5;
           addBox(
             coast,
-            at.x + dc * CELL_SIZE * 0.5,
-            0.08,
-            at.z + dr * CELL_SIZE * 0.5,
-            dc ? 0.22 : CELL_SIZE * 0.96,
-            0.43,
-            dr ? 0.22 : CELL_SIZE * 0.96,
-            P.paleStone,
+            at.x + dc * (CELL_SIZE * 0.5 + out / 2),
+            -0.06,
+            at.z + dr * (CELL_SIZE * 0.5 + out / 2),
+            dc ? out : CELL_SIZE,
+            0.36,
+            dr ? out : CELL_SIZE,
+            "#c9a970",
           );
         }
       }
@@ -205,6 +210,43 @@ export function createTerrain() {
   // Flat, matte ground: Lambert shading looks the same here and is much cheaper per
   // pixel than the physically based material, and land fills most of the screen.
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // Natural desert on the tops: soft lighter and darker patches, scattered pebbles,
+  // and now and then a low green shrub, all from the world position (no texture).
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLandW;\nvarying float vLandUp;")
+      .replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvLandW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvLandUp = normal.y;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vLandW;
+        varying float vLandUp;
+        float landHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
+        float landNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(landHash(i), landHash(i + vec2(1.0, 0.0)), u.x), mix(landHash(i + vec2(0.0, 1.0)), landHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        if (vLandUp > 0.5) {
+          vec2 p = vLandW.xz;
+          // One soft noise for the patches; one hash per small cell for grit and shrubs.
+          diffuseColor.rgb *= 0.9 + 0.2 * landNoise(p * 0.12);
+          vec2 g = floor(p * 4.0);
+          float h = landHash(g);
+          vec2 f = fract(p * 4.0) - 0.5;
+          if (h > 0.955 && dot(f, f) < 0.07) diffuseColor.rgb *= 0.74;
+          else if (h < 0.004 && dot(f, f) < 0.16) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.5, 0.26), 0.85);
+        }`,
+      );
+  };
   // Separate meshes per chunk: the camera only draws the chunks it can see, and
   // the shadow pass only those near the player. The low shore walls cast no shadow
   // worth its cost.

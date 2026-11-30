@@ -20,6 +20,7 @@ import {
   type Cell,
 } from "./camera.ts";
 import { lightingAt, type DayMode } from "./day-night.ts";
+import { createSea } from "./sea.ts";
 import { BuildingBatch, buildingModel, modelHeight, type Detail } from "./models.ts";
 import { createSiteObject, disposeSiteObject, updateSiteObject, type SiteObject } from "./construction.ts";
 import { progressOf } from "../developments.ts";
@@ -193,6 +194,7 @@ export class CityWorld {
   private puffed = new Set<string>();
   private landmarkSignature = "";
   private waterAt = -1e9;
+  private sea = createSea(Math.max(COLS, ROWS) * CELL_SIZE + 1200);
   private highwayMesh: THREE.Mesh | null = null;
   private highwayDistrict: Sim["district"] | undefined = undefined;
   private waterSignature = "";
@@ -365,13 +367,11 @@ export class CityWorld {
     this.sun.shadow.radius = 2;
     this.scene.fog = new THREE.Fog("#a5cbd2", CAMERA_DISTANCE + 120, CAMERA_DISTANCE + 620);
     this.scene.background = new THREE.Color("#a5cbd2");
-    const water = new THREE.Mesh(
-      new THREE.BoxGeometry(COLS * CELL_SIZE + 1200, 0.3, ROWS * CELL_SIZE + 1200),
-      new THREE.MeshStandardMaterial({ color: PALETTE.gulf, roughness: 0.24, metalness: 0.22 }),
-    );
-    water.position.y = -0.34;
-    water.receiveShadow = true;
-    this.scene.add(water);
+    // The sea: turquoise shallows to deep blue, a moving swell and rolling foam.
+    this.sea.mesh.position.y = -0.19;
+    // Drawn after the land and city, so the water shader only runs where sea shows.
+    this.sea.mesh.renderOrder = 2;
+    this.scene.add(this.sea.mesh);
     this.palms = new THREE.InstancedMesh(palmGeometry(), this.materials.opaque, 160);
     this.palms.count = 0;
     this.palms.castShadow = true;
@@ -573,6 +573,8 @@ export class CityWorld {
     if (next === this.quality && this.qualityAt) return;
     this.quality = next;
     this.qualityAt = performance.now();
+    // A struggling device gets the lighter water (no ripples or glints).
+    this.sea.setDetail(next < 2);
     this.lodView.at = 0; // re-pick building detail for the new level
     // Remember what this device can carry, so the next launch starts there.
     if (this.qualityMode === "auto")
@@ -1914,6 +1916,7 @@ export class CityWorld {
     this.timer.update();
     const dt = Math.min(this.timer.getDelta(), 0.08);
     this.elapsed += dt;
+    this.sea.update(this.elapsed);
     const smoothing = 1 - Math.exp(-dt * 9);
     if (Math.abs(this.yaw - this.yawGoal) > 0.02) {
       this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 10));
