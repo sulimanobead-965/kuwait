@@ -1318,6 +1318,7 @@ export class CityWorld {
         for (const dc of [-2, 0, 2]) for (const dr of [-2, 0, 2]) dirty.add(roadChunkId(c + dc, r + dr));
       }
     }
+    let lots: Set<string> | undefined;
     for (const id of dirty) {
       const old = this.roadChunks.get(id);
       if (old) {
@@ -1329,7 +1330,9 @@ export class CityWorld {
       }
       const keys = byChunk.get(id);
       if (!keys?.length) continue;
-      const built = createRoads(keys, fresh);
+      // Building lots (from the city itself: roads are drawn before buildings on load).
+      lots ??= new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
+      const built = createRoads(keys, fresh, lots);
       const meshes: THREE.Mesh[] = [];
       const asphalt = new THREE.Mesh(built.asphalt, this.materials.opaque);
       asphalt.receiveShadow = true;

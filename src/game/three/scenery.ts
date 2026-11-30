@@ -395,20 +395,170 @@ export function createParcels(avoid: ReadonlySet<string>, district: Sim["distric
  * (defaults to `roadKeys`): markings and lamps look at neighbors, so a chunk of the
  * network is drawn exactly as it would be as part of the whole.
  */
-export function createRoads(roadKeys: readonly string[], all?: ReadonlySet<string>) {
+/** Road surface top, kerbs and the curve sizes (fractions of a cell). */
+const ROAD_TOP = LAND_HEIGHT + 0.013;
+const KERB = "#d8d2c4";
+const KERB_W = 0.09;
+const FILLET = 0.5;
+const ARC_STEPS = 8;
+
+/** Flat triangles (road curves and kerbs), written as one indexed geometry. */
+class Surface {
+  pos: number[] = [];
+  col: number[] = [];
+  tri(a: [number, number], b: [number, number], c: [number, number], y: number, color: string) {
+    let tone = batchColors.get(color);
+    if (!tone) batchColors.set(color, (tone = new THREE.Color(color)));
+    // Keep every face pointing up (counter-clockwise seen from above).
+    const cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const pts = cross > 0 ? [a, c, b] : [a, b, c];
+    for (const p of pts) {
+      this.pos.push(p[0], y, p[1]);
+      this.col.push(tone.r, tone.g, tone.b);
+    }
+  }
+  /** A ribbon along a polyline, from each point to its offset point. */
+  ribbon(inner: [number, number][], outer: [number, number][], y: number, color: string) {
+    for (let i = 0; i + 1 < inner.length; i += 1) {
+      this.tri(inner[i]!, outer[i]!, outer[i + 1]!, y, color);
+      this.tri(inner[i]!, outer[i + 1]!, inner[i + 1]!, y, color);
+    }
+  }
+  build() {
+    const n = this.pos.length / 3;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(this.pos), 3));
+    const normal = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) normal[i * 3 + 1] = 1;
+    geo.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(this.col), 3));
+    geo.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
+    return geo;
+  }
+}
+
+/**
+ * Roads that look like real streets: a turn is drawn as a smooth curve (its outer
+ * corner rounded off, the inner corner filled with a small curve on open land), so a
+ * staircase of cells reads as one curving road; light kerbs line the edges.
+ * `occupied` (building lots) keeps the inner curves off built land.
+ */
+export function createRoads(
+  roadKeys: readonly string[],
+  all?: ReadonlySet<string>,
+  occupied?: { has(key: string): boolean },
+) {
   const asphalt: BoxBatch = [];
   const markings: BoxBatch = [];
   const lights: BoxBatch = [];
   /** Lamp posts: hidden with the paint and lamps when zoomed far out. */
   const posts: BoxBatch = [];
+  const curves = new Surface();
   const roads = all ?? new Set(roadKeys);
-  // Continuous charcoal asphalt: one slab per run of road along a row (a whole
-  // street is one box, not one per cell), interior paint only, never curbs.
-  const rows = new Map<number, number[]>();
+  const isRoad = (c: number, r: number) => roads.has(`${c},${r}`);
+  /** A turn: exactly two road neighbours, at a right angle (on land). */
+  const turnOf = (c: number, r: number) => {
+    if (LAND[r]?.[c] !== 1) return null;
+    const n: [number, number][] = [];
+    for (const [dc, dr] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const)
+      if (isRoad(c + dc, r + dr)) n.push([dc, dr]);
+    if (n.length !== 2) return null;
+    const [a, b] = n as [[number, number], [number, number]];
+    if (a[0] === -b[0] && a[1] === -b[1]) return null;
+    return { a, b };
+  };
+  const half = CELL_SIZE / 2;
+  const turns = new Set<string>();
   for (const key of roadKeys) {
     const comma = key.indexOf(",");
     const c = +key.slice(0, comma),
       r = +key.slice(comma + 1);
+    const turn = turnOf(c, r);
+    if (!turn) continue;
+    turns.add(key);
+    const { x, z } = cellWorld(c, r);
+    const { a, b } = turn;
+    // The inner corner, where the two connected sides meet.
+    const ix = x + (a[0] + b[0]) * half,
+      iz = z + (a[1] + b[1]) * half;
+    // A diagonal: a staircase of turns (the next cell turns back the other way).
+    const stepBack = (d: [number, number], e: [number, number]) => {
+      const n = turnOf(c + d[0], r + d[1]);
+      if (!n) return false;
+      const want = (v: [number, number]) =>
+        (n.a[0] === v[0] && n.a[1] === v[1]) || (n.b[0] === v[0] && n.b[1] === v[1]);
+      return want([-d[0], -d[1]]) && want([-e[0], -e[1]]);
+    };
+    const diagonal = stepBack(a, b) || stepBack(b, a);
+    // Outer edge: a quarter circle round the inner corner (a real turn), or a straight
+    // 45° cut (a diagonal road).
+    const arc = (radius: number): [number, number][] =>
+      diagonal
+        ? [
+            [ix - radius * a[0], iz - radius * a[1]],
+            [ix - radius * b[0], iz - radius * b[1]],
+          ]
+        : Array.from({ length: ARC_STEPS + 1 }, (_, k) => {
+            const th = (k / ARC_STEPS) * (Math.PI / 2);
+            return [ix - radius * (Math.cos(th) * a[0] + Math.sin(th) * b[0]), iz - radius * (Math.cos(th) * a[1] + Math.sin(th) * b[1])];
+          });
+    const outer = arc(CELL_SIZE);
+    for (let k = 0; k + 1 < outer.length; k += 1) curves.tri([ix, iz], outer[k]!, outer[k + 1]!, ROAD_TOP, P.asphalt);
+    if (!diagonal) curves.ribbon(arc(CELL_SIZE - KERB_W), outer, ROAD_TOP + 0.004, KERB);
+    // Inner edge: fill the open diagonal cell's corner with a small curve.
+    const dc = c + a[0] + b[0],
+      dr = r + a[1] + b[1];
+    if (LAND[dr]?.[dc] === 1 && !isRoad(dc, dr) && !occupied?.has(`${dc},${dr}`)) {
+      // (A diagonal needs no fill: its 45° cuts already make one straight road.)
+      if (!diagonal) {
+        const f = CELL_SIZE * FILLET;
+        const qx = ix + f * (a[0] + b[0]),
+          qz = iz + f * (a[1] + b[1]);
+        const fillet: [number, number][] = Array.from({ length: ARC_STEPS + 1 }, (_, k) => {
+          const ph = (k / ARC_STEPS) * (Math.PI / 2);
+          return [qx - f * (Math.cos(ph) * b[0] + Math.sin(ph) * a[0]), qz - f * (Math.cos(ph) * b[1] + Math.sin(ph) * a[1])];
+        });
+        for (let k = 0; k < ARC_STEPS; k += 1) curves.tri([ix, iz], fillet[k]!, fillet[k + 1]!, ROAD_TOP, P.asphalt);
+        const out = fillet.map(([px, pz]): [number, number] => {
+          const ddx = qx - px,
+            ddz = qz - pz,
+            len = Math.hypot(ddx, ddz) || 1;
+          return [px + (ddx / len) * KERB_W, pz + (ddz / len) * KERB_W];
+        });
+        curves.ribbon(fillet, out, ROAD_TOP + 0.004, KERB);
+      }
+    }
+  }
+  // Continuous asphalt: one slab per run of road along a row (a whole street is one
+  // box, not one per cell); turns are drawn as curves above.
+  const rows = new Map<number, number[]>();
+  /** Kerb cells per side and line: "x±1:c" (east/west sides) or "z±1:r" (north/south). */
+  const kerbRuns = new Map<string, number[]>();
+  for (const key of roadKeys) {
+    if (turns.has(key)) continue;
+    const comma = key.indexOf(",");
+    const c = +key.slice(0, comma),
+      r = +key.slice(comma + 1);
+    // Kerbs along the sides that open onto land (merged into runs below).
+    if (LAND[r]?.[c] === 1)
+      for (const [dc, dr] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        if (isRoad(c + dc, r + dr) || LAND[r + dr]?.[c + dc] !== 1) continue;
+        const k = dc ? `x${dc}:${c}` : `z${dr}:${r}`;
+        let run = kerbRuns.get(k);
+        if (!run) kerbRuns.set(k, (run = []));
+        run.push(dc ? r : c);
+      }
     let list = rows.get(r);
     if (!list) rows.set(r, (list = []));
     list.push(c);
@@ -421,6 +571,29 @@ export function createRoads(roadKeys: readonly string[], all?: ReadonlySet<strin
       const a = cellWorld(cs[i]!, r),
         b = cellWorld(cs[j]!, r);
       addBox(asphalt, (a.x + b.x) / 2, LAND_HEIGHT + 0.005, a.z, CELL_SIZE * (j - i + 1), 0.016, CELL_SIZE, P.asphalt);
+      i = j + 1;
+    }
+  }
+  // One flat strip per straight run of kerb (a whole street side is two triangles).
+  for (const [k, list] of kerbRuns) {
+    const alongZ = k[0] === "x";
+    const side = Number(k.slice(1, k.indexOf(":")));
+    const line = Number(k.slice(k.indexOf(":") + 1));
+    list.sort((p, q) => p - q);
+    for (let i = 0; i < list.length; ) {
+      let j = i;
+      while (j + 1 < list.length && list[j + 1] === list[j]! + 1) j += 1;
+      const a = alongZ ? cellWorld(line, list[i]!) : cellWorld(list[i]!, line);
+      const b = alongZ ? cellWorld(line, list[j]!) : cellWorld(list[j]!, line);
+      if (alongZ) {
+        const x1 = a.x + side * half,
+          x0 = x1 - side * KERB_W;
+        curves.ribbon([[x0, a.z - half], [x0, b.z + half]], [[x1, a.z - half], [x1, b.z + half]], ROAD_TOP + 0.004, KERB);
+      } else {
+        const z1 = a.z + side * half,
+          z0 = z1 - side * KERB_W;
+        curves.ribbon([[a.x - half, z0], [b.x + half, z0]], [[a.x - half, z1], [b.x + half, z1]], ROAD_TOP + 0.004, KERB);
+      }
       i = j + 1;
     }
   }
@@ -451,7 +624,7 @@ export function createRoads(roadKeys: readonly string[], all?: ReadonlySet<strin
     }
     const horizontal = roads.has(`${c + 1},${r}`) || roads.has(`${c - 1},${r}`);
     const vertical = roads.has(`${c},${r - 1}`) || roads.has(`${c},${r + 1}`);
-    if ((c! + r!) % 4 === 0 && (horizontal || vertical)) {
+    if ((c! + r!) % 4 === 0 && (horizontal || vertical) && !turns.has(key)) {
       const lx = x + (horizontal ? 0 : CELL_SIZE * 0.405);
       const lz = z + (horizontal ? -CELL_SIZE * 0.45 : 0);
       addBox(posts, lx, LAND_HEIGHT + 0.463, lz, 0.042, 0.9, 0.042, P.dark);
@@ -480,8 +653,10 @@ export function createRoads(roadKeys: readonly string[], all?: ReadonlySet<strin
     }
   }
   const details = buildBoxes(posts);
+  const surface = mergeGeometries([buildBoxes(asphalt), curves.build()], false);
+  surface?.computeBoundingSphere();
   return {
-    asphalt: buildBoxes(asphalt),
+    asphalt: surface ?? buildBoxes(asphalt),
     markings: buildBoxes(markings),
     details,
     lights: buildBoxes(lights),

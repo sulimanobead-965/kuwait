@@ -601,7 +601,9 @@ test("the stock market: buy a stake by percent, prices move, dividends, crashes"
   // Selling part of the stake.
   assert.equal(stocks.sellStock(s, "insurer", 2).ok, true);
   assert.ok(Math.abs(s.stocks.own.insurer - 0.03) < 1e-9);
-  // A bankruptcy crashes the share and stops trading.
+  // A bankruptcy crashes the share and stops trading (the year's running costs may
+  // have spent the treasury, so top it up first).
+  s.coins = Math.max(s.coins, 50_000_000);
   assert.equal(stocks.buyStock(s, "bank", 1).ok, true);
   const price = s.stocks.price.bank;
   s.finance.down.bank = s.day + 400;

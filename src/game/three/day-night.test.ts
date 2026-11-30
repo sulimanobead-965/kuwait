@@ -132,29 +132,29 @@ test("the villa's center is a real open courtyard", () => {
   }
 });
 
-test("roads keep interior paint separate from charcoal asphalt, with no pale borders", () => {
+test("roads: asphalt with light kerbs, turns drawn as curves, paint and lamps batched", () => {
   const r = 28 + FINE_ROW0,
-    c = 21 + OLD_COL0; // keeps (c + r) % 4 === 0, so exactly one streetlamp
+    c = 21 + OLD_COL0; // keeps (c + r) % 4 === 0
+  // A turn at (c, r): east and south.
   const roads = createRoads([`${c},${r}`, `${c + 1},${r}`, `${c},${r + 1}`]);
   const positions = roads.asphalt.getAttribute("position");
   const colors = roads.asphalt.getAttribute("color");
-  const expected = [new THREE.Color(PALETTE.asphalt), new THREE.Color(PALETTE.dark)];
-  const asphaltHex = new Set(expected.map((color) => color.getHex()));
+  const allowed = new Set([PALETTE.asphalt, PALETTE.dark, "#d8d2c4"].map((x) => new THREE.Color(x).getHex()));
   for (let i = 0; i < colors.count; i++) {
     const color = new THREE.Color().fromBufferAttribute(colors, i);
-    assert.ok(
-      asphaltHex.has(color.getHex()),
-      "only asphalt, never paving/white",
-    );
+    assert.ok(allowed.has(color.getHex()), "asphalt and kerb only");
   }
   for (let i = 0; i < positions.count; i++) {
     const y = positions.getY(i);
     assert.ok(y >= LAND_HEIGHT - 0.006, "road foundation intersects land by at most 3mm");
   }
-  assert.ok(roads.markings.getAttribute("position").count > 0, "real interior road paint is batched");
-  assert.equal(positions.count, 48, "two asphalt slabs: a merged two-cell run and one cell");
-  assert.equal(roads.details.getAttribute("position").count, 48, "one two-part streetlamp post");
-  assert.equal(roads.lights.getAttribute("position").count, 24);
+  assert.ok(positions.count > 48 + 24, "the turn adds a curved surface and kerbs");
+  // A straight street keeps its paint and a lamp every four cells.
+  const straight = createRoads(Array.from({ length: 6 }, (_, k) => `${c + k},${r}`));
+  assert.ok(straight.markings.getAttribute("position").count > 0, "real interior road paint is batched");
+  assert.ok(straight.details.getAttribute("position").count > 0, "streetlamp posts");
+  assert.ok(straight.lights.getAttribute("position").count > 0);
+  for (const geometry of [straight.asphalt, straight.markings, straight.details, straight.lights]) geometry.dispose();
   for (const geometry of [roads.asphalt, roads.markings, roads.details, roads.lights]) geometry.dispose();
   let lot = "0,0";
   for (let r = 0; r < LAND.length && lot === "0,0"; r += 1) {

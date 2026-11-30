@@ -8,7 +8,7 @@ export const PALETTE = {
   limestone: "#eadbbd",
   plaster: "#f3e9d5",
   paleStone: "#d7c7a7",
-  asphalt: "#283137",
+  asphalt: "#3b424a",
   silver: "#c4cbcb",
   boubyanGlass: "#779cab",
   wood: "#513827",

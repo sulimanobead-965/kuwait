@@ -1251,7 +1251,7 @@ body {
   background: linear-gradient(180deg, rgb(20 66 125 / 0.92), rgb(7 26 54 / 0.92));
   color: #fff;
   box-shadow: 0 4px 14px rgb(4 16 36 / 0.4);
-  backdrop-filter: blur(6px);
+
 }
 
 .district-focus,
