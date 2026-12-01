@@ -29,6 +29,10 @@ jobs:
           sed -i 's/<title>المحافظ<\/title>/<title>المحافظ الجديد<\/title>/' app/index.html
           npm run app:build
           test -f dist-app/index.html
+          test -f dist-app/game/kuwait.png
+          touch dist-app/.nojekyll
+          git rev-parse HEAD > dist-app/version.txt
+          ls -la dist-app/game | head -40
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
