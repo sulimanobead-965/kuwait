@@ -26,7 +26,7 @@
   <div class="splash-shade"></div>
   <div class="splash-content"><div class="splash-edition">KUWAIT CITY · TYCOON GAME</div><div class="splash-crest">✦ دِيـرَتْـنـا ✦</div>
   <h1>ديرة <em>تايكون</em></h1><p>ابنِ مدينتك · استثمر في أراضي الكويت · كن الأول</p>
-  <button type="button" id="enter-game" class="splash-start" disabled>ابدأ اللعب <span aria-hidden="true">←</span></button>
+  <button type="button" id="enter-game" class="splash-start">ابدأ اللعب <span aria-hidden="true">←</span></button>
   <small>حرّك الخريطة، اشترِ الأراضي، واصنع إمبراطوريتك</small></div>
 </section>
 
@@ -81,6 +81,13 @@
   <div class="card"><div class="body"></div><button id="again" class="primary">لعبة جديدة</button></div>
 </section>
 
-<script type="module" src="game/main.js"></script>
+<script>
+document.getElementById("enter-game").addEventListener("click",function(){
+ document.getElementById("splash").hidden=true;
+ if(window.diraReady){document.getElementById("setup").hidden=false;}
+ else {document.getElementById("loading").hidden=false;document.getElementById("loading").textContent="جاري تحميل اللعبة…";}
+});
+</script>
+<script type="module">import("./game/main.js?v=3").catch(e=>{document.getElementById("loading").textContent="تعذّر تشغيل محرك اللعبة: "+e.message;document.getElementById("loading").hidden=false;});</script>
 </body>
 </html>
