@@ -177,3 +177,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .srow{gap:4px}.srow input{width:32%;min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.splash-cloud,.splash-tower-group,.splash-car,.splash-content{animation:none!important}}
+
+.splash-orb{position:absolute;display:block;z-index:3;border-radius:50%;background:radial-gradient(circle at 31% 25%,#d6f1e8 0,#77c5d6 17%,#2c80b7 48%,#204b86 77%,#bad8db 82%,#296f98 100%);border:2px solid #e8dbc0;box-shadow:inset -7px -6px 12px #163d71aa,2px 6px 16px #001d2b66}
+.splash-orb-one{left:13%;top:31%;width:28%;aspect-ratio:1}.splash-orb-two{left:18%;top:14%;width:18%;aspect-ratio:1}.splash-orb-three{left:52%;top:44%;width:23%;aspect-ratio:1}
