@@ -341,7 +341,7 @@ export function CityHud({
             )}
             {selected && (
               <div className="mx-2 mt-2 flex items-center gap-2 rounded-md bg-sc-mint px-2 py-1 text-sc-ink">
-                <img src={`/game/${selected.kind}.png`} alt="" className="h-12 w-12 object-contain" />
+                <img src={`${import.meta.env.BASE_URL}game/${selected.kind}.png`} alt="" className="h-12 w-12 object-contain" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-extrabold">
                     {CATALOG[selected.kind].name} · مستوى {selected.level}
@@ -406,7 +406,7 @@ export function CityHud({
                           on ? "sc-on border-sc-ink" : "border-sc-ink bg-sc-mint text-sc-ink"
                         } ${poor ? "opacity-50" : ""}`}
                       >
-                        <img src={`/game/${def.kind}.png`} alt="" className="h-12 w-full object-contain" />
+                        <img src={`${import.meta.env.BASE_URL}game/${def.kind}.png`} alt="" className="h-12 w-full object-contain" />
                         <span className="mt-1 w-full truncate text-center text-xs font-extrabold">{def.name}</span>
                         <span className="text-xs">{price === 0 ? "مجاني" : fmt(price)}</span>
                       </button>
