@@ -1009,18 +1009,19 @@ function faceDisc(p: ModelParts, x: number, y: number, z: number, r: number, a: 
 }
 
 function palm(p: ModelParts, x: number, z: number, scale: number) {
-  cyl(p, x, scale * 0.53, z, 0.035 * scale, scale, P.trunk, 0.073 * scale, 7);
-  for (let i = 0; i < 7; i += 1) {
-    const a = (i / 7) * Math.PI * 2;
-    const leaf = new THREE.ConeGeometry(0.11 * scale, 0.62 * scale, 4);
-    leaf.rotateZ(Math.PI / 2.7);
-    leaf.rotateY(-a);
-    p.opaque.push(
-      color(
-        place(leaf, x + Math.cos(a) * 0.22 * scale, scale + 0.03, z + Math.sin(a) * 0.22 * scale),
-        i % 2 ? P.leaf : P.leafLight,
-      ),
-    );
+  cyl(p,x,scale*0.53,z,0.035*scale,scale,P.trunk,0.073*scale,9);
+  for(let j=1;j<9;j++) cyl(p,x,scale*j/9,z,(0.065-j*0.003)*scale,0.018*scale,P.wood,(0.065-j*0.003)*scale,8);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI*2/10;
+    const pos:number[]=[],idx:number[]=[];
+    for(let j=0;j<=8;j++){
+      const t=j/8, reach=t*0.52*scale;
+      const y=scale*(1.03+0.27*Math.sin(t*Math.PI)-0.19*t);
+      const w=scale*0.085*Math.sin(Math.PI*t);
+      for(const side of [-1,0,1]) pos.push(x+Math.cos(a)*reach-Math.sin(a)*w*side,y-Math.abs(side)*w*0.35,z+Math.sin(a)*reach+Math.cos(a)*w*side);
+      if(j<8) for(let k=0;k<2;k++){const n=j*3+k;idx.push(n,n+3,n+1,n+1,n+3,n+4,n+1,n+3,n,n+4,n+3,n+1);}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();push(p,g,i%2?P.leaf:P.leafLight);
   }
 }
 
@@ -2818,6 +2819,14 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
       break;
   }
   architecturalDetail(p, kind, detail);
+  if (detail < 2 && ["kuwait","liberation","mosque","palace","hamra","opera","nbk","tijaria","avenues","mubarakiya"].includes(kind)) {
+    for (const x of [-0.86,0.86]) {
+      box(p,x,0.12,0.94,0.19,0.08,0.16,P.paleStone);
+      box(p,x,0.17,0.94,0.14,0.025,0.11,P.leaf);
+      lamp(p,x,0.94,0.18,0.24);
+    }
+    for(let i=0;i<5;i++) box(p,-0.36+i*0.18,0.12,0.94,0.15,0.025,0.13,i%2?P.limestone:P.paleStone);
+  }
   const merge = (list: Geo[]) => {
     // Mixed indexed/non-indexed parts (e.g. extruded arches beside boxes) cannot
     // be merged, so give every part an index first.
