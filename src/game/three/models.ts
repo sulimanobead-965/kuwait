@@ -2630,6 +2630,40 @@ function shaheed(p: ModelParts, detail: number) {
   }
 }
 
+
+// Architectural detailing pass: real geometry, batched with the existing models.
+function architecturalDetail(p: ModelParts, kind: Kind, detail: number) {
+  if (detail > 1) return;
+  if (kind === "villa" || kind === "modern" || kind === "apartments") {
+    for (const x of [-0.82, 0.82]) {
+      box(p,x,0.13,0.78,0.25,0.12,0.25,P.limestone);
+      ball(p,x,0.29,0.78,0.12,0.15,0.12,P.leaf,detail);
+    }
+    if (kind === "villa") {
+      for (const x of [-0.6,0.6]) {
+        arch(p,x,0.59,0.958,0.26,0.37);
+        box(p,x,0.37,0.98,0.33,0.045,0.12,P.paleStone);
+      }
+    }
+    if (kind === "modern") {
+      for (let i=0;i<5;i++) box(p,-0.67+i*0.12,0.76,0.45,0.035,0.45,0.055,P.wood);
+      box(p,0,0.16,0.91,0.58,0.06,0.15,P.paleStone);
+    }
+  }
+  if (kind === "shop" || kind === "police" || kind === "clinic" || kind === "school" || kind === "fire") {
+    for (const x of [-0.7,0.7]) {
+      box(p,x,0.13,0.65,0.18,0.13,0.18,P.paleStone);
+      ball(p,x,0.26,0.65,0.085,0.13,0.085,P.leaf,detail);
+    }
+  }
+  if (kind === "power" || kind === "water" || kind === "factory" || kind === "refinery") {
+    for (const x of [-0.7,0.7]) {
+      box(p,x,0.15,0.63,0.15,0.15,0.15,P.dark);
+      box(p,x,0.26,0.63,0.055,0.13,0.055,P.gold,"metal");
+    }
+  }
+}
+
 const cache = new Map<string, BuildingModel>();
 
 /** 0 = close-up … 2 = far; 3 = the whole country in view: one block per building. */
@@ -2783,6 +2817,7 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
       station(p, detail);
       break;
   }
+  architecturalDetail(p, kind, detail);
   const merge = (list: Geo[]) => {
     // Mixed indexed/non-indexed parts (e.g. extruded arches beside boxes) cannot
     // be merged, so give every part an index first.
