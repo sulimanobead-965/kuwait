@@ -10,8 +10,8 @@ const toWorld = (x, y) => [x * S - (W * S) / 2, y * S - (H * S) / 2];
 
 // ---------------------------------------------------------------- scene
 const canvas = $("#scene");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "default" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -268,6 +268,7 @@ canvas.addEventListener("pointerup", (e) => {
 });
 
 function select(id) {
+  if (!game) return;
   selected = id; renderPanel(); highlight();
 }
 function highlight() {
@@ -375,7 +376,7 @@ async function runAI() {
 const setupRows = $("#setup-rows");
 const splash = $("#splash");
 $("#enter-game").addEventListener("click", () => {
-  if (!data) return;
+  if (!window.diraReady) return;
   splash.hidden = true;
   $("#setup").hidden = false;
   flyTo(new THREE.Vector3(0, 0, 0), 140, 1300);
@@ -459,5 +460,6 @@ window.dira = { get game() { return game; }, select, doAction };
   resize(); requestAnimationFrame(loop);
   $("#loading").hidden = true;
   $("#enter-game").disabled = false;
-  if (!$("#splash").hidden) $("#setup").hidden = true;
+  window.diraReady = true;
+  $("#setup").hidden = !$("#splash").hidden;
 })().catch((e) => { $("#loading").textContent = "تعذّر تحميل اللعبة: " + e.message; $("#loading").hidden = false; $("#splash").hidden = true; });
