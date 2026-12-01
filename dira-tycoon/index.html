@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ديرة تايكون</title>
+<meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="game/style.css">
+<script type="importmap">{ "imports": { "three": "./game/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="loading" class="center">جاري تحميل خريطة الكويت…</div>
+
+<section id="setup" class="modal" hidden>
+  <div class="card">
+    <h1>ديرة تايكون</h1>
+    <p class="sub">تنقّل بحرية بين مناطق الكويت، اشترِ الأراضي، ابنِ الأبراج والمولات، وسيطر على المحافظات.</p>
+    <h3>اللاعبون</h3>
+    <div id="setup-rows"></div>
+    <button id="addp" class="ghost">+ إضافة لاعب</button>
+    <label class="rounds">عدد الجولات
+      <select id="rounds"><option>10</option><option selected>20</option><option>30</option></select>
+    </label>
+    <details class="rules">
+      <summary>كيف تلعب؟</summary>
+      <ul>
+        <li>لكل لاعب <b>4 نقاط</b> في الدور. الانتقال لمنطقة مجاورة = نقطة (العبّارة = نقطتان).</li>
+        <li><b>الشراء:</b> المنطقة التي تقف عليها، أو أي منطقة مجاورة لأملاكك (نقطة واحدة).</li>
+        <li><b>البناء:</b> بيوت ← عمارة ← برج ← مول. البرج يحتاج 3 قطع في المحافظة، والمول يحتاج نصفها (حتى 5).</li>
+        <li>من يدخل أرضك يدفع لك <b>رسوم مرور</b>، وتحصّل <b>دخلاً</b> من أملاكك في نهاية كل جولة.</li>
+        <li>امتلاك محافظة كاملة يضاعف الدخل والرسوم فيها.</li>
+        <li><b>الاستحواذ:</b> قف على أرض خصم بلا مبانٍ وادفع 150% من سعرها (نقطتان).</li>
+        <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
+      </ul>
+    </details>
+    <button id="start" class="primary">ابدأ اللعب</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <header class="top">
+    <div class="meta"><b id="round"></b><span id="event"></span></div>
+    <div id="players"></div>
+  </header>
+  <aside id="panel" hidden></aside>
+  <footer class="bar">
+    <div class="turn"><span>الدور:</span> <b id="turnname"></b> <span id="ap" aria-label="النقاط المتبقية"></span></div>
+    <div class="btns">
+      <button id="home" title="انتقل إلى سيارتي">📍</button>
+      <button id="follow" class="on" title="تتبع الكاميرا">🎥</button>
+      <button id="logbtn" title="السجل">📜</button>
+      <button id="endturn" class="primary">إنهاء الدور</button>
+    </div>
+  </footer>
+  <div id="log"><ul></ul></div>
+  <div id="toast"></div>
+</div>
+
+<section id="win" class="modal" hidden>
+  <div class="card"><div class="body"></div><button id="again" class="primary">لعبة جديدة</button></div>
+</section>
+
+<script type="module" src="game/main.js"></script>
+</body>
+</html>
