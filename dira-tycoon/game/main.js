@@ -18,8 +18,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#9fd3e6");
-scene.fog = new THREE.Fog("#9fd3e6", 260, 520);
+// Warm architectural visualization with improved color, reflections and ambient depth.
+scene.background = new THREE.Color("#b1d9e1");
+scene.fog = new THREE.Fog("#b1d9e1", 285, 580);
 const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
 camera.position.set(40, 150, 150);
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -31,9 +32,11 @@ controls.minDistance = 6; controls.maxDistance = 330;
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
-scene.add(new THREE.HemisphereLight("#fff6e5", "#6a8fa0", 1.1));
+scene.add(new THREE.HemisphereLight("#fff3db", "#38627b", 1.65));
 const sun = new THREE.DirectionalLight("#fff1d6", 2.2);
 sun.position.set(-120, 200, -60);
+sun.shadow.bias = -0.00015;
+sun.shadow.normalBias = 0.025;
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 500 });
@@ -105,6 +108,11 @@ function kuwaitTowers() {
     const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 1.2, 8), white); tip.position.set(x, h + 0.6, 0); g.add(tip);
   };
   add(0, 6, [[3.4, 0.9], [4.9, 0.55]]); add(1.1, 4.6, [[3.3, 0.6]]); add(-0.8, 3, []);
+  // Sculpted observation spheres with metallic rings.
+  for (const [x, y, rad] of [[0, 3.4, 0.94], [0, 4.9, 0.59], [1.1, 3.3, 0.65]]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.02, 0.06, 8, 32), M("#e5d0a0", { metalness: 0.82, roughness: 0.24 }));
+    ring.position.set(x, y, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
+  }
   return g;
 }
 function liberationTower() {
@@ -112,6 +120,14 @@ function liberationTower() {
   const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 6.5, 12), m); s.position.y = 3.25; s.castShadow = true; g.add(s);
   const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.6, 16), M("#8aa1b5", { metalness: 0.5 })); pod.position.y = 5; g.add(pod);
   const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.6, 8), m); tip.position.y = 7.3; g.add(tip);
+  return g;
+}
+function hamraTower() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.84, 8.4, 4), M("#a4c8d0", { metalness: 0.62, roughness: 0.16 }));
+  body.position.y = 4.2; body.rotation.y = Math.PI / 4; body.castShadow = true; g.add(body);
+  const curve = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.18, 8.6, 8), M("#efe0bc", { metalness: 0.38 }));
+  curve.position.set(0.42, 4.3, 0.2); curve.rotation.z = 0.11; g.add(curve);
   return g;
 }
 function marker() {
@@ -128,15 +144,17 @@ function addLandmarks() {
     let o;
     if (p.id === "C01") o = kuwaitTowers();
     else if (p.id === "C02") o = liberationTower();
+    else if (/الحمراء|al.?hamra/i.test(p.landmark || "")) o = hamraTower();
     else o = marker();
     o.position.copy(p.world); o.position.x += 0.6;
-    if (p.id === "C01" || p.id === "C02") o.scale.setScalar(0.55);
+    if (p.id === "C01" || p.id === "C02") o.scale.setScalar(0.8);
+    if (/الحمراء|al.?hamra/i.test(p.landmark || "")) o.scale.setScalar(0.65);
     bldGroup.add(o);
   }
 }
 
 const bMats = [M("#f1e6d0"), M("#e8dcc4"), M("#dcd7cf"), M("#cfe0ea", { metalness: 0.3, roughness: 0.25 })];
-const glass = M("#5b8db8", { metalness: 0.6, roughness: 0.15 });
+const glass = M("#6fa5bc", { metalness: 0.55, roughness: 0.12 });
 function buildingModel(level, color) {
   const g = new THREE.Group(); const accent = M(color);
   if (level === 1) {
@@ -153,6 +171,12 @@ function buildingModel(level, color) {
     const t = box(0.6, 4.6, 0.6, glass); t.position.x = 0.4; g.add(t);
     const t2 = box(0.45, 3.2, 0.45, glass); t2.position.x = -0.5; t2.position.z = 0.2; g.add(t2);
     const band = box(1.82, 0.1, 1.42, accent); band.position.y = 0.82; g.add(band);
+  }
+  // Rooftop architectural details make upgraded properties legible from above.
+  if (level >= 2) {
+    const crown = box(level === 4 ? 0.5 : 0.34, 0.12, 0.34, M("#e7cb91", { metalness: 0.65 }));
+    crown.position.set(level === 4 ? 0.4 : 0, level === 4 ? 4.73 : level === 3 ? 4.25 : 1.74, 0);
+    g.add(crown);
   }
   return g;
 }
@@ -349,6 +373,14 @@ async function runAI() {
 
 // ---------------------------------------------------------------- setup
 const setupRows = $("#setup-rows");
+const splash = $("#splash");
+$("#enter-game").addEventListener("click", () => {
+  if (!data) return;
+  splash.hidden = true;
+  $("#setup").hidden = false;
+  flyTo(new THREE.Vector3(0, 0, 0), 140, 1300);
+});
+
 function addRow(name, ai) {
   const i = setupRows.children.length; if (i >= 6) return;
   const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
@@ -425,5 +457,7 @@ window.dira = { get game() { return game; }, select, doAction };
   base.rotation.x = -Math.PI / 2; base.position.y = -0.05; base.receiveShadow = true; scene.add(base);
   buildPlots();
   resize(); requestAnimationFrame(loop);
-  $("#loading").hidden = true; $("#setup").hidden = false;
+  $("#loading").hidden = true;
+  $("#enter-game").disabled = false;
+  if (!$("#splash").hidden) $("#setup").hidden = true;
 })().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
