@@ -26,6 +26,7 @@ jobs:
         run: |
           test -f dist-app/index.html
           grep -q 'id="intro"' dist-app/index.html
+          grep -q 'id="intro"' dist-app/index.html
           touch dist-app/.nojekyll
           git rev-parse HEAD > dist-app/version.txt
       - name: Publish complete build to gh-pages
