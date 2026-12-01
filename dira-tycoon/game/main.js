@@ -460,4 +460,4 @@ window.dira = { get game() { return game; }, select, doAction };
   $("#loading").hidden = true;
   $("#enter-game").disabled = false;
   if (!$("#splash").hidden) $("#setup").hidden = true;
-})().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
+})().catch((e) => { $("#loading").textContent = "تعذّر تحميل اللعبة: " + e.message; $("#loading").hidden = false; $("#splash").hidden = true; });
