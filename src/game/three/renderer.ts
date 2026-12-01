@@ -279,6 +279,7 @@ export class CityWorld {
   private sites = new Map<string, SiteObject>();
   private palms: THREE.InstancedMesh;
   private cars: THREE.InstancedMesh;
+  private suvs: THREE.InstancedMesh;
   private highlight: THREE.Mesh;
   private zoneMesh: THREE.Mesh;
   private sun = new THREE.DirectionalLight("#fff0d4", 2.3);
@@ -386,11 +387,16 @@ export class CityWorld {
     this.palms.count = 0;
     this.palms.castShadow = true;
     this.palms.receiveShadow = true;
-    this.cars = new THREE.InstancedMesh(carGeometry(), this.materials.vehicles, 60);
-    this.cars.count = 0;
-    this.cars.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.cars.frustumCulled = false;
-    this.scene.add(this.palms, this.cars);
+    const fleet = (style: "sedan" | "suv") => {
+      const mesh = new THREE.InstancedMesh(carGeometry(style), this.materials.vehicles, 60);
+      mesh.count = 0;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+    this.cars = fleet("sedan");
+    this.suvs = fleet("suv");
+    this.scene.add(this.palms, this.cars, this.suvs);
     this.highlight = new THREE.Mesh(
       new THREE.BoxGeometry(CELL_SIZE * 0.96, 0.035, CELL_SIZE * 0.96),
       new THREE.MeshBasicMaterial({
@@ -1886,14 +1892,16 @@ export class CityWorld {
   private updateCars() {
     if (this.viewHeight > 55 || this.dbg.night > 0.9) {
       this.cars.count = 0;
+      this.suvs.count = 0;
       return;
     }
     const matrix = this.carMatrix;
-    let count = 0;
+    let count = 0,
+      suvCount = 0;
     // Pandemic lockdown empties ~60% of the streets.
     const keep = 1 - 0.6 * this.fx.mood.pandemic;
     for (const slot of this.carSlots) {
-      if (count >= 60) break;
+      if (count + suvCount >= 60) break;
       const i = slot.i;
       if (keep < 1 && ((i * 0.6180339) % 1) > keep) continue;
       const horizontal = slot.horizontal;
@@ -1904,18 +1912,25 @@ export class CityWorld {
         LAND_HEIGHT + 0.09,
         slot.z + (horizontal ? -CELL_SIZE * 0.1 : move),
       );
-      this.cars.setMatrixAt(count++, matrix);
-      this.cars.setColorAt(
-        count - 1,
-        this.carColor.set(
-          i % 3 === 0 ? VehicleColors.gold : i % 3 === 1 ? VehicleColors.white : VehicleColors.teal,
-        ),
-      );
+      const paint = this.carColor.set(VehicleColors[i % VehicleColors.length]!);
+      // About one car in three is an SUV.
+      if (i % 3 === 1) {
+        this.suvs.setMatrixAt(suvCount, matrix);
+        this.suvs.setColorAt(suvCount++, paint);
+      } else {
+        this.cars.setMatrixAt(count, matrix);
+        this.cars.setColorAt(count++, paint);
+      }
     }
-    this.cars.count = count;
-    this.cars.instanceMatrix.needsUpdate = true;
-    if (this.cars.instanceColor) this.cars.instanceColor.needsUpdate = true;
-    this.dbg.instancedCars = count;
+    for (const [mesh, n] of [
+      [this.cars, count],
+      [this.suvs, suvCount],
+    ] as const) {
+      mesh.count = n;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    this.dbg.instancedCars = count + suvCount;
   }
 
   private updateLighting(dt: number) {
@@ -2257,4 +2272,5 @@ const ROAD_CHUNK = 48;
 const roadChunkId = (c: number, r: number) =>
   Math.floor(Math.max(0, c) / ROAD_CHUNK) * 1024 + Math.floor(Math.max(0, r) / ROAD_CHUNK);
 
-const VehicleColors = { gold: "#c89030", white: "#ffffff", teal: PALETTE.gulf };
+/** Car paints, as in the reference art: white, red, yellow, silver, blue, black. */
+const VehicleColors = ["#ffffff", "#d0302c", "#f0b92a", "#c4cad0", "#2f6fc0", "#ffffff", "#2b2f33"];

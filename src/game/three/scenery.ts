@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { vehiclePieces, type VehicleStyle } from "./vehicle-geo.ts";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { COLS, LAND, ROWS } from "../../game/land.ts";
 import { CAMERA_PITCH_DEGREES, CELL_SIZE, LAND_HEIGHT, cellWorld } from "./camera.ts";
@@ -913,14 +914,9 @@ export function palmGeometry() {
   return merge(parts);
 }
 
-export function carGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  box(parts, 0, 0.12, 0, 0.31, 0.16, 0.64, P.white);
-  box(parts, 0, 0.255, -0.035, 0.27, 0.15, 0.33, P.glass);
-  for (const x of [-0.14, 0.14])
-    for (const z of [-0.21, 0.21]) box(parts, x, 0.07, z, 0.08, 0.13, 0.13, P.black);
-  box(parts, 0, 0.16, 0.328, 0.22, 0.045, 0.02, P.gold);
-  return merge(parts);
+export function carGeometry(style: VehicleStyle = "sedan") {
+  // White paint: each car's instance colour tints it.
+  return merge(vehiclePieces("#ffffff", style));
 }
 
 export function createDistrictNumbers(district: import("../districts.ts").District) {

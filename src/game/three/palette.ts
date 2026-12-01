@@ -50,6 +50,7 @@ export function cityMaterials() {
   });
   const vehicles = new THREE.MeshStandardMaterial({
     color: "#ffffff",
+    vertexColors: true,
     roughness: 0.58,
     metalness: 0.12,
   });

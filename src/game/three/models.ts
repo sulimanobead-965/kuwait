@@ -4,6 +4,7 @@ import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import type { Kind } from "@/game/catalog";
 import type { CityMaterials } from "./palette.ts";
 import { PALETTE as P } from "./palette.ts";
+import { vehiclePieces } from "./vehicle-geo.ts";
 
 type Geo = THREE.BufferGeometry;
 export type ModelBucket = "opaque" | "metal" | "glass" | "windows";
@@ -748,9 +749,9 @@ function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, bo
   const fire = kind === "fire";
   const L = fire ? 0.74 : 0.56,
     W = fire ? 0.3 : 0.27;
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) b(sx * (W / 2 - 0.02), 0.045, sz * (L / 2 - 0.1), 0.05, 0.09, 0.11, P.black);
   if (fire) {
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) b(sx * (W / 2 - 0.02), 0.045, sz * (L / 2 - 0.1), 0.05, 0.09, 0.11, P.black);
     b(0, 0.15, -0.05, W, 0.18, L - 0.16, body);
     b(0, 0.13, L / 2 - 0.08, W, 0.14, 0.16, body);
     b(0, 0.22, L / 2 - 0.08, W - 0.02, 0.06, 0.15, P.glass, "glass");
@@ -762,13 +763,15 @@ function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, bo
     b(0, 0.27, L / 2 - 0.06, 0.1, 0.03, 0.04, "#3b7bd6");
     return;
   }
-  b(0, 0.12, 0, W, 0.1, L, body);
-  b(0, 0.2, -0.03, W - 0.03, 0.08, L * 0.5, P.glass, "glass");
-  b(0, 0.245, -0.03, W - 0.04, 0.012, L * 0.48, body);
+  for (const g of vehiclePieces(body, "sedan", detail === 0)) {
+    g.rotateY(ry);
+    g.translate(x, y0, z);
+    p.opaque.push(g);
+  }
   if (kind === "police") {
-    b(0, 0.12, 0, W + 0.006, 0.03, L * 0.6, "#1f4fa0");
-    b(-0.04, 0.265, -0.03, 0.07, 0.025, 0.05, "#d8262e");
-    b(0.04, 0.265, -0.03, 0.07, 0.025, 0.05, "#2f6fe0");
+    b(0, 0.12, 0, 0.306, 0.03, 0.36, "#1f4fa0");
+    b(-0.04, 0.29, -0.03, 0.07, 0.025, 0.05, "#d8262e");
+    b(0.04, 0.29, -0.03, 0.07, 0.025, 0.05, "#2f6fe0");
   }
 }
 
