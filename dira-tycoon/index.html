@@ -7,11 +7,28 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css">
+<link rel="stylesheet" href="game/style.css?v=2">
 <script type="importmap">{ "imports": { "three": "./game/vendor/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
+
+<section id="splash" aria-label="غلاف ديرة تايكون">
+  <div class="splash-sky"><span class="splash-sun"></span><span class="splash-cloud splash-cloud-one"></span><span class="splash-cloud splash-cloud-two"></span></div>
+  <div class="splash-city" aria-hidden="true">
+    <div class="splash-water"></div><div class="splash-road"></div>
+    <div class="splash-building splash-building-one"></div><div class="splash-building splash-building-two"></div><div class="splash-building splash-building-three"></div><div class="splash-building splash-building-four"></div>
+    <div class="splash-tower-group"><i></i><i></i><i></i><b class="splash-orb splash-orb-one"></b><b class="splash-orb splash-orb-two"></b><b class="splash-orb splash-orb-three"></b></div>
+    <div class="splash-liberation"></div>
+    <div class="splash-palms"><i></i><i></i><i></i></div>
+    <div class="splash-car"></div>
+  </div>
+  <div class="splash-shade"></div>
+  <div class="splash-content"><div class="splash-edition">KUWAIT CITY · TYCOON GAME</div><div class="splash-crest">✦ دِيـرَتْـنـا ✦</div>
+  <h1>ديرة <em>تايكون</em></h1><p>ابنِ مدينتك · استثمر في أراضي الكويت · كن الأول</p>
+  <button type="button" id="enter-game" class="splash-start" disabled>ابدأ اللعب <span aria-hidden="true">←</span></button>
+  <small>حرّك الخريطة، اشترِ الأراضي، واصنع إمبراطوريتك</small></div>
+</section>
 
 <div id="loading" class="center">جاري تحميل خريطة الكويت…</div>
 
@@ -50,9 +67,9 @@
   <footer class="bar">
     <div class="turn"><span>الدور:</span> <b id="turnname"></b> <span id="ap" aria-label="النقاط المتبقية"></span></div>
     <div class="btns">
-      <button id="home" title="انتقل إلى سيارتي">📍</button>
-      <button id="follow" class="on" title="تتبع الكاميرا">🎥</button>
-      <button id="logbtn" title="السجل">📜</button>
+      <button id="home" title="انتقل إلى سيارتي" aria-label="العودة إلى اللاعب">⌖</button>
+      <button id="follow" class="on" title="تتبع الكاميرا" aria-label="تتبع الكاميرا">◉</button>
+      <button id="logbtn" title="السجل" aria-label="سجل اللعبة">☷</button>
       <button id="endturn" class="primary">إنهاء الدور</button>
     </div>
   </footer>
