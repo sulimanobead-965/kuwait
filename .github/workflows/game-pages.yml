@@ -28,9 +28,10 @@ jobs:
         run: node scripts/validate-premium-assets.mjs
       - name: Build full 3D edition
         run: |
-          sed -i 's/<title>المحافظ<\/title>/<title>المحافظ الجديد<\/title>/' app/index.html
           npm run app:build
           test -f dist-app/index.html
+          grep -q 'id="intro"' dist-app/index.html
+          grep -q 'data:image/' dist-app/index.html
           test -f dist-app/game/kuwait.png
           touch dist-app/.nojekyll
           git rev-parse HEAD > dist-app/version.txt
