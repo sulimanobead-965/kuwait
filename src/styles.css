@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./components";
+@source "./game";
 
 @theme {
   --color-ink: #1c1915;
