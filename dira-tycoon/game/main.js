@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { Game, GOV, LEVELS, CFG } from "./logic.js";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats } from "./scenery.js";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -10,40 +11,39 @@ const toWorld = (x, y) => [x * S - (W * S) / 2, y * S - (H * S) / 2];
 
 // ---------------------------------------------------------------- scene
 const canvas = $("#scene");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "default" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-// Warm architectural visualization with improved color, reflections and ambient depth.
-scene.background = new THREE.Color("#b1d9e1");
-scene.fog = new THREE.Fog("#b1d9e1", 285, 580);
-const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 2000);
-camera.position.set(40, 150, 150);
+scene.background = skyTexture();
+scene.fog = new THREE.Fog("#dbe9ea", 200, 560);
+const camera = new THREE.PerspectiveCamera(34, 1, 0.5, 2000);
+camera.position.set(60, 95, 105);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(40, 0, 0);
+controls.target.set(60, 0, 0);
 controls.enableDamping = true;
 controls.screenSpacePanning = false;
-controls.maxPolarAngle = 1.25;
+controls.maxPolarAngle = 1.12;
 controls.minDistance = 6; controls.maxDistance = 330;
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
 
-scene.add(new THREE.HemisphereLight("#fff3db", "#38627b", 1.65));
-const sun = new THREE.DirectionalLight("#fff1d6", 2.2);
-sun.position.set(-120, 200, -60);
-sun.shadow.bias = -0.00015;
-sun.shadow.normalBias = 0.025;
+scene.add(new THREE.HemisphereLight("#fff8ec", "#c7b28c", 1.05));
+const sun = new THREE.DirectionalLight("#fff0d2", 2.7);
+const SUN_OFF = new THREE.Vector3(-55, 110, -35);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 10, far: 500 });
-scene.add(sun);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 300 });
+scene.add(sun, sun.target);
 
 // sea (large) + base image (neighbouring land and coastline)
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: "#1f86ad", roughness: 0.35, metalness: 0.1 }));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: "#125c8a", roughness: 0.3, metalness: 0.1 }));
 sea.rotation.x = -Math.PI / 2; sea.position.y = -0.25; sea.receiveShadow = true;
 scene.add(sea);
 
@@ -54,27 +54,28 @@ scene.add(plotGroup, bldGroup, tokenGroup, labelGroup);
 let data, game, meshes = {}, outlines = {}, buildings = {}, labels = {}, tokens = [], selected = null, busy = false;
 const tmpColor = new THREE.Color();
 
-function govTint(gov) { return new THREE.Color(GOV[gov].color).lerp(new THREE.Color("#efe2c4"), 0.55); }
+function govTint(gov) { return new THREE.Color("#ffffff").lerp(new THREE.Color(GOV[gov].color), 0.08); }
+let sandTex, sideMat, boats, flags = {};
 
 function buildPlots() {
   for (const p of data.plots) {
     const shapes = p.polys.map((poly) => new THREE.Shape(poly.map(([x, y]) => { const [wx, wz] = toWorld(x, y); return new THREE.Vector2(wx, -wz); })));
-    const geo = new THREE.ExtrudeGeometry(shapes, { depth: 0.6, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(shapes, { depth: TOP, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: govTint(p.gov), roughness: 0.9, metalness: 0 });
-    const m = new THREE.Mesh(geo, mat);
+    const mat = new THREE.MeshStandardMaterial({ color: govTint(p.gov), map: sandTex, roughness: 0.95, metalness: 0 });
+    const m = new THREE.Mesh(geo, [mat, sideMat]);
     m.receiveShadow = true; m.userData.id = p.id;
     plotGroup.add(m); meshes[p.id] = m;
     // top outline
     const g = new THREE.Group();
     for (const poly of p.polys) {
-      const pts = poly.map(([x, y]) => { const [wx, wz] = toWorld(x, y); return new THREE.Vector3(wx, 0.62, wz); });
+      const pts = poly.map(([x, y]) => { const [wx, wz] = toWorld(x, y); return new THREE.Vector3(wx, TOP + 0.04, wz); });
       pts.push(pts[0].clone());
-      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55 })));
+      g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0 })));
     }
     plotGroup.add(g); outlines[p.id] = g;
     const [ax, az] = toWorld(...p.anchor);
-    p.world = new THREE.Vector3(ax, 0.6, az);
+    p.world = new THREE.Vector3(ax, TOP, az);
     p.size = Math.sqrt(p.area) * S;
     labels[p.id] = makeLabel(p.name);
     labels[p.id].position.set(ax, 2.2, az);
@@ -99,102 +100,46 @@ function makeLabel(text) {
 // ---------------------------------------------------------------- models
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
 function box(w, h, d, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; return m; }
-
-function kuwaitTowers() {
-  const g = new THREE.Group(); const white = M("#f4f1ea"), blue = M("#2d6fb5", { metalness: 0.4, roughness: 0.3 });
-  const add = (x, h, spheres) => {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, h, 16), white); shaft.position.set(x, h / 2, 0); shaft.castShadow = true; g.add(shaft);
-    for (const [y, r] of spheres) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), blue); s.position.set(x, y, 0); s.castShadow = true; g.add(s); }
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 1.2, 8), white); tip.position.set(x, h + 0.6, 0); g.add(tip);
-  };
-  add(0, 6, [[3.4, 0.9], [4.9, 0.55]]); add(1.1, 4.6, [[3.3, 0.6]]); add(-0.8, 3, []);
-  // Sculpted observation spheres with metallic rings.
-  for (const [x, y, rad] of [[0, 3.4, 0.94], [0, 4.9, 0.59], [1.1, 3.3, 0.65]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 1.02, 0.06, 8, 32), M("#e5d0a0", { metalness: 0.82, roughness: 0.24 }));
-    ring.position.set(x, y, 0); ring.rotation.x = Math.PI / 2; g.add(ring);
-  }
-  return g;
-}
-function liberationTower() {
-  const g = new THREE.Group(); const m = M("#d9d4c8");
-  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.35, 6.5, 12), m); s.position.y = 3.25; s.castShadow = true; g.add(s);
-  const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.4, 0.6, 16), M("#8aa1b5", { metalness: 0.5 })); pod.position.y = 5; g.add(pod);
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 1.6, 8), m); tip.position.y = 7.3; g.add(tip);
-  return g;
-}
-function hamraTower() {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.84, 8.4, 4), M("#a4c8d0", { metalness: 0.62, roughness: 0.16 }));
-  body.position.y = 4.2; body.rotation.y = Math.PI / 4; body.castShadow = true; g.add(body);
-  const curve = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.18, 8.6, 8), M("#efe0bc", { metalness: 0.38 }));
-  curve.position.set(0.42, 4.3, 0.2); curve.rotation.z = 0.11; g.add(curve);
-  return g;
-}
 function marker() {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 16), M("#c9a44c", { metalness: 0.6, roughness: 0.3 }));
-  base.position.y = 0.15; g.add(base);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), M("#ffd166", { emissive: "#7a5200", metalness: 0.5 }));
-  star.position.y = 1; star.userData.spin = true; g.add(star);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.2, 16), M("#c9a44c", { metalness: 0.6, roughness: 0.3 }));
+  base.position.y = 0.1; g.add(base);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), M("#ffd166", { emissive: "#7a5200", metalness: 0.5 }));
+  star.position.y = 0.9; star.userData.spin = true; g.add(star);
   return g;
 }
 function addLandmarks() {
   for (const p of data.plots) {
     if (!p.landmark) continue;
-    let o;
-    if (p.id === "C01") o = kuwaitTowers();
-    else if (p.id === "C02") o = liberationTower();
-    else if (/الحمراء|al.?hamra/i.test(p.landmark || "")) o = hamraTower();
-    else o = marker();
-    o.position.copy(p.world); o.position.x += 0.6;
-    if (p.id === "C01" || p.id === "C02") o.scale.setScalar(0.8);
-    if (/الحمراء|al.?hamra/i.test(p.landmark || "")) o.scale.setScalar(0.65);
+    const o = p.id === "C01" ? kuwaitTowers() : p.id === "C02" ? liberationTower() : marker();
+    o.position.copy(p.world);
+    if (p.id === "C01") { o.scale.setScalar(0.85); o.position.x += 0.4; }
+    else if (p.id === "C02") { o.scale.setScalar(0.6); o.position.x += 0.9; }
+    else o.position.x += 0.9;
     bldGroup.add(o);
   }
 }
 
-const bMats = [M("#f1e6d0"), M("#e8dcc4"), M("#dcd7cf"), M("#cfe0ea", { metalness: 0.3, roughness: 0.25 })];
-const glass = M("#6fa5bc", { metalness: 0.55, roughness: 0.12 });
-function buildingModel(level, color) {
-  const g = new THREE.Group(); const accent = M(color);
-  if (level === 1) {
-    for (const [x, z] of [[-0.35, -0.3], [0.35, -0.25], [0, 0.35]]) { const h = box(0.45, 0.4, 0.45, bMats[0]); h.position.x = x; h.position.z = z; g.add(h); const r = box(0.47, 0.06, 0.47, accent); r.position.set(x, 0.43, z); g.add(r); }
-  } else if (level === 2) {
-    const b = box(0.8, 1.6, 0.7, bMats[1]); g.add(b);
-    const r = box(0.82, 0.08, 0.72, accent); r.position.y = 1.62; g.add(r);
-  } else if (level === 3) {
-    const b = box(0.7, 3.6, 0.7, glass); g.add(b);
-    const c = box(0.5, 0.6, 0.5, accent); c.position.y = 3.6 + 0.3; g.add(c);
-    const base = box(1.2, 0.5, 1.2, bMats[2]); g.add(base);
-  } else if (level === 4) {
-    const base = box(1.8, 0.8, 1.4, bMats[2]); g.add(base);
-    const t = box(0.6, 4.6, 0.6, glass); t.position.x = 0.4; g.add(t);
-    const t2 = box(0.45, 3.2, 0.45, glass); t2.position.x = -0.5; t2.position.z = 0.2; g.add(t2);
-    const band = box(1.82, 0.1, 1.42, accent); band.position.y = 0.82; g.add(band);
-  }
-  // Rooftop architectural details make upgraded properties legible from above.
-  if (level >= 2) {
-    const crown = box(level === 4 ? 0.5 : 0.34, 0.12, 0.34, M("#e7cb91", { metalness: 0.65 }));
-    crown.position.set(level === 4 ? 0.4 : 0, level === 4 ? 4.73 : level === 3 ? 4.25 : 1.74, 0);
-    g.add(crown);
-  }
-  return g;
-}
 function refreshBuilding(id) {
   const p = game.P(id);
   if (buildings[id]) { bldGroup.remove(buildings[id]); buildings[id] = null; }
   if (p.level > 0 && p.owner != null) {
-    const m = buildingModel(p.level, PLAYER_COLORS[p.owner]);
-    const sc = Math.min(1, Math.max(0.55, p.size / 3));
+    const m = playerBuilding(p.level, PLAYER_COLORS[p.owner]);
+    const sc = Math.min(1, Math.max(0.5, p.size / 3));
     m.scale.setScalar(sc);
     m.position.copy(p.world); m.position.x -= 0.5 * sc; m.position.z += 0.3 * sc;
     bldGroup.add(m); buildings[id] = m;
   }
 }
 function refreshOwner(id) {
-  const p = game.P(id), mat = meshes[id].material;
+  const p = game.P(id), mat = meshes[id].material[0];
   if (p.owner == null) mat.color.copy(govTint(p.gov));
-  else mat.color.set(PLAYER_COLORS[p.owner]).lerp(new THREE.Color("#ffffff"), 0.25);
+  else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38);
+  if (flags[id]) { bldGroup.remove(flags[id]); flags[id] = null; }
+  if (p.owner != null) {
+    const f = flag(PLAYER_COLORS[p.owner]); f.position.copy(p.world); f.position.x += 0.9; f.position.z -= 0.6;
+    f.scale.setScalar(Math.min(1, Math.max(0.6, p.size / 3))); bldGroup.add(f); flags[id] = f;
+  }
 }
 
 function carModel(color) {
@@ -206,6 +151,8 @@ function carModel(color) {
   }
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring); g.userData.ring = ring;
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.7, 4), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35 }));
+  pin.rotation.x = Math.PI; pin.position.y = 3.2; g.add(pin); g.userData.pin = pin;
   return g;
 }
 function tokenSpot(pi, id) {
@@ -217,21 +164,21 @@ function placeTokens() {
   tokenGroup.clear(); tokens = [];
   game.players.forEach((pl, i) => {
     const t = carModel(PLAYER_COLORS[i]); t.position.copy(tokenSpot(i, pl.pos));
-    const sc = Math.min(1, Math.max(0.6, game.P(pl.pos).size / 3)); t.scale.setScalar(sc);
+    const sc = Math.min(1, Math.max(0.8, game.P(pl.pos).size / 3)); t.scale.setScalar(sc);
     tokenGroup.add(t); tokens.push(t);
   });
 }
 function animateMove(pi, from, to) {
   return new Promise((res) => {
     const t = tokens[pi]; const a = t.position.clone(), b = tokenSpot(pi, to);
-    const sc0 = t.scale.x, sc1 = Math.min(1, Math.max(0.6, game.P(to).size / 3));
+    const sc0 = t.scale.x, sc1 = Math.min(1, Math.max(0.8, game.P(to).size / 3));
     t.lookAt(b.x, t.position.y, b.z); t.rotateY(-Math.PI / 2);
     const dur = 650, t0 = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      t.position.lerpVectors(a, b, e); t.position.y = 0.6 + Math.sin(k * Math.PI) * 1.2;
+      t.position.lerpVectors(a, b, e); t.position.y = TOP + Math.sin(k * Math.PI) * 1.2;
       t.scale.setScalar(sc0 + (sc1 - sc0) * e);
-      if (k < 1) requestAnimationFrame(step); else { t.position.y = 0.6; res(); }
+      if (k < 1) requestAnimationFrame(step); else { t.position.y = TOP; res(); }
     };
     requestAnimationFrame(step);
     if (follow) flyTo(b, null, 650);
@@ -268,15 +215,14 @@ canvas.addEventListener("pointerup", (e) => {
 });
 
 function select(id) {
-  if (!game) return;
   selected = id; renderPanel(); highlight();
 }
 function highlight() {
   const pl = game.cur(); const reach = new Set(isHuman() ? game.P(pl.pos).n.filter((n) => game.canMove(n)) : []);
   for (const [id, m] of Object.entries(meshes)) {
     const e = id === selected ? 0.35 : reach.has(id) ? 0.18 : 0;
-    m.material.emissive.set(id === selected ? "#ffffff" : PLAYER_COLORS[pl.idx]); m.material.emissiveIntensity = e;
-    outlines[id].children.forEach((l) => { l.material.color.set(reach.has(id) ? PLAYER_COLORS[pl.idx] : id === selected ? "#ffd166" : "#ffffff"); l.material.opacity = reach.has(id) || id === selected ? 1 : 0.55; });
+    m.material[0].emissive.set(id === selected ? "#ffffff" : PLAYER_COLORS[pl.idx]); m.material[0].emissiveIntensity = e;
+    outlines[id].children.forEach((l) => { l.material.color.set(reach.has(id) ? PLAYER_COLORS[pl.idx] : id === selected ? "#ffd166" : "#ffffff"); l.material.opacity = reach.has(id) || id === selected ? 1 : 0; });
   }
   tokens.forEach((t, i) => { t.userData.ring.material.opacity = i === game.turn ? 0.9 : 0; });
 }
@@ -374,14 +320,6 @@ async function runAI() {
 
 // ---------------------------------------------------------------- setup
 const setupRows = $("#setup-rows");
-const splash = $("#splash");
-$("#enter-game").addEventListener("click", () => {
-  if (!window.diraReady) return;
-  splash.hidden = true;
-  $("#setup").hidden = false;
-  flyTo(new THREE.Vector3(0, 0, 0), 140, 1300);
-});
-
 function addRow(name, ai) {
   const i = setupRows.children.length; if (i >= 6) return;
   const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
@@ -439,8 +377,12 @@ function loop(now) {
     if (show) { const h = Math.max(0.55, d * 0.019); s.scale.set(h * s.userData.aspect, h, 1); s.position.y = 1.2 + h * 0.6; }
   }
   bldGroup.traverse((o) => { if (o.userData.spin) o.rotation.y = now / 700; });
-  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; });
-  sea.material.color.setHSL(0.54, 0.7, 0.4 + Math.sin(now / 2500) * 0.01);
+  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = 3.2 + Math.sin(now / 350 + i) * 0.25; t.userData.pin.rotation.y = now / 600; });
+  sun.position.copy(controls.target).add(SUN_OFF); sun.target.position.copy(controls.target); sun.target.updateMatrixWorld();
+  const sh = Math.min(150, Math.max(30, dist * 0.55)); const sc = sun.shadow.camera;
+  if (Math.abs(sc.right - sh) > 2) { sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh; sc.updateProjectionMatrix(); }
+  if (boats) boats.update(now / 1000);
+  for (const f of Object.values(flags)) if (f) f.userData.cloth.rotation.y = Math.sin(now / 300 + f.position.x) * 0.25;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -452,14 +394,16 @@ window.dira = { get game() { return game; }, select, doAction };
 (async () => {
   data = await (await fetch("map/plots.json")).json();
   W = data.width; H = data.height;
-  const tex = await new THREE.TextureLoader().loadAsync("map/kuwait_base.png");
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-  base.rotation.x = -Math.PI / 2; base.position.y = -0.05; base.receiveShadow = true; scene.add(base);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
+  initMaterials();
+  sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
+  sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
+  const mask = new Mask(img, W, H);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshStandardMaterial({ map: groundTexture(mask), roughness: 0.55, metalness: 0.05 }));
+  base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
   buildPlots();
+  scene.add(buildScenery(data, mask, toWorld, S));
+  boats = makeBoats(mask, toWorld); scene.add(boats.group);
   resize(); requestAnimationFrame(loop);
-  $("#loading").hidden = true;
-  $("#enter-game").disabled = false;
-  window.diraReady = true;
-  $("#setup").hidden = !$("#splash").hidden;
-})().catch((e) => { $("#loading").textContent = "تعذّر تحميل اللعبة: " + e.message; $("#loading").hidden = false; $("#splash").hidden = true; });
+  $("#loading").hidden = true; $("#setup").hidden = false;
+})().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
