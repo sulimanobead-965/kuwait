@@ -618,8 +618,8 @@ function airliner(p: ModelParts, x: number, y: number, z: number, s: number, det
   }
   // Wings and tailplane, swept back.
   for (const sz of [-1, 1]) {
-    frustum(p, x - 0.02 * s, y - 0.03 * s, z + sz * 0.28 * s, 0.24 * s, 0.4 * s, 0.1 * s, 0.4 * s, 0.018 * s, "#dfe5ea", sz * 0.35);
-    frustum(p, x - 0.62 * s, y + 0.02 * s, z + sz * 0.1 * s, 0.12 * s, 0.16 * s, 0.06 * s, 0.16 * s, 0.012 * s, "#dfe5ea", sz * 0.35);
+    frustum(p, x - 0.02 * s, y - 0.03 * s, z + sz * 0.28 * s, 0.24 * s, 0.4 * s, 0.1 * s, 0.4 * s, 0.018 * s, "#dfe5ea", -sz * 0.35);
+    frustum(p, x - 0.62 * s, y + 0.02 * s, z + sz * 0.1 * s, 0.12 * s, 0.16 * s, 0.06 * s, 0.16 * s, 0.012 * s, "#dfe5ea", -sz * 0.35);
   }
   // Engines under the wings, along the fuselage.
   for (const sz of [-1, 1]) {
@@ -2438,11 +2438,8 @@ function shaheed(p: ModelParts, detail: number) {
   // Lake.
   box(p, -0.55, 0.108, 0.52, 0.74, 0.02, 0.6, P.pool, "glass");
   box(p, -0.55, 0.104, 0.52, 0.82, 0.016, 0.68, P.paleStone);
-  // Rainbow flower beds.
-  const colors = ["#e0584f", "#f0a33c", "#f2d14b", "#69b85a", "#4aa3d8", "#8a6bd1"];
-  const beds = detail === 2 ? 3 : 6;
-  for (let i = 0; i < beds; i += 1)
-    box(p, 0.25 + i * (0.6 / beds), 0.12, -0.52, 0.6 / beds - 0.02, 0.03, 0.66, colors[(i * 6) / beds]!);
+  // Green garden beds.
+  box(p, 0.55, 0.12, -0.52, 0.6, 0.03, 0.66, P.leafLight);
   // Habitat museum with a green roof.
   box(p, 0.55, 0.2, 0.52, 0.66, 0.2, 0.56, P.limestone);
   box(p, 0.55, 0.31, 0.52, 0.7, 0.03, 0.6, P.leafLight);

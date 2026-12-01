@@ -144,7 +144,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "82";
+export const GAME_VERSION = "83";
 
 export function MoreSheet({
   snap,
