@@ -8,6 +8,7 @@ import {
   type FinanceState,
 } from "./finance";
 import { regionAt } from "./region-map";
+import { waterfrontPlan, waterfrontReserved } from "./waterfront";
 import { civicMonth, civicMood } from "./civic";
 import { cloneEstate, emptyEstate, estateMonth, estateMood, forgetLots, loadEstate, type Estate } from "./realestate";
 import { builderMonth, emptyBuilder, freeLot, loadBuilder, type BuilderState } from "./builder";
@@ -97,6 +98,8 @@ export type Sim = {
   charity: CharityState;
   /** Who owns which property, the property market and its contracts (realestate.ts). */
   estate?: Estate;
+  /** A new game's Sharq waterfront: coastal road, corniche, gardens, marinas (waterfront.ts). */
+  waterfront?: boolean;
   /** Collect all buildings' income automatically every N game months (0 = by hand). */
   autoCollect?: number;
   /** A one-off emergency grant: extra happiness until this day. */
@@ -1583,7 +1586,14 @@ export function cellTaken(s: Sim, c: number, r: number) {
   const k = cellKey(c, r);
   // The island is off-limits until a bridge links it to the mainland.
   // Granted empty plots are held for their owners.
-  return ix.roads.has(k) || ix.lots.has(k) || !!s.estate?.plots?.[k] || !islandOpen(s, c, r);
+  return (
+    ix.roads.has(k) ||
+    ix.lots.has(k) ||
+    !!s.estate?.plots?.[k] ||
+    // The corniche and its gardens stay open.
+    (!!s.waterfront && waterfrontReserved().has(k)) ||
+    !islandOpen(s, c, r)
+  );
 }
 
 /** A road cell laid over the sea: a bridge. */
@@ -3593,6 +3603,7 @@ function seedStarter(s: Sim) {
         }
       }
     } else {
+      if (s.district === "free") seedWaterfront(s);
       placePackage(s, "homes", 0);
       // A services block next door, so the first city has the power, water, police,
       // fire cover, schools and clinics its homes need: approval starts near 60%
@@ -3603,6 +3614,57 @@ function seedStarter(s: Sim) {
     prepaid = false;
   }
   s.occupancy = 0.9;
+}
+
+/**
+ * A new free-zone game opens on the Sharq waterfront: the coastal road, Kuwait Towers
+ * on the cape, Liberation Tower, towers and apartments behind the corniche, and
+ * parks (the corniche, gardens and marinas themselves are drawn by the renderer).
+ */
+function seedWaterfront(s: Sim) {
+  const plan = waterfrontPlan();
+  s.waterfront = true;
+  s.roads = [...new Set([...s.roads, ...plan.roadCells])];
+  const near = (c: number, r: number, kind: Kind) => {
+    // The free cell nearest a point, searched in growing rings.
+    for (let d = 0; d < 6; d += 1)
+      for (let dr = -d; dr <= d; dr += 1)
+        for (let dc = -d; dc <= d; dc += 1) {
+          if (Math.max(Math.abs(dc), Math.abs(dr)) !== d) continue;
+          const cc = Math.round(c) + dc,
+            rr = Math.round(r) + dr;
+          if (placeBuilding(s, kind, cc, rr, 0).ok) return true;
+        }
+    return false;
+  };
+  // Kuwait Towers stand on the cape itself, in the gardens by the sea.
+  const [tc, tr] = plan.towers;
+  const reserved = waterfrontReserved();
+  const capeKey = `${Math.round(tc)},${Math.round(tr)}`;
+  reserved.delete(capeKey);
+  if (!placeBuilding(s, "kuwait", Math.round(tc), Math.round(tr), 0).ok) near(tc, tr + 1.5, "kuwait");
+  const at = (lon: number, lat: number) => lonLatToCell(lon, lat);
+  const lib = at(47.9926, 29.3704);
+  near(lib.c, lib.r, "liberation");
+  // Sharq's skyline and homes behind the corniche, with parks between.
+  const city: [number, number, Kind][] = [
+    [-3, 3, "tower"],
+    [-1, 4, "tower"],
+    [1, 4, "apartments"],
+    [-5, 5, "apartments"],
+    [3, 5, "park"],
+    [-2, 6, "modern"],
+    [0, 7, "tower"],
+    [2, 7, "apartments"],
+    [-4, 7, "park"],
+    [4, 8, "apartments"],
+    [-6, 8, "modern"],
+    [1, 9, "park"],
+  ];
+  for (const [dc, dr, kind] of city) near(tc + dc, tr + dr, kind);
+  // The utilities and services that downtown needs, a little further inland.
+  const support: Kind[] = ["power", "power", "power", "water", "water", "water", "school", "clinic", "police", "fire"];
+  support.forEach((kind, i) => near(tc - 7 + (i % 5) * 2, tr + 12 + Math.floor(i / 5) * 2, kind));
 }
 
 export const roadIsSchematic = (district: DistrictId | null | undefined, key: string) =>
@@ -3639,6 +3701,7 @@ export function loadSim(district?: DistrictId | null): Sim {
     setAutoCollect(s, Number((p as { autoCollect?: number }).autoCollect) || 0);
     s.charity = loadCharity((p as { charity?: unknown }).charity);
     s.estate = loadEstate((p as { estate?: unknown }).estate);
+    s.waterfront = Boolean((p as { waterfront?: unknown }).waterfront);
     s.aidUntil = Math.max(0, Number(p.aidUntil) || 0);
     s.aidHappy = clamp(Number(p.aidHappy) || 0, 0, 30);
     if (Array.isArray(p.years)) s.years = p.years.filter((y) => y && typeof y === "object").slice(-60);
@@ -3841,6 +3904,7 @@ export function saveSim(s: Sim) {
     autoCollect: s.autoCollect ?? 0,
     charity: s.charity,
     estate: s.estate,
+    waterfront: s.waterfront ? 1 : undefined,
     aidUntil: s.aidUntil,
     aidHappy: s.aidHappy,
     years: s.years,

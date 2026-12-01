@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { HudTool } from "../../components/city-hud.tsx";
 import type { Sim } from "@/game/sim";
-import { cellKey, createInitial, isCelebrating, isLand, nearestOpenLot } from "@/game/sim";
+import { cellKey, createInitialDistrict, isCelebrating, isLand, nearestOpenLot } from "@/game/sim";
 import type { CrisisKind, DisasterKind } from "@/game/sim";
 import { COLS, FINE_ROW0, LAND, OLD_COL0, ROWS } from "@/game/land";
 import { isLandmark } from "@/game/catalog";
@@ -21,6 +21,8 @@ import {
 } from "./camera.ts";
 import { lightingAt, type DayMode } from "./day-night.ts";
 import { createSea } from "./sea.ts";
+import { createWaterfrontScene } from "./waterfront-scene.ts";
+import { waterfrontPlan } from "../waterfront.ts";
 import { coastAt } from "./coast.ts";
 import { BuildingBatch, buildingModel, modelHeight, type Detail } from "./models.ts";
 import { createSiteObject, disposeSiteObject, updateSiteObject, type SiteObject } from "./construction.ts";
@@ -145,8 +147,11 @@ const PLACE_SLOP = 14;
 /** Farthest zoom-out: a desktop sees most of the 616×590 map of Kuwait. */
 const MAX_VIEW = 820;
 /** Start-screen showcase sits on the real Sharq waterfront just south of Kuwait Towers (see land.ts). */
-const PREVIEW_SHIFT = { c: 114 + OLD_COL0, r: 25 + FINE_ROW0 } as const;
-export const PREVIEW_FOCUS = { c: 26 + PREVIEW_SHIFT.c, r: 24 + PREVIEW_SHIFT.r } as const;
+/** The start screen looks at Kuwait Towers and the corniche on the Sharq waterfront. */
+export const PREVIEW_FOCUS = {
+  c: Math.round(waterfrontPlan().towers[0]) - 2,
+  r: Math.round(waterfrontPlan().towers[1]) + 4,
+} as const;
 
 export class CityWorld {
   readonly renderer: THREE.WebGLRenderer;
@@ -198,7 +203,9 @@ export class CityWorld {
   private waterAt = -1e9;
   private sea = createSea(Math.max(COLS, ROWS) * CELL_SIZE + 1200);
   private highwayMesh: THREE.Mesh | null = null;
-  private highwayDistrict: Sim["district"] | undefined = undefined;
+  private highwayKey = "";
+  private hiddenRoads: ReadonlySet<string> | undefined;
+  private waterfront: ReturnType<typeof createWaterfrontScene> | null = null;
   private waterSignature = "";
   private sky = new THREE.Color();
   private carColor = new THREE.Color();
@@ -1122,6 +1129,11 @@ export class CityWorld {
 
   frameDistrict() {
     if (!this.districtId || this.width < 2) return;
+    // A city with the Sharq waterfront opens on it, close up.
+    if (this.districtId === "free" && this.sim?.waterfront) {
+      this.focus(PREVIEW_FOCUS, 31);
+      return;
+    }
     const box = districtBounds(this.districtId);
     const canvas = this.canvas.getBoundingClientRect();
     const footer = document.querySelector("main.game-shell footer");
@@ -1188,6 +1200,7 @@ export class CityWorld {
         this.districtNumbers = createDistrictNumbers(district);
         this.scene.add(this.districtNumbers);
       }
+      // A new game opens on its Sharq waterfront, close up; other cities show all of it.
       if (district) this.frameDistrict();
       else this.focus(PREVIEW_FOCUS, 31);
     }
@@ -1254,20 +1267,34 @@ export class CityWorld {
    * only the road chunks around the cells that actually changed.
    */
   private syncRoads(sim: Sim, district: Sim["district"]) {
-    // The free zone's highways: smooth lines, built once.
-    if (district !== this.highwayDistrict) {
-      this.highwayDistrict = district;
+    // The free zone's highways (and a new game's coastal road): smooth lines, built
+    // once per city; the waterfront scene comes with the coastal road.
+    const wf = district === "free" && !!sim.waterfront;
+    const hwKey = `${district}|${wf}`;
+    if (hwKey !== this.highwayKey) {
+      this.highwayKey = hwKey;
       if (this.highwayMesh) {
         this.scene.remove(this.highwayMesh);
         this.highwayMesh.geometry.dispose();
         this.highwayMesh = null;
       }
+      if (this.waterfront) {
+        this.scene.remove(this.waterfront.group);
+        this.waterfront.dispose();
+        this.waterfront = null;
+      }
       if (district === "free") {
-        this.highwayMesh = new THREE.Mesh(createHighways(highwayPaths()), this.materials.opaque);
+        const paths = wf ? [...highwayPaths(), waterfrontPlan().road] : highwayPaths();
+        this.highwayMesh = new THREE.Mesh(createHighways(paths), this.materials.opaque);
         this.highwayMesh.receiveShadow = true;
         this.highwayMesh.name = "highways";
         this.scene.add(this.highwayMesh);
       }
+      if (wf) {
+        this.waterfront = createWaterfrontScene(waterfrontPlan());
+        this.scene.add(this.waterfront.group);
+      }
+      this.hiddenRoads = wf ? new Set([...highwaySet(), ...waterfrontPlan().roadCells]) : district === "free" ? highwaySet() : undefined;
       // Palms are placed around the highways: place them again now.
       this.refreshPalms(sim);
     }
@@ -1356,7 +1383,7 @@ export class CityWorld {
       if (!keys?.length) continue;
       // Building lots (from the city itself: roads are drawn before buildings on load).
       lots ??= new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
-      const built = createRoads(keys, fresh, lots, district === "free" ? highwaySet() : undefined);
+      const built = createRoads(keys, fresh, lots, this.hiddenRoads);
       const meshes: THREE.Mesh[] = [];
       const asphalt = new THREE.Mesh(built.asphalt, this.materials.opaque);
       asphalt.receiveShadow = true;
@@ -1743,7 +1770,8 @@ export class CityWorld {
     const lots = new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
     // Highway centre lines in world space, to keep every palm off the wide roads.
     const segs: [number, number, number, number][] = [];
-    const paths = sim.district === "free" ? highwayPaths() : [];
+    const wfPlan = sim.district === "free" && sim.waterfront ? waterfrontPlan() : null;
+    const paths = sim.district === "free" ? [...highwayPaths(), ...(wfPlan ? [wfPlan.road] : [])] : [];
     for (const path of paths)
       for (let i = 0; i + 1 < path.length; i += 1) {
         const a = cellWorld(path[i]![0], path[i]![1]),
@@ -1771,6 +1799,20 @@ export class CityWorld {
       matrix.makeTranslation(x, LAND_HEIGHT, z);
       this.palms.setMatrixAt(index++, matrix);
     };
+    // Palms in the waterfront gardens, between the coastal road and the corniche.
+    if (wfPlan)
+      for (let i = 0; i < wfPlan.walk.length && index < 200; i += 2) {
+        const w = cellWorld(wfPlan.walk[i]![0], wfPlan.walk[i]![1]),
+          r = cellWorld(wfPlan.road[i]![0], wfPlan.road[i]![1]);
+        const dx = w.x - r.x,
+          dz = w.z - r.z,
+          len = Math.hypot(dx, dz) || 1;
+        // Just inside the garden, off the corniche's tiles.
+        const d = CELL_SIZE * 0.39 + 0.45;
+        const x = w.x - (dx / len) * d,
+          z = w.z - (dz / len) * d;
+        if (clearOfHighways(x, z)) put(x, z);
+      }
     // Rows of palms along both sides of the highways.
     for (const path of paths) {
       const pts = path.map(([c, r]) => cellWorld(c, r));
@@ -1988,6 +2030,7 @@ export class CityWorld {
     const dt = Math.min(this.timer.getDelta(), 0.08);
     this.elapsed += dt;
     this.sea.update(this.elapsed);
+    this.waterfront?.update(this.elapsed);
     const smoothing = 1 - Math.exp(-dt * 9);
     if (Math.abs(this.yaw - this.yawGoal) > 0.02) {
       this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 10));
@@ -2189,64 +2232,9 @@ export class CityWorld {
 }
 
 function createInitialPreview(): Sim {
-  // Sharq waterfront on the real map: landmarks along one avenue south of Ras Ajuza.
-  const dc = PREVIEW_SHIFT.c;
-  const dr = PREVIEW_SHIFT.r;
-  const roads = [];
-  for (let c = 17; c <= 34; c += 1) roads.push(`${c + dc},${23 + dr}`);
-  for (const c of [19, 24, 29, 34])
-    for (let r = 24; r <= 27; r += 1) roads.push(`${c + dc},${r + dr}`);
-  const lots: [Sim["buildings"][number]["kind"], number, number, number?][] = [
-    ["palace", 18, 22],
-    ["mosque", 21, 22],
-    ["kuwait", 26, 22],
-    ["boubyan", 30, 22, 2],
-    ["liberation", 33, 22],
-    ["villa", 20, 24],
-    ["modern", 22, 24],
-    ["apartments", 23, 25, 2],
-    ["park", 26, 24],
-    ["tower", 28, 24],
-    ["shop", 31, 24],
-    ["clinic", 32, 25],
-    ["water", 26, 26],
-    ["power", 30, 26],
-    ["school", 32, 27],
-  ];
-  return {
-    // New simulation fields come from the real initial state; the showcase overrides below.
-    ...createInitial(),
-    coins: 3200,
-    roads,
-    quest: 0,
-    mute: false,
-    started: false,
-    day: 0,
-    speed: 0,
-    tax: 7,
-    buildings: lots.map(([kind, c, r, level = 1], i) => ({
-      id: `show-${i}`,
-      kind,
-      c: c + dc,
-      r: r + dr,
-      level,
-      stored: 0,
-      born: 0,
-    })),
-    disaster: null,
-    randomDisasters: false,
-    log: [],
-    history: [],
-    difficulty: "easy",
-    luckAt: 0,
-    occupancy: 1,
-    loan: 0,
-    event: null,
-    fame: 0,
-    rank: 0,
-    fx: [],
-    crisis: null,
-  };
+  // The start screen shows the city a new game begins with: the Sharq waterfront
+  // (coastal road, corniche, Kuwait Towers, marinas) and its first neighbourhood.
+  return { ...createInitialDistrict("free"), started: false, speed: 0, randomDisasters: false, log: [] };
 }
 
 /** Seconds a new building takes to rise out of the ground. */
