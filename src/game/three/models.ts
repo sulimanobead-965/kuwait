@@ -1,3 +1,4 @@
+import { premiumPalm } from "./premium-palm";
 import { premiumModel } from "./premium-model";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -1010,6 +1011,7 @@ function faceDisc(p: ModelParts, x: number, y: number, z: number, r: number, a: 
 }
 
 function palm(p: ModelParts, x: number, z: number, scale: number) {
+  if (roundNow) { p.opaque.push(premiumPalm(x,z,scale)); return; }
   cyl(p,x,scale*0.53,z,0.035*scale,scale,P.trunk,0.073*scale,9);
   for(let j=1;j<9;j++) cyl(p,x,scale*j/9,z,(0.065-j*0.003)*scale,0.018*scale,P.wood,(0.065-j*0.003)*scale,8);
   for(let i=0;i<10;i++){
