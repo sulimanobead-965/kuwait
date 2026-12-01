@@ -9,6 +9,7 @@ import {
 } from "./finance";
 import { regionAt } from "./region-map";
 import { waterfrontPlan, waterfrontReserved } from "./waterfront";
+import { ribbonFootprint } from "./ribbons";
 import { civicMonth, civicMood } from "./civic";
 import { cloneEstate, emptyEstate, estateMonth, estateMood, forgetLots, loadEstate, type Estate } from "./realestate";
 import { builderMonth, emptyBuilder, freeLot, loadBuilder, type BuilderState } from "./builder";
@@ -1592,6 +1593,8 @@ export function cellTaken(s: Sim, c: number, r: number) {
     !!s.estate?.plots?.[k] ||
     // The corniche and its gardens stay open.
     (!!s.waterfront && waterfrontReserved().has(k)) ||
+    // Under the smooth highways and coastal road (drawn over the grid).
+    (s.district === "free" && ribbonFootprint(s.district, s.waterfront).core.has(k)) ||
     !islandOpen(s, c, r)
   );
 }
@@ -2294,6 +2297,8 @@ function areaTables(s: Sim, blockParcels: boolean, blockSchematic: boolean) {
   const shore = new Int32Array(W * (ROWS + 1));
   const ix = cityIndex(s);
   const linked = linkedIslands(s);
+  // New blocks and their ring streets keep a cell clear of the smooth highways.
+  const ribbonNear = s.district === "free" ? ribbonFootprint(s.district, s.waterfront).near : null;
   for (let r = 0; r < ROWS; r += 1) {
     let rowB = 0;
     let rowS = 0;
@@ -2304,6 +2309,7 @@ function areaTables(s: Sim, blockParcels: boolean, blockSchematic: boolean) {
         (isIsland(c, r) && !linked.has(islandAt(c, r))) ||
         ix.roads.has(k) ||
         ix.lots.has(k) ||
+        !!ribbonNear?.has(k) ||
         (s.sites.length > 0 && siteAt(s.sites, c, r) !== null) ||
         (blockParcels && !!s.district && s.district !== "free" && isDistrictLand(s.district, k)) ||
         (blockSchematic && roadIsSchematic(s.district, k));
@@ -3646,25 +3652,41 @@ function seedWaterfront(s: Sim) {
   const at = (lon: number, lat: number) => lonLatToCell(lon, lat);
   const lib = at(47.9926, 29.3704);
   near(lib.c, lib.r, "liberation");
-  // Sharq's skyline and homes behind the corniche, with parks between.
-  const city: [number, number, Kind][] = [
-    [-3, 3, "tower"],
-    [-1, 4, "tower"],
-    [1, 4, "apartments"],
-    [-5, 5, "apartments"],
-    [3, 5, "park"],
-    [-2, 6, "modern"],
-    [0, 7, "tower"],
-    [2, 7, "apartments"],
-    [-4, 7, "park"],
-    [4, 8, "apartments"],
-    [-6, 8, "modern"],
-    [1, 9, "park"],
-  ];
-  for (const [dc, dr, kind] of city) near(tc + dc, tr + dr, kind);
-  // The utilities and services that downtown needs, a little further inland.
-  const support: Kind[] = ["power", "power", "power", "water", "water", "water", "school", "clinic", "police", "fire"];
-  support.forEach((kind, i) => near(tc - 7 + (i % 5) * 2, tr + 12 + Math.floor(i / 5) * 2, kind));
+  // Sharq's skyline in rows facing the coastal road: towers on the front row,
+  // apartments and homes behind, a park every few lots.
+  const front: Kind[] = ["tower", "tower", "park", "tower", "apartments", "tower", "park", "apartments"];
+  const back: Kind[] = ["apartments", "modern", "apartments", "park", "modern", "apartments", "modern", "park"];
+  const used = new Set<string>();
+  // Along the road from the stretch beside the towers, one way only (a straight run).
+  let start = 0;
+  plan.road.forEach(([c, r], i) => {
+    const [bc, br] = plan.road[start]!;
+    if (Math.hypot(c - tc, r - tr) < Math.hypot(bc - tc, br - tr)) start = i;
+  });
+  const row = (dist: number, kinds: Kind[]) => {
+    let k = 0;
+    let lastAt: [number, number] | null = null;
+    for (let i = start; i < plan.road.length && k < kinds.length; i += 1) {
+      const [rc, rr] = plan.road[i]!,
+        [wc, wr] = plan.walk[i]!;
+      const dx = rc - wc,
+        dy = rr - wr,
+        len = Math.hypot(dx, dy) || 1;
+      const c = Math.round(rc + (dx / len) * dist),
+        r = Math.round(rr + (dy / len) * dist);
+      // One lot every ~1.3 cells along the road, never twice the same cell.
+      if (lastAt && Math.hypot(c - lastAt[0], r - lastAt[1]) < 1.3) continue;
+      const key = `${c},${r}`;
+      if (used.has(key)) continue;
+      used.add(key);
+      lastAt = [c, r];
+      if (placeBuilding(s, kinds[k % kinds.length]!, c, r, 0).ok) k += 1;
+    }
+  };
+  row(2.0, front);
+  row(3.4, back);
+  // The utilities and services downtown needs: one tidy block with its own streets.
+  placePackage(s, "services", 0, null, ["power", "power", "power", "water", "water", "water", "school", "clinic", "police", "fire"]);
 }
 
 export const roadIsSchematic = (district: DistrictId | null | undefined, key: string) =>

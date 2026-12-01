@@ -5,7 +5,7 @@ import { cellKey, createInitialDistrict, isCelebrating, isLand, nearestOpenLot }
 import type { CrisisKind, DisasterKind } from "@/game/sim";
 import { COLS, FINE_ROW0, LAND, OLD_COL0, ROWS } from "@/game/land";
 import { isLandmark } from "@/game/catalog";
-import { districtBounds, districtById, highwayPaths, highwaySet, sectorsForZone } from "@/game/districts";
+import { districtBounds, districtById, highwaySet, sectorsForZone } from "@/game/districts";
 import {
   CAMERA_DISTANCE,
   CAMERA_PITCH_DEGREES,
@@ -23,6 +23,7 @@ import { lightingAt, type DayMode } from "./day-night.ts";
 import { createSea } from "./sea.ts";
 import { createWaterfrontScene } from "./waterfront-scene.ts";
 import { waterfrontPlan } from "../waterfront.ts";
+import { ribbonFootprint, ribbonPaths } from "../ribbons.ts";
 import { coastAt } from "./coast.ts";
 import { BuildingBatch, buildingModel, modelHeight, type Detail } from "./models.ts";
 import { createSiteObject, disposeSiteObject, updateSiteObject, type SiteObject } from "./construction.ts";
@@ -1284,7 +1285,7 @@ export class CityWorld {
         this.waterfront = null;
       }
       if (district === "free") {
-        const paths = wf ? [...highwayPaths(), waterfrontPlan().road] : highwayPaths();
+        const paths = ribbonPaths(district, wf);
         this.highwayMesh = new THREE.Mesh(createHighways(paths), this.materials.opaque);
         this.highwayMesh.receiveShadow = true;
         this.highwayMesh.name = "highways";
@@ -1294,7 +1295,11 @@ export class CityWorld {
         this.waterfront = createWaterfrontScene(waterfrontPlan());
         this.scene.add(this.waterfront.group);
       }
-      this.hiddenRoads = wf ? new Set([...highwaySet(), ...waterfrontPlan().roadCells]) : district === "free" ? highwaySet() : undefined;
+      // Grid road cells under a smooth road are not drawn (the ribbon covers them).
+      this.hiddenRoads =
+        district === "free"
+          ? new Set([...highwaySet(), ...(wf ? waterfrontPlan().roadCells : []), ...ribbonFootprint(district, wf).core])
+          : undefined;
       // Palms are placed around the highways: place them again now.
       this.refreshPalms(sim);
     }
@@ -1771,7 +1776,7 @@ export class CityWorld {
     // Highway centre lines in world space, to keep every palm off the wide roads.
     const segs: [number, number, number, number][] = [];
     const wfPlan = sim.district === "free" && sim.waterfront ? waterfrontPlan() : null;
-    const paths = sim.district === "free" ? [...highwayPaths(), ...(wfPlan ? [wfPlan.road] : [])] : [];
+    const paths = ribbonPaths(sim.district, !!wfPlan);
     for (const path of paths)
       for (let i = 0; i + 1 < path.length; i += 1) {
         const a = cellWorld(path[i]![0], path[i]![1]),

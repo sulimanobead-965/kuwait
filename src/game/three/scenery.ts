@@ -530,7 +530,7 @@ export function createRoads(
   roadKeys: readonly string[],
   all?: ReadonlySet<string>,
   occupied?: { has(key: string): boolean },
-  /** Highway cells drawn as smooth lines instead (createHighways). */
+  /** Cells under the smooth highways (createHighways), not drawn here. */
   highways?: ReadonlySet<string>,
 ) {
   const asphalt: BoxBatch = [];
@@ -541,15 +541,8 @@ export function createRoads(
   const curves = new Surface();
   const roads = all ?? new Set(roadKeys);
   const isRoad = (c: number, r: number) => roads.has(`${c},${r}`);
-  // A highway cell with no side street: the smooth highway line covers it.
-  const hidden = (c: number, r: number) => {
-    if (!highways?.has(`${c},${r}`)) return false;
-    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const k = `${c + dc},${r + dr}`;
-      if (roads.has(k) && !highways.has(k)) return false;
-    }
-    return true;
-  };
+  // Cells under a smooth highway: the ribbon covers them (side streets end at its edge).
+  const hidden = (c: number, r: number) => !!highways?.has(`${c},${r}`);
   /** A turn: exactly two road neighbours, at a right angle (on land). */
   const turnOf = (c: number, r: number) => {
     if (LAND[r]?.[c] !== 1) return null;
@@ -833,43 +826,72 @@ export function createHighways(input: readonly (readonly [number, number])[][]) 
       dz /= len;
       return [p.x - dz * d, p.z + dx * d];
     });
-  for (const path of paths) {
-    const pts = path.map(([c, r]) => cellWorld(c, r));
-    if (pts.length < 2) continue;
+  // Every road's segments in world space, to find where two highways cross.
+  const world = paths.map((path) => path.map(([c, r]) => cellWorld(c, r)));
+  const reach = W / 2 + KERB_W + 0.05;
+  const insideOther = (x: number, z: number, self: number) => {
+    for (let j = 0; j < world.length; j += 1) {
+      if (j === self) continue;
+      const q = world[j]!;
+      for (let i = 0; i + 1 < q.length; i += 1) {
+        const a = q[i]!,
+          b = q[i + 1]!;
+        const dx = b.x - a.x,
+          dz = b.z - a.z;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)) < reach) return true;
+      }
+    }
+    return false;
+  };
+  const STEP = CELL_SIZE * 0.25;
+  world.forEach((pts, self) => {
+    if (pts.length < 2) return;
     const left = offset(pts, W / 2),
       right = offset(pts, -W / 2);
     surf.ribbon(left, right, y, P.asphalt);
-    // Kerbs on both sides.
-    surf.ribbon(offset(pts, W / 2 + KERB_W), left, y + 0.004, KERB);
-    surf.ribbon(right, offset(pts, -W / 2 - KERB_W), y + 0.004, KERB);
-    // White edge lines.
-    const e = W / 2 - 0.12;
-    surf.ribbon(offset(pts, e), offset(pts, e - 0.05), y + 0.005, "#efece2");
-    surf.ribbon(offset(pts, -e + 0.05), offset(pts, -e), y + 0.005, "#efece2");
-    // Dashed centre line: dashes at a fixed spacing along the whole road.
-    const dash = CELL_SIZE * 0.45,
-      gap = CELL_SIZE * 0.55;
-    let carry = 0;
+    // Fine points along the road; kerbs, edge lines and dashes stop where another
+    // highway crosses, so the junction reads as one open patch of asphalt.
+    const fine: { x: number; z: number }[] = [];
     for (let i = 0; i + 1 < pts.length; i += 1) {
       const a = pts[i]!,
         b = pts[i + 1]!;
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      if (!len) continue;
-      if (carry >= len) {
-        carry -= len;
-        continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / STEP));
+      for (let k = 0; k < n; k += 1) fine.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
+    }
+    fine.push(pts[pts.length - 1]!);
+    const open = fine.map((p) => !insideOther(p.x, p.z, self));
+    const runs: { x: number; z: number }[][] = [];
+    let cur: { x: number; z: number }[] = [];
+    fine.forEach((p, i) => {
+      if (open[i]) cur.push(p);
+      else {
+        if (cur.length > 1) runs.push(cur);
+        cur = [];
       }
+    });
+    if (cur.length > 1) runs.push(cur);
+    const e = W / 2 - 0.12;
+    for (const run of runs) {
+      const l = offset(run, W / 2),
+        r = offset(run, -W / 2);
+      // Kerbs on both sides, then white edge lines.
+      surf.ribbon(offset(run, W / 2 + KERB_W), l, y + 0.004, KERB);
+      surf.ribbon(r, offset(run, -W / 2 - KERB_W), y + 0.004, KERB);
+      surf.ribbon(offset(run, e), offset(run, e - 0.05), y + 0.005, "#efece2");
+      surf.ribbon(offset(run, -e + 0.05), offset(run, -e), y + 0.005, "#efece2");
+    }
+    // Dashed centre line: one dash every other fine step, only on open road.
+    for (let i = 0; i + 1 < fine.length; i += 1) {
+      if (i % 4 > 1 || !open[i] || !open[i + 1]) continue;
+      const a = fine[i]!,
+        b = fine[i + 1]!;
+      const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const ux = (b.x - a.x) / len,
         uz = (b.z - a.z) / len;
-      for (let t0 = carry; t0 < len; t0 += dash + gap) {
-        const t1 = Math.min(len, t0 + dash);
-        const p0 = { x: a.x + ux * t0, z: a.z + uz * t0 },
-          p1 = { x: a.x + ux * t1, z: a.z + uz * t1 };
-        surf.ribbon([[p0.x - uz * 0.03, p0.z + ux * 0.03], [p1.x - uz * 0.03, p1.z + ux * 0.03]], [[p0.x + uz * 0.03, p0.z - ux * 0.03], [p1.x + uz * 0.03, p1.z - ux * 0.03]], y + 0.005, "#efece2");
-        carry = t0 + dash + gap - len;
-      }
+      surf.ribbon([[a.x - uz * 0.03, a.z + ux * 0.03], [b.x - uz * 0.03, b.z + ux * 0.03]], [[a.x + uz * 0.03, a.z - ux * 0.03], [b.x + uz * 0.03, b.z - ux * 0.03]], y + 0.005, "#efece2");
     }
-  }
+  });
   const geo = surf.build();
   geo.computeBoundingSphere();
   return geo;
