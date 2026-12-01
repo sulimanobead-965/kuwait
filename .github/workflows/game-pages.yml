@@ -2,8 +2,7 @@ name: Build latest game for Pages
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths-ignore: ['pages-dist/**']
+    branches: [main, feature/isometric-3d-web-unity]
 permissions:
   contents: read
   pages: write
@@ -19,19 +18,20 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: feature/isometric-3d-web-unity
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install isolated game build dependencies
+      - run: npm ci
+      - name: Build full 3D edition
         run: |
-          mkdir -p /tmp/game-build
-          printf '{"private":true,"type":"module"}' > /tmp/game-build/package.json
-          npm install --prefix /tmp/game-build --no-audit --no-fund vite@6 @vitejs/plugin-react@4 @tailwindcss/vite@4 tailwindcss@4 react@19 react-dom@19 lucide-react@0.510
-          ln -s /tmp/game-build/node_modules node_modules
-      - run: cp pages-entry.html index.html && ./node_modules/.bin/vite build --config artifacts/play-src/vite.config.ts
+          sed -i 's/<title>المحافظ<\/title>/<title>المحافظ الجديد<\/title>/' app/index.html
+          npm run app:build
+          test -f dist-app/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages-dist
+          path: dist-app
       - uses: actions/deploy-pages@v4
         id: deployment
