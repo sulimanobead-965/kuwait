@@ -1079,7 +1079,7 @@ export function CityHud({
             {selected && (
               <div className="mx-2 mt-2 flex items-center gap-2 rounded-md bg-sc-mint px-2 py-1 text-sc-ink">
                 <img
-                  src={`/game/${selected.kind}.png`}
+                  src={`${import.meta.env.BASE_URL}game/${selected.kind}.png`}
                   alt=""
                   className="h-12 w-12 object-contain"
                 />
@@ -1184,7 +1184,7 @@ export function CityHud({
                           </span>
                         )}
                         <img
-                          src={`/game/${def.kind}.png`}
+                          src={`${import.meta.env.BASE_URL}game/${def.kind}.png`}
                           alt=""
                           className="h-12 w-full object-contain"
                         />
