@@ -1,3 +1,4 @@
+import { BuildingPreview } from "@/components/building-preview";
 import { EstatePanel, OwnershipLegend } from "@/components/hud-estate";
 import { expropriateRegions, regionAt, regionCost, regionStats, valueBuyRegions } from "@/game/regions";
 import { buyListing, buyProperty, listingAt, ownerName, ownerOf, propertyValue, type EstateAct, type OwnershipMode } from "@/game/realestate";
@@ -1078,11 +1079,7 @@ export function CityHud({
             )}
             {selected && (
               <div className="mx-2 mt-2 flex items-center gap-2 rounded-md bg-sc-mint px-2 py-1 text-sc-ink">
-                <img
-                  src={`/game/${selected.kind}.png`}
-                  alt=""
-                  className="h-12 w-12 object-contain"
-                />
+                <BuildingPreview kind={selected.kind} className="h-12 w-12 object-contain" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-extrabold">
                     {t(CATALOG[selected.kind].name)} ·{" "}
@@ -1183,11 +1180,7 @@ export function CityHud({
                             🔒 {t(ERAS[def.era ?? 0]!)}
                           </span>
                         )}
-                        <img
-                          src={`/game/${def.kind}.png`}
-                          alt=""
-                          className="h-12 w-full object-contain"
-                        />
+                        <BuildingPreview kind={def.kind} className="h-12 w-full object-contain" />
                         <span className="mt-1 w-full truncate text-center text-xs font-extrabold">
                           {t(def.name)}
                         </span>

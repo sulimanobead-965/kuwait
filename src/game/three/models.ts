@@ -1,3 +1,5 @@
+import { premiumPalm } from "./premium-palm";
+import { premiumModel } from "./premium-model";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
@@ -1009,18 +1011,20 @@ function faceDisc(p: ModelParts, x: number, y: number, z: number, r: number, a: 
 }
 
 function palm(p: ModelParts, x: number, z: number, scale: number) {
-  cyl(p, x, scale * 0.53, z, 0.035 * scale, scale, P.trunk, 0.073 * scale, 7);
-  for (let i = 0; i < 7; i += 1) {
-    const a = (i / 7) * Math.PI * 2;
-    const leaf = new THREE.ConeGeometry(0.11 * scale, 0.62 * scale, 4);
-    leaf.rotateZ(Math.PI / 2.7);
-    leaf.rotateY(-a);
-    p.opaque.push(
-      color(
-        place(leaf, x + Math.cos(a) * 0.22 * scale, scale + 0.03, z + Math.sin(a) * 0.22 * scale),
-        i % 2 ? P.leaf : P.leafLight,
-      ),
-    );
+  if (roundNow) { p.opaque.push(premiumPalm(x,z,scale)); return; }
+  cyl(p,x,scale*0.53,z,0.035*scale,scale,P.trunk,0.073*scale,9);
+  for(let j=1;j<9;j++) cyl(p,x,scale*j/9,z,(0.065-j*0.003)*scale,0.018*scale,P.wood,(0.065-j*0.003)*scale,8);
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI*2/10;
+    const pos:number[]=[],idx:number[]=[];
+    for(let j=0;j<=8;j++){
+      const t=j/8, reach=t*0.52*scale;
+      const y=scale*(1.03+0.27*Math.sin(t*Math.PI)-0.19*t);
+      const w=scale*0.085*Math.sin(Math.PI*t);
+      for(const side of [-1,0,1]) pos.push(x+Math.cos(a)*reach-Math.sin(a)*w*side,y-Math.abs(side)*w*0.35,z+Math.sin(a)*reach+Math.cos(a)*w*side);
+      if(j<8) for(let k=0;k<2;k++){const n=j*3+k;idx.push(n,n+3,n+1,n+1,n+3,n+4,n+1,n+3,n,n+4,n+3,n+1);}
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();push(p,g,i%2?P.leaf:P.leafLight);
   }
 }
 
@@ -2630,6 +2634,40 @@ function shaheed(p: ModelParts, detail: number) {
   }
 }
 
+
+// Architectural detailing pass: real geometry, batched with the existing models.
+function architecturalDetail(p: ModelParts, kind: Kind, detail: number) {
+  if (detail > 1) return;
+  if (kind === "villa" || kind === "modern" || kind === "apartments") {
+    for (const x of [-0.82, 0.82]) {
+      box(p,x,0.13,0.78,0.25,0.12,0.25,P.limestone);
+      ball(p,x,0.29,0.78,0.12,0.15,0.12,P.leaf,detail);
+    }
+    if (kind === "villa") {
+      for (const x of [-0.6,0.6]) {
+        arch(p,x,0.59,0.958,0.26,0.37);
+        box(p,x,0.37,0.98,0.33,0.045,0.12,P.paleStone);
+      }
+    }
+    if (kind === "modern") {
+      for (let i=0;i<5;i++) box(p,-0.67+i*0.12,0.76,0.45,0.035,0.45,0.055,P.wood);
+      box(p,0,0.16,0.91,0.58,0.06,0.15,P.paleStone);
+    }
+  }
+  if (kind === "shop" || kind === "police" || kind === "clinic" || kind === "school" || kind === "fire") {
+    for (const x of [-0.7,0.7]) {
+      box(p,x,0.13,0.65,0.18,0.13,0.18,P.paleStone);
+      ball(p,x,0.26,0.65,0.085,0.13,0.085,P.leaf,detail);
+    }
+  }
+  if (kind === "power" || kind === "water" || kind === "factory" || kind === "refinery") {
+    for (const x of [-0.7,0.7]) {
+      box(p,x,0.15,0.63,0.15,0.15,0.15,P.dark);
+      box(p,x,0.26,0.63,0.055,0.13,0.055,P.gold,"metal");
+    }
+  }
+}
+
 const cache = new Map<string, BuildingModel>();
 
 /** 0 = close-up … 2 = far; 3 = the whole country in view: one block per building. */
@@ -2676,6 +2714,8 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
   const key = `${kind}:${level}:${detail}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const replacement = premiumModel(kind, level, detail);
+  if (replacement) { cache.set(key, replacement); return replacement; }
   const p = emptyParts();
   roundNow = polish && detail === 0;
   if (detail === 3) blockModel(kind, level, p);
@@ -2782,6 +2822,15 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
     case "station":
       station(p, detail);
       break;
+  }
+  architecturalDetail(p, kind, detail);
+  if (detail < 2 && ["kuwait","liberation","mosque","palace","hamra","opera","nbk","tijaria","avenues","mubarakiya"].includes(kind)) {
+    for (const x of [-0.86,0.86]) {
+      box(p,x,0.12,0.94,0.19,0.08,0.16,P.paleStone);
+      box(p,x,0.17,0.94,0.14,0.025,0.11,P.leaf);
+      lamp(p,x,0.94,0.18,0.24);
+    }
+    for(let i=0;i<5;i++) box(p,-0.36+i*0.18,0.12,0.94,0.15,0.025,0.13,i%2?P.limestone:P.paleStone);
   }
   const merge = (list: Geo[]) => {
     // Mixed indexed/non-indexed parts (e.g. extruded arches beside boxes) cannot

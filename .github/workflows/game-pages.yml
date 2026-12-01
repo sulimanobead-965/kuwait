@@ -1,0 +1,44 @@
+name: Build latest game for Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/isometric-3d-web-unity]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/isometric-3d-web-unity
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Validate premium geometry
+        run: node scripts/validate-premium-assets.mjs
+      - name: Build full 3D edition
+        run: |
+          npm run app:build
+          test -f dist-app/index.html
+          grep -q 'id="intro"' dist-app/index.html
+          grep -q 'data:image/' dist-app/index.html
+          test -f dist-app/game/kuwait.png
+          touch dist-app/.nojekyll
+          git rev-parse HEAD > dist-app/version.txt
+          ls -la dist-app/game | head -40
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-app
+      - uses: actions/deploy-pages@v4
+        id: deployment
