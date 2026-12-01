@@ -2,7 +2,7 @@ import * as THREE from "three";
 import data from "./premium-data.json";
 const assets = data as Record<string,{p:number[];c:number[];i:number[]}>;
 export function premiumModel(kind:string,level:number,detail:number){
- if(detail>1)return undefined;
+ if(detail>2)return undefined;
  const key=level>=4?({apartments:"residentialTower",shop:"commercialTower",tower:"skyscraper"} as Record<string,string>)[kind]??kind:kind;
  const a=assets[key];if(!a)return undefined;
  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(a.p,3));
