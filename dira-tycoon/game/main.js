@@ -1,7 +1,7 @@
-import * as THREE from "./vendor/three.module.min.js";
-import { OrbitControls } from "./vendor/OrbitControls.js";
-import { Game, GOV, LEVELS, CFG } from "./logic.js";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats } from "./scenery.js";
+import * as THREE from "./vendor/three.module.min.js?v=5";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=5";
+import { Game, GOV, LEVELS, CFG } from "./logic.js?v=5";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats } from "./scenery.js?v=5";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
