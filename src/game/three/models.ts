@@ -562,6 +562,191 @@ function school(p: ModelParts, detail: number) {
   }
 }
 
+function clinic(p: ModelParts, detail: number) {
+  // Clinic: a white two-wing building with green trim, a glass entrance under a
+  // canopy, a green cross sign, an ambulance at the door, palms and a lamp.
+  const green = "#2f9a5a";
+  box(p, 0, 0.055, 0, 1.9, 0.11, 1.9, P.sand);
+  box(p, 0.1, 0.12, 0.45, 1.6, 0.03, 0.9, P.paleStone);
+  const bz = -0.3,
+    fz = bz + 0.42;
+  box(p, 0, 0.48, bz, 1.5, 0.7, 0.84, "#f7f5ef");
+  box(p, 0, 0.86, bz, 1.56, 0.06, 0.9, green);
+  box(p, 0, 0.9, bz, 1.44, 0.03, 0.78, P.paleStone);
+  box(p, 0, 0.3, bz, 1.52, 0.03, 0.86, green);
+  for (const y of [0.42, 0.66])
+    for (const x of [-0.6, -0.38, 0.38, 0.6]) window(p, x, y, fz + 0.012, 0.15, 0.15);
+  if (detail === 0) for (const z of [-0.2, 0.1]) for (const y of [0.42, 0.66]) window(p, 0.762, y, bz + z, 0.15, 0.15, Math.PI / 2);
+  // Entrance.
+  box(p, 0, 0.55, fz + 0.15, 0.5, 0.04, 0.3, "#f7f5ef");
+  box(p, 0, 0.575, fz + 0.15, 0.52, 0.015, 0.32, green);
+  for (const x of [-0.22, 0.22]) cyl(p, x, 0.34, fz + 0.27, 0.016, 0.42, P.white, 0.016, 6);
+  box(p, 0, 0.33, fz + 0.005, 0.32, 0.42, 0.02, P.glass, "glass");
+  // Green cross on a white disc above the door.
+  box(p, 0, 0.73, fz + 0.012, 0.22, 0.22, 0.02, P.white);
+  box(p, 0, 0.73, fz + 0.026, 0.16, 0.05, 0.012, green);
+  box(p, 0, 0.73, fz + 0.026, 0.05, 0.16, 0.012, green);
+  if (detail < 2) vehicle(p, 0.6, 0.55, 0.135, -0.4, "#f6f6f6", detail, "ambulance");
+  if (detail === 0) {
+    palm(p, -0.86, 0.84, 0.38);
+    palm(p, -0.88, -0.86, 0.36);
+    lamp(p, -0.55, 0.9, 0.11);
+    box(p, -0.5, 0.15, 0.55, 0.5, 0.05, 0.3, "#5d9b48");
+  }
+}
+
+/** A small airliner: white fuselage with a blue stripe and tail, swept wings, two engines. Nose toward +x. */
+function airliner(p: ModelParts, x: number, y: number, z: number, s: number, detail: number) {
+  const segs = detail === 0 ? 14 : 8;
+  const body = new THREE.CylinderGeometry(0.085 * s, 0.085 * s, 1.0 * s, segs);
+  body.rotateZ(Math.PI / 2);
+  body.translate(x, y, z);
+  push(p, body, P.white);
+  const nose = new THREE.SphereGeometry(0.085 * s, segs, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+  nose.scale(1, 1.8, 1);
+  nose.rotateZ(-Math.PI / 2);
+  nose.translate(x + 0.5 * s, y, z);
+  push(p, nose, P.white);
+  const tail = new THREE.ConeGeometry(0.085 * s, 0.28 * s, segs);
+  tail.rotateZ(Math.PI / 2);
+  tail.translate(x - 0.64 * s, y + 0.02 * s, z);
+  push(p, tail, P.white);
+  if (detail < 2) {
+    box(p, x, y, z + 0.084 * s, 0.95 * s, 0.025 * s, 0.006, "#2f6fc0");
+    box(p, x, y, z - 0.084 * s, 0.95 * s, 0.025 * s, 0.006, "#2f6fc0");
+    for (const sz of [-1, 1]) box(p, x + 0.42 * s, y + 0.03 * s, z + sz * 0.06 * s, 0.06 * s, 0.03 * s, 0.03 * s, P.dark, "glass");
+  }
+  // Wings and tailplane, swept back.
+  for (const sz of [-1, 1]) {
+    frustum(p, x - 0.02 * s, y - 0.03 * s, z + sz * 0.28 * s, 0.24 * s, 0.4 * s, 0.1 * s, 0.4 * s, 0.018 * s, "#dfe5ea", sz * 0.35);
+    frustum(p, x - 0.62 * s, y + 0.02 * s, z + sz * 0.1 * s, 0.12 * s, 0.16 * s, 0.06 * s, 0.16 * s, 0.012 * s, "#dfe5ea", sz * 0.35);
+  }
+  // Engines under the wings, along the fuselage.
+  for (const sz of [-1, 1]) {
+    const eng = new THREE.CylinderGeometry(0.035 * s, 0.03 * s, 0.15 * s, 10);
+    eng.rotateZ(Math.PI / 2);
+    eng.translate(x + 0.05 * s, y - 0.07 * s, z + sz * 0.22 * s);
+    push(p, eng, "#c9d0d6");
+  }
+  // Fin.
+  frustum(p, x - 0.66 * s, y + 0.05 * s, z, 0.24 * s, 0.014 * s, 0.1 * s, 0.014 * s, 0.22 * s, "#2f6fc0");
+  // Landing gear.
+  if (detail < 2) for (const gx of [0.35, -0.05]) box(p, x + gx * s, y - 0.1 * s, z, 0.03 * s, 0.1 * s, 0.03 * s, P.dark);
+}
+
+function terminal(p: ModelParts, detail: number) {
+  // Airport terminal: a glass hall under a curved silver roof, a control tower
+  // and an airliner parked on the apron with a jet bridge.
+  box(p, 0, 0.05, 0, 2.08, 0.1, 2.08, P.pavement);
+  box(p, 0, 0.105, 0.55, 2.08, 0.012, 0.9, "#4a5057");
+  if (detail < 2) for (const x of [-0.6, 0.0, 0.6]) box(p, x, 0.113, 0.55, 0.3, 0.004, 0.02, "#f0c93a");
+  const bz = -0.45;
+  box(p, 0, 0.36, bz, 1.9, 0.52, 0.9, P.white);
+  box(p, 0, 0.38, bz + 0.452, 1.84, 0.42, 0.02, "#4f9bc0", "glass");
+  if (detail === 0) for (let i = 0; i < 12; i += 1) box(p, -0.88 + i * 0.16, 0.38, bz + 0.465, 0.012, 0.42, 0.012, P.silver, "metal");
+  // Curved roof: a shallow vault along the hall.
+  const roof = new THREE.CylinderGeometry(0.62, 0.62, 2.04, detail === 0 ? 18 : 10, 1, false, Math.PI / 2 - 0.85, 1.7);
+  roof.rotateZ(Math.PI / 2);
+  roof.scale(1, 0.5, 1);
+  roof.translate(0, 0.62 - 0.62 * Math.sin(Math.PI / 2 - 0.85) * 0.5, bz);
+  push(p, roof, "#d9e0e6", "metal");
+  // Control tower.
+  const tx = 0.78,
+    tz = bz - 0.2;
+  cyl(p, tx, 0.7, tz, 0.07, 1.2, P.white, 0.1, 10);
+  cyl(p, tx, 1.36, tz, 0.17, 0.16, "#3f7fa8", 0.12, 12, "glass");
+  cyl(p, tx, 1.46, tz, 0.19, 0.04, P.white, 0.19, 12);
+  cyl(p, tx, 1.58, tz, 0.006, 0.2, P.silver, 0.01, 6, "metal");
+  // Jet bridge and the airliner.
+  box(p, -0.35, 0.36, bz + 0.62, 0.1, 0.1, 0.36, "#c9d0d6", "metal");
+  if (detail < 2) cyl(p, -0.35, 0.22, bz + 0.78, 0.02, 0.24, P.dark, 0.02, 6);
+  airliner(p, -0.05, 0.28, 0.62, 1.15, detail);
+}
+
+function port(p: ModelParts, detail: number) {
+  const start = { opaque: p.opaque.length, metal: p.metal.length, glass: p.glass.length, windows: p.windows.length };
+  portParts(p, detail);
+  // Turn it round so the basin and ship face the viewer.
+  for (const k of ["opaque", "metal", "glass", "windows"] as const)
+    for (const g of p[k].slice(start[k])) g.rotateY(Math.PI);
+}
+
+function portParts(p: ModelParts, detail: number) {
+  // Container port: a quay beside a dock basin with a cargo ship, two gantry
+  // cranes (yellow and red), stacks of coloured containers and a warehouse.
+  box(p, 0, 0.06, 0.2, 2.06, 0.12, 1.66, P.paleStone);
+  box(p, 0, 0.04, -0.83, 2.06, 0.08, 0.4, "#2f86b8", "glass");
+  box(p, 0, 0.13, -0.6, 2.06, 0.02, 0.06, P.gold);
+  const colors = ["#d0302c", "#2f6fc0", "#2f9a5a", "#f0b92a", "#e8823a", "#f4f4f4"];
+  const rows = detail === 0 ? 3 : 2;
+  for (let i = 0; i < rows; i += 1)
+    for (let j = 0; j < 3; j += 1)
+      for (let k = 0; k < ((i + j) % 3) + 1; k += 1)
+        box(p, -0.62 + j * 0.4, 0.21 + k * 0.17, 0.0 + i * 0.25, 0.36, 0.16, 0.22, colors[(i * 3 + j + k) % colors.length]!);
+  box(p, 0.65, 0.34, 0.6, 0.62, 0.44, 0.6, P.silver, "metal");
+  box(p, 0.65, 0.59, 0.6, 0.66, 0.05, 0.64, P.blue, "metal");
+  // Cargo ship in the basin.
+  const hull = new THREE.CylinderGeometry(0.17, 0.17, 1.7, detail === 0 ? 12 : 8, 1, false, Math.PI / 2, Math.PI);
+  hull.rotateZ(Math.PI / 2);
+  hull.scale(1, 0.9, 1);
+  hull.translate(-0.05, 0.2, -0.86);
+  push(p, hull, "#1f2f4a");
+  box(p, -0.05, 0.12, -0.86, 1.62, 0.04, 0.3, "#b8322c");
+  box(p, -0.05, 0.205, -0.86, 1.66, 0.02, 0.32, "#d8dde2");
+  box(p, -0.82, 0.32, -0.86, 0.2, 0.22, 0.26, P.white);
+  box(p, -0.8, 0.46, -0.86, 0.14, 0.06, 0.28, P.white);
+  if (detail < 2) box(p, -0.71, 0.36, -0.86, 0.012, 0.05, 0.22, P.dark, "glass");
+  for (let j = 0; j < (detail === 0 ? 6 : 3); j += 1)
+    for (let k = 0; k < 2; k += 1)
+      box(p, -0.52 + j * (detail === 0 ? 0.22 : 0.44), 0.27 + k * 0.1, -0.86, 0.2, 0.09, 0.26, colors[(j + k * 2) % colors.length]!);
+  // Gantry cranes straddling the quay edge.
+  for (const [cx, tint] of [
+    [-0.35, "#f0b92a"],
+    [0.45, "#d0302c"],
+  ] as const) {
+    for (const dx of [-0.16, 0.16])
+      for (const z of [-0.5, -0.1]) box(p, cx + dx, 0.72, z, 0.05, 1.2, 0.05, tint, "metal");
+    box(p, cx, 1.34, -0.3, 0.4, 0.06, 0.5, tint, "metal");
+    box(p, cx, 1.4, -0.75, 0.08, 0.05, 1.1, tint, "metal");
+    box(p, cx, 1.3, -0.9, 0.14, 0.1, 0.14, P.dark, "metal");
+    if (detail < 2) cyl(p, cx, 1.05, -0.9, 0.004, 0.45, P.dark, 0.004, 4, "metal");
+  }
+}
+
+function refinery(p: ModelParts, detail: number) {
+  // Oil refinery: silver columns with dark rings, white storage tanks with a
+  // blue band, a pipe rack, and a flare stack with a burning flame.
+  box(p, 0, 0.05, 0, 2.06, 0.1, 2.06, P.pavement);
+  for (const [x, z, r, h] of [
+    [-0.55, -0.5, 0.15, 1.9],
+    [-0.2, -0.55, 0.11, 1.5],
+    [0.1, -0.5, 0.09, 1.2],
+  ] as const) {
+    cyl(p, x, 0.1 + h / 2, z, r, h, "#d6dbdf", r, 14, "metal");
+    cyl(p, x, 0.12 + h, z, r * 0.6, 0.08, "#d6dbdf", r, 14, "metal");
+    if (detail < 2)
+      for (let y = 0.4; y < h; y += 0.35) cyl(p, x, 0.1 + y, z, r + 0.02, 0.03, P.dark, r + 0.02, 12, "metal");
+    if (detail === 0) cyl(p, x + r + 0.03, 0.1 + h / 2, z, 0.012, h, "#8c9398", 0.012, 5, "metal");
+  }
+  for (const [x, z] of [
+    [0.45, 0.4],
+    [-0.05, 0.5],
+    [0.55, -0.15],
+  ] as const) {
+    cyl(p, x, 0.3, z, 0.27, 0.4, P.white, 0.27, detail === 0 ? 20 : 10, "metal");
+    cyl(p, x, 0.38, z, 0.275, 0.06, "#2f6fc0", 0.275, detail === 0 ? 20 : 10, "metal");
+    lathe(p, x, 0.5, z, domeProfile(0.27, 0.06, 4), P.white, detail === 0 ? 20 : 10, "metal");
+  }
+  box(p, -0.25, 0.55, 0.05, 1.1, 0.05, 0.08, P.gold, "metal");
+  box(p, -0.25, 0.45, 0.13, 1.1, 0.04, 0.04, P.dark, "metal");
+  for (const x of [-0.75, -0.25, 0.25]) box(p, x, 0.32, 0.05, 0.04, 0.46, 0.06, P.dark, "metal");
+  // Flare stack with a layered flame.
+  cyl(p, -0.82, 1.15, 0.72, 0.04, 2.1, "#c8322e", 0.06, 8, "metal");
+  if (detail < 2) for (const y of [0.6, 1.2, 1.8]) cyl(p, -0.82, y, 0.72, 0.05, 0.05, P.white, 0.05, 8);
+  cone(p, -0.82, 2.36, 0.72, 0.09, 0.34, "#f08a24", 8);
+  cone(p, -0.82, 2.33, 0.72, 0.055, 0.24, "#ffd24a", 8);
+}
+
 function park(p: ModelParts, detail: number) {
   box(p, 0, 0.04, 0, 1.8, 0.08, 1.75, P.leaf);
   box(p, 0, 0.091, 0, 0.22, 0.025, 1.75, P.sand);
@@ -738,7 +923,7 @@ function letters(p: ModelParts, text: string, cx: number, cy: number, z: number,
 }
 
 /** A small parked vehicle: car, police car or fire engine, at ground y0, turned by ry. */
-function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, body: string, detail: number, kind: "car" | "police" | "fire" = "car") {
+function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, body: string, detail: number, kind: "car" | "police" | "fire" | "ambulance" = "car") {
   const b = (lx: number, ly: number, lz: number, w: number, h: number, d: number, tint: string, bucket: ModelBucket = "opaque") => {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(lx, y0 + ly, lz);
@@ -746,7 +931,7 @@ function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, bo
     g.translate(x, 0, z);
     p[bucket].push(color(g, tint));
   };
-  const fire = kind === "fire";
+  const fire = kind === "fire" || kind === "ambulance";
   const L = fire ? 0.74 : 0.56,
     W = fire ? 0.3 : 0.27;
   if (fire) {
@@ -755,8 +940,12 @@ function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, bo
     b(0, 0.15, -0.05, W, 0.18, L - 0.16, body);
     b(0, 0.13, L / 2 - 0.08, W, 0.14, 0.16, body);
     b(0, 0.22, L / 2 - 0.08, W - 0.02, 0.06, 0.15, P.glass, "glass");
+    if (kind === "ambulance") {
+      b(0, 0.15, -0.05, W + 0.006, 0.04, L - 0.18, "#d0302c");
+      b(0, 0.27, L / 2 - 0.06, 0.1, 0.03, 0.04, "#2f6fe0");
+      return;
+    }
     if (detail === 0) {
-      b(0, 0.26, -0.08, 0.12, 0.025, L - 0.3, P.silver, "metal");
       for (const t of [-0.2, -0.08, 0.04]) b(0, 0.275, t, 0.12, 0.012, 0.015, P.silver, "metal");
       b(0, 0.12, -0.05, W + 0.005, 0.02, L - 0.2, "#f2f2f2");
     }
@@ -955,8 +1144,10 @@ function liberation(p: ModelParts, detail: number) {
   // Liberation Tower: a ribbed concrete shaft that tapers to a glass viewing
   // pod, then a slimmer stem and a long spire, over an arcaded podium.
   const seg = detail === 0 ? 18 : detail === 1 ? 12 : 8;
-  box(p, 0, 0.05, 0, 1.96, 0.1, 1.96, P.pavement);
+  plinth(p, detail);
+  box(p, 0, 0.065, 0, 1.6, 0.13, 1.6, P.pavement);
   box(p, 0, 0.23, 0, 1.3, 0.26, 1.3, P.limestone);
+  if (detail === 0) for (const [x, z] of [[-0.9, 0.3], [0.3, 0.9], [0.9, -0.3]] as const) lamp(p, x, z);
   box(p, 0, 0.38, 0, 1.38, 0.04, 1.38, P.paleStone);
   if (detail < 2)
     for (const t of [-0.4, 0, 0.4]) {
@@ -1472,8 +1663,13 @@ function hamra(p: ModelParts, detail: number) {
   // cut, exposing the glass core, with a sloping, sculpted crown.
   const cx = -0.08,
     cz = -0.08;
-  box(p, 0, 0.08, 0, 1.94, 0.16, 1.86, P.pavement);
+  plinth(p, detail);
+  box(p, 0, 0.08, 0, 1.84, 0.16, 1.76, P.pavement);
   box(p, -0.08, 0.36, -0.12, 1.6, 0.42, 1.44, P.limestone);
+  if (detail === 0) {
+    for (const [x, z] of [[-0.88, 0.88], [0.88, 0.88]] as const) palm(p, x, z, 0.36);
+    for (const [x, z] of [[0.9, 0.3], [-0.3, 0.92]] as const) lamp(p, x, z, 0.16);
+  }
   box(p, -0.08, 0.31, 0.605, 1.3, 0.28, 0.035, P.glass, "glass");
   box(p, 0.725, 0.31, -0.12, 0.035, 0.28, 1.1, P.glass, "glass");
   box(p, -0.08, 0.6, -0.12, 1.66, 0.06, 1.5, P.paleStone);
@@ -1598,7 +1794,8 @@ function hamra(p: ModelParts, detail: number) {
 function avenues(p: ModelParts, detail: number) {
   // The Avenues: a vast low mall whose galleria streets are covered by glass
   // barrel vaults meeting under a glazed central dome.
-  box(p, 0, 0.05, 0, 2.12, 0.1, 2.12, P.pavement);
+  plinth(p, detail, 2.12, 2.12, 0.3);
+  box(p, 0, 0.06, 0, 2.02, 0.12, 2.02, P.pavement);
   const gap = 0.36;
   const half = 1.0;
   const q = (half - gap / 2) / 2 + gap / 2;
@@ -1924,9 +2121,10 @@ function stadium(p: ModelParts, detail: number) {
   // two seating tiers, ring roof canopy and a floodlit green pitch.
   const seg = detail === 0 ? 40 : detail === 1 ? 28 : 18;
   const oval = 0.8;
-  const base = new THREE.CylinderGeometry(1.06, 1.06, 0.1, seg, 1);
+  const base = new THREE.CylinderGeometry(1.06, 1.06, 0.14, seg, 1);
   base.scale(1, 1, oval);
-  base.translate(0, 0.05, 0);
+  base.translate(0, 0.07, 0);
+  plinth(p, detail, 2.12, 1.74, 0.5);
   push(p, base, P.pavement);
   // Outer facade: profile listed bottom → top so the faces point outward.
   ring(
@@ -2080,18 +2278,6 @@ function runway(p: ModelParts, detail: number) {
       for (const z of [-0.98, 0.98]) box(p, x, 0.09, z, 0.05, 0.05, 0.05, P.gold, "metal");
 }
 
-function terminal(p: ModelParts, detail: number) {
-  // Long glass passenger hall under a wave roof, with a jet bridge.
-  box(p, 0, 0.05, 0, 2.08, 0.1, 2.08, P.pavement);
-  box(p, 0, 0.42, 0, 2.0, 0.64, 1.3, P.white);
-  box(p, 0, 0.44, 0.66, 1.9, 0.5, 0.02, P.glass, "glass");
-  box(p, 0, 0.44, -0.66, 1.9, 0.5, 0.02, P.glass, "glass");
-  box(p, 0, 0.8, 0, 2.08, 0.08, 1.5, P.silver, "metal");
-  box(p, 0, 0.88, 0, 1.6, 0.08, 1.1, P.silver, "metal");
-  box(p, 0.4, 0.42, -0.95, 0.16, 0.16, 0.5, P.paleStone);
-  if (detail < 2) box(p, -0.5, 0.95, 0, 0.5, 0.06, 0.3, P.gulf, "metal");
-}
-
 function rail(p: ModelParts, detail: number) {
   // Gravel bed, sleepers and two steel rails running along the line.
   box(p, 0, 0.04, 0, 2.08, 0.08, 1.0, P.sand);
@@ -2115,57 +2301,6 @@ function station(p: ModelParts, detail: number) {
     box(p, -0.1, 0.36, 0.215, 1.5, 0.12, 0.01, P.glass, "glass");
     box(p, -0.1, 0.22, 0.215, 1.7, 0.04, 0.01, P.red);
   }
-}
-
-function port(p: ModelParts, detail: number) {
-  // Concrete quay with a gantry crane, stacked containers and a warehouse.
-  box(p, 0, 0.06, 0, 2.06, 0.12, 2.06, P.paleStone);
-  box(p, 0, 0.13, -0.85, 2.06, 0.02, 0.1, P.gold);
-  const colors = [P.red, P.blue, P.gulf, P.gold, P.white];
-  const rows = detail === 0 ? 3 : 2;
-  for (let i = 0; i < rows; i += 1)
-    for (let j = 0; j < 3; j += 1)
-      for (let k = 0; k < (i + j) % 3 + 1; k += 1)
-        box(p, -0.6 + j * 0.42, 0.22 + k * 0.19, 0.05 + i * 0.26, 0.38, 0.18, 0.22, colors[(i * 3 + j + k) % 5]!);
-  box(p, 0.65, 0.34, 0.55, 0.62, 0.46, 0.75, P.silver, "metal");
-  box(p, 0.65, 0.6, 0.55, 0.66, 0.06, 0.8, P.blue, "metal");
-  // Gantry crane over the quay edge.
-  for (const x of [-0.55, 0.15])
-    for (const z of [-0.95, -0.45]) box(p, x, 0.75, z, 0.07, 1.3, 0.07, P.gold, "metal");
-  box(p, -0.2, 1.42, -0.7, 0.9, 0.09, 0.62, P.gold, "metal");
-  box(p, -0.2, 1.48, -1.05, 0.12, 0.08, 1.3, P.gold, "metal");
-  box(p, -0.2, 1.3, -1.25, 0.18, 0.14, 0.18, P.dark, "metal");
-  if (detail === 0) {
-    for (const x of [-0.9, 0.9]) cyl(p, x, 0.18, -0.92, 0.05, 0.1, P.dark, 0.05, 8);
-  }
-}
-
-function refinery(p: ModelParts, detail: number) {
-  // Distillation columns, storage tanks, pipe rack and a flare stack.
-  box(p, 0, 0.05, 0, 2.06, 0.1, 2.06, P.pavement);
-  for (const [x, z, r, h] of [
-    [-0.55, -0.5, 0.15, 1.9],
-    [-0.2, -0.55, 0.11, 1.5],
-    [0.1, -0.5, 0.09, 1.2],
-  ] as const) {
-    cyl(p, x, 0.1 + h / 2, z, r, h, P.silver, r, 12, "metal");
-    if (detail < 2)
-      for (let y = 0.4; y < h; y += 0.35) cyl(p, x, 0.1 + y, z, r + 0.02, 0.03, P.dark, r + 0.02, 12, "metal");
-  }
-  for (const [x, z] of [
-    [0.45, 0.4],
-    [-0.05, 0.5],
-    [0.55, -0.15],
-  ] as const) {
-    cyl(p, x, 0.3, z, 0.27, 0.4, P.white, 0.27, detail === 0 ? 18 : 10, "metal");
-    cyl(p, x, 0.51, z, 0.24, 0.03, P.silver, 0.27, detail === 0 ? 18 : 10, "metal");
-  }
-  box(p, -0.25, 0.55, 0.05, 1.1, 0.05, 0.08, P.gold, "metal");
-  box(p, -0.25, 0.45, 0.13, 1.1, 0.04, 0.04, P.dark, "metal");
-  for (const x of [-0.75, -0.25, 0.25]) box(p, x, 0.32, 0.05, 0.04, 0.46, 0.06, P.dark, "metal");
-  // Flare stack with a flame.
-  cyl(p, -0.82, 1.15, 0.72, 0.04, 2.1, P.red, 0.06, 8, "metal");
-  cone(p, -0.82, 2.32, 0.72, 0.08, 0.26, P.gold, 8);
 }
 
 function nbk(p: ModelParts, detail: number) {
@@ -2410,7 +2545,7 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
       school(p, detail);
       break;
     case "clinic":
-      civic(p, kind, detail);
+      clinic(p, detail);
       break;
     case "park":
       park(p, detail);
