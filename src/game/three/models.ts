@@ -460,7 +460,7 @@ function police(p: ModelParts, detail: number) {
   // Police station: white walls under a blue roof band, a blue canopy and a
   // POLICE sign over the entrance, patrol cars parked in front, flag and palms.
   const blue = "#2a5d9c";
-  plinth(p, detail);
+  box(p, 0, 0.055, 0, 1.9, 0.11, 1.9, P.sand);
   box(p, 0, 0.12, 0.05, 1.82, 0.03, 1.66, P.paleStone);
   const bz = -0.3,
     fz = bz + 0.45;
@@ -490,7 +490,7 @@ function fireStation(p: ModelParts, detail: number) {
   // Fire station: white building with a red top, a FIRE sign, two red garage
   // doors with fire engines in front, a hose tower, flag and palms.
   const red = "#c8322e";
-  plinth(p, detail);
+  box(p, 0, 0.055, 0, 1.9, 0.11, 1.9, P.sand);
   box(p, 0, 0.12, 0.05, 1.82, 0.03, 1.66, P.paleStone);
   const bz = -0.3,
     fz = bz + 0.47;
@@ -523,7 +523,7 @@ function school(p: ModelParts, detail: number) {
   // School: a two-storey cream building with a yellow roof band and rows of
   // windows, a SCHOOL sign, flags at the entrance, a ball court and palms.
   const yellow = "#e0b23a";
-  plinth(p, detail);
+  box(p, 0, 0.055, 0, 1.9, 0.11, 1.9, P.sand);
   box(p, -0.5, 0.12, 0.45, 0.9, 0.03, 0.9, P.paleStone);
   const bz = -0.35,
     fz = bz + 0.4;
