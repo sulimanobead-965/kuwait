@@ -474,6 +474,77 @@ function park(p: ModelParts, detail: number) {
   }
 }
 
+function lathe(
+  p: ModelParts,
+  x: number,
+  y: number,
+  z: number,
+  profile: [number, number][],
+  tint: string,
+  segments: number,
+  bucket: ModelBucket = "opaque",
+) {
+  const g = new THREE.LatheGeometry(
+    profile.map(([r, h]) => new THREE.Vector2(Math.max(0.0005, r), h)),
+    segments,
+  );
+  g.translate(x, y, z);
+  push(p, g, tint, bucket);
+}
+
+/** A dome's outline from base to tip: `point` sharpens the top, `bulge` swells it into an onion. */
+function domeProfile(r: number, h: number, steps: number, point = 0, bulge = 0): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const a = (i / steps) * (Math.PI / 2);
+    const rr = r * Math.pow(Math.cos(a), 1 + point) * (1 + bulge * Math.sin(a * 2));
+    out.push([rr, h * Math.sin(a)]);
+  }
+  return out;
+}
+
+/** A box whose top is smaller than its base (shafts, minarets, fins). */
+function frustum(
+  p: ModelParts,
+  x: number,
+  y0: number,
+  z: number,
+  w0: number,
+  d0: number,
+  w1: number,
+  d1: number,
+  h: number,
+  tint: string,
+  ry = 0,
+  bucket: ModelBucket = "opaque",
+) {
+  const pts: THREE.Vector3[] = [];
+  for (const [w, d, y] of [
+    [w0, d0, 0],
+    [w1, d1, h],
+  ] as const)
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) pts.push(new THREE.Vector3((sx * w) / 2, y, (sz * d) / 2));
+  const g = new ConvexGeometry(pts);
+  if (ry) g.rotateY(ry);
+  g.translate(x, y0, z);
+  push(p, g, tint, bucket);
+}
+
+/** A smooth sphere for the large landmark domes and spheres. */
+function orb(p: ModelParts, x: number, y: number, z: number, rx: number, ry: number, rz: number, tint: string, ws: number, hs: number, bucket: ModelBucket = "opaque") {
+  p[bucket].push(color(place(new THREE.SphereGeometry(1, ws, hs), x, y, z, rx, ry, rz), tint));
+}
+
+/** A disc standing on a wall, facing outward along angle `a` (0 = +x). */
+function faceDisc(p: ModelParts, x: number, y: number, z: number, r: number, a: number, tint: string, segs = 12, bucket: ModelBucket = "opaque") {
+  const g = new THREE.CylinderGeometry(r, r, 0.02, segs);
+  g.rotateZ(Math.PI / 2);
+  g.rotateY(-a);
+  g.translate(x, y, z);
+  p[bucket].push(color(g, tint));
+}
+
 function palm(p: ModelParts, x: number, z: number, scale: number) {
   cyl(p, x, scale * 0.53, z, 0.035 * scale, scale, P.trunk, 0.073 * scale, 7);
   for (let i = 0; i < 7; i += 1) {
@@ -490,107 +561,302 @@ function palm(p: ModelParts, x: number, z: number, scale: number) {
   }
 }
 
-function kuwait(p: ModelParts, detail: number) {
-  // Original stylized mesh interpretation, not an exact architectural scan.
-  cyl(p, 0, 0.09, 0, 0.88, 0.18, P.pavement, 0.88, 20);
-  const towers =
-    detail === 2
-      ? [{ x: -0.22, h: 2.75, r: 0.105, spheres: [[1.72, 0.33]] }]
-      : [
-          {
-            x: -0.3,
-            h: 3.65,
-            r: 0.1,
-            spheres: [
-              [1.75, 0.39],
-              [2.6, 0.26],
-            ],
-          },
-          { x: 0.28, h: 2.84, r: 0.105, spheres: [[1.9, 0.33]] },
-          { x: 0.62, h: 1.78, r: 0.065, spheres: [] },
-        ];
-  for (const t of towers) {
-    cyl(p, t.x, 0.2 + t.h / 2, 0, t.r * 0.33, t.h, P.white, t.r, detail === 0 ? 12 : 8);
-    cone(p, t.x, t.h + 0.38, 0, t.r * 0.36, 0.38, P.white, 8);
-    for (const [at, radius] of t.spheres) {
-      ball(p, t.x, at, 0, radius, radius * 1.06, radius, P.gulf, detail);
-      if (detail < 2) {
-        cyl(
-          p,
-          t.x,
-          at - radius * 0.16,
-          0,
-          radius * 0.96,
-          radius * 0.25,
-          P.glass,
-          radius * 0.96,
-          16,
-          "glass",
-        );
-        for (let j = 0; detail === 0 && j < 16; j += 1) {
-          const a = (j / 16) * Math.PI * 2;
-          ball(
-            p,
-            t.x + Math.cos(a) * radius * 0.93,
-            at + radius * 0.17,
-            Math.sin(a) * radius * 0.93,
-            0.046,
-            0.043,
-            0.046,
-            j % 2 ? P.blue : P.white,
-            1,
-          );
-        }
-      }
+/** Kuwait Towers' sphere skin: steel discs in blues and greens, row by row. */
+const KT_DISCS = ["#1d6f8c", "#3a9db6", "#0f4a5e", "#6fb3c2", "#2f8a8f", "#14576e"];
+function sequins(p: ModelParts, cx: number, cy: number, cz: number, r: number, ry: number, detail: number, band: boolean) {
+  if (detail === 2) return;
+  const rows = detail === 0 ? 10 : 6;
+  const up = new THREE.Vector3(0, 1, 0);
+  const segs = detail === 0 ? 7 : 5;
+  const size = r * (detail === 0 ? 0.1 : 0.15);
+  let k = 0;
+  for (let i = 0; i < rows; i += 1) {
+    const lat = -1.25 + (2.5 * (i + 0.5)) / rows;
+    // Leave the glass band (restaurant / viewing deck) clear.
+    if (band && lat > -0.42 && lat < 0.08) continue;
+    const ring = Math.cos(lat);
+    const n = Math.max(5, Math.round((2 * Math.PI * ring * r) / (size * 2.35)));
+    for (let j = 0; j < n; j += 1) {
+      const a = ((j + (i % 2) * 0.5) / n) * Math.PI * 2;
+      const nrm = new THREE.Vector3(ring * Math.cos(a), Math.sin(lat), ring * Math.sin(a));
+      const g = new THREE.CylinderGeometry(size, size, r * 0.04, segs);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, nrm));
+      g.translate(cx + nrm.x * r, cy + nrm.y * ry, cz + nrm.z * r);
+      p.metal.push(color(g, KT_DISCS[(k * 5 + i * 3) % KT_DISCS.length]!));
+      k += 1;
     }
+  }
+}
+
+function kuwait(p: ModelParts, detail: number) {
+  // Kuwait Towers: three slender white shafts; the tallest carries the large
+  // sphere and the viewing sphere, the second a water sphere, the third is a
+  // needle of lights. The spheres are skinned with blue-green steel discs.
+  const seg = detail === 0 ? 20 : detail === 1 ? 12 : 8;
+  // Round plaza: paving, a lawn ring with palms, a stone plinth.
+  cyl(p, 0, 0.05, 0, 0.94, 0.1, P.pavement, 0.96, seg + 8);
+  cyl(p, 0, 0.11, 0, 0.84, 0.04, P.leaf, 0.84, seg + 8);
+  cyl(p, 0, 0.16, 0, 0.6, 0.1, P.paleStone, 0.63, seg + 8);
+  if (detail === 0)
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2 + 0.3;
+      palm(p, Math.cos(a) * 0.74, Math.sin(a) * 0.74, 0.36);
+    }
+  const towers = [
+    {
+      x: -0.26,
+      z: 0.08,
+      top: 3.25,
+      needle: 0.75,
+      r: 0.115,
+      spheres: [
+        [1.7, 0.42, 1],
+        [2.62, 0.26, 1],
+      ],
+    },
+    { x: 0.3, z: -0.12, top: 2.55, needle: 0.42, r: 0.105, spheres: [[1.86, 0.34, 0]] },
+    { x: 0.52, z: 0.4, top: 2.05, needle: 0.3, r: 0.07, spheres: [] },
+  ];
+  for (const t of towers) {
+    const base = 0.21;
+    cyl(p, t.x, base + (t.top - base) / 2, t.z, t.r * 0.36, t.top - base, P.white, t.r, seg);
+    // Needle and its collar.
+    cyl(p, t.x, t.top + t.needle / 2, t.z, 0.006, t.needle, P.silver, t.r * 0.33, 8, "metal");
+    cyl(p, t.x, t.top + 0.02, t.z, t.r * 0.5, 0.05, P.silver, t.r * 0.42, 8, "metal");
+    for (const [at, radius, band] of t.spheres) {
+      const ws = detail === 0 ? 28 : detail === 1 ? 16 : 10;
+      orb(p, t.x, at!, t.z, radius! * 0.97, radius! * 1.02, radius! * 0.97, "#155a6e", ws, Math.round(ws * 0.66), "metal");
+      if (band) {
+        const y = at! - radius! * 0.17;
+        cyl(p, t.x, y, t.z, radius! * 0.985, radius! * 0.3, "#3d8796", radius! * 0.94, ws, "glass");
+        if (detail < 2)
+          for (const dy of [-0.15, 0.15])
+            cyl(p, t.x, y + dy * radius!, t.z, radius! * 1.0, 0.018, P.silver, radius! * 1.0, ws, "metal");
+      }
+      sequins(p, t.x, at!, t.z, radius!, radius! * 1.02, detail, !!band);
+      // Lights on the sphere at night: a ring of lit windows under the band.
+      if (band && detail === 0) cyl(p, t.x, at! - radius! * 0.17, t.z, radius! * 0.99, 0.03, P.gold, radius! * 0.95, ws, "windows");
+    }
+    // The third tower's rings of lamps.
+    if (!t.spheres.length && detail < 2)
+      for (let i = 1; i <= (detail === 0 ? 6 : 3); i += 1) {
+        const y = base + ((t.top - base) * i) / (detail === 0 ? 7 : 4);
+        const rr = t.r * (1 - 0.64 * ((y - base) / (t.top - base))) + 0.02;
+        cyl(p, t.x, y, t.z, rr, 0.025, P.gold, rr, 8, "windows");
+      }
   }
 }
 
 function mosque(p: ModelParts, detail: number) {
-  box(p, 0, 0.08, 0, 1.83, 0.16, 1.71, P.pavement);
-  box(p, 0, 0.52, -0.14, 1.38, 0.88, 1.15, P.plaster);
-  box(p, 0, 0.99, -0.14, 1.51, 0.13, 1.29, P.gold);
-  ball(p, 0, 1.12, -0.14, 0.5, 0.42, 0.5, P.gulf, detail);
-  cyl(p, 0, 1.04, -0.14, 0.51, 0.13, P.gold, 0.51, 16, "metal");
-  ball(p, 0, 1.57, -0.14, 0.045, 0.095, 0.045, P.gold, 0, "metal");
-  cyl(p, 0.67, 0.98, 0.47, 0.072, 1.72, P.limestone, 0.095, 10);
-  cone(p, 0.67, 1.97, 0.47, 0.14, 0.32, P.gulf);
-  ball(p, 0.67, 1.73, 0.47, 0.14, 0.12, 0.14, P.gold, 0, "metal");
-  if (detail === 0) {
-    for (const x of [-0.48, 0, 0.48]) arch(p, x, 0.51, 0.447, 0.24, 0.54);
-    for (const z of [-0.44, 0.02]) arch(p, -0.713, 0.53, z, 0.21, 0.47, -Math.PI / 2);
-    for (let i = 0; i < 3; i += 1)
-      cyl(p, 0.67, 1.35 + i * 0.19, 0.47, 0.11, 0.05, P.gold, 0.11, 10, "metal");
+  // A Kuwaiti grand mosque: a limestone prayer hall with a crenellated top, an
+  // arcaded portico, a pointed teal dome on a windowed drum with a gold finial,
+  // four small corner domes and a square minaret with two balconies.
+  const seg = detail === 0 ? 20 : detail === 1 ? 12 : 8;
+  const hx = -0.05,
+    hz = -0.15,
+    hw = 1.3,
+    hd = 1.15;
+  box(p, 0, 0.06, 0, 1.9, 0.12, 1.8, P.pavement);
+  box(p, hx, 0.5, hz, hw, 0.76, hd, P.plaster);
+  box(p, hx, 0.9, hz, hw + 0.06, 0.05, hd + 0.06, P.paleStone);
+  toothParapet(p, hx, hz + hd / 2, 1.0, hw, 0.05, detail);
+  toothParapet(p, hx, hz - hd / 2, 1.0, hw, 0.05, detail);
+  // Portico: a roof on columns along the front.
+  const fz = hz + hd / 2;
+  box(p, hx, 0.66, fz + 0.16, hw, 0.06, 0.32, P.paleStone);
+  const cols = detail === 0 ? 7 : 4;
+  for (let i = 0; i < cols; i += 1) {
+    const x = hx - hw / 2 + 0.06 + (i * (hw - 0.12)) / (cols - 1);
+    cyl(p, x, 0.39, fz + 0.29, 0.03, 0.5, P.white, 0.035, 8);
   }
+  if (detail < 2) {
+    for (const x of [-0.45, -0.15, 0.15, 0.45]) arch(p, hx + x * 0.95, 0.42, fz, 0.17, 0.4);
+    for (const z of [-0.45, -0.1, 0.25]) arch(p, hx + hw / 2, 0.47, hz + z * 0.85, 0.17, 0.4, Math.PI / 2);
+  }
+  // Drum, dome and finial.
+  const dy = 1.0;
+  cyl(p, hx, dy + 0.1, hz, 0.4, 0.2, P.limestone, 0.42, seg);
+  if (detail === 0)
+    for (let i = 0; i < 12; i += 1) {
+      const a = (i / 12) * Math.PI * 2;
+      window(p, hx + Math.cos(a) * 0.405, dy + 0.1, hz + Math.sin(a) * 0.405, 0.07, 0.11, Math.PI / 2 - a);
+    }
+  cyl(p, hx, dy + 0.21, hz, 0.42, 0.035, P.gold, 0.42, seg, "metal");
+  lathe(p, hx, dy + 0.22, hz, domeProfile(0.41, 0.5, detail === 0 ? 12 : 7, 0.35), "#2d8296", seg);
+  if (detail === 0)
+    for (const t of [0.3, 0.58]) {
+      const r = 0.41 * Math.pow(Math.cos(t * (Math.PI / 2)), 1.35);
+      cyl(p, hx, dy + 0.22 + 0.5 * Math.sin(t * (Math.PI / 2)), hz, r + 0.006, 0.025, P.gold, r + 0.006, seg, "metal");
+    }
+  cyl(p, hx, dy + 0.83, hz, 0.012, 0.22, P.gold, 0.02, 6, "metal");
+  ball(p, hx, dy + 0.78, hz, 0.04, 0.04, 0.04, P.gold, 0, "metal");
+  if (detail < 2) {
+    const moon = new THREE.TorusGeometry(0.05, 0.011, 4, 10, Math.PI * 1.35);
+    moon.rotateZ(-Math.PI * 0.18);
+    moon.translate(hx, dy + 0.97, hz);
+    p.metal.push(color(moon, P.gold));
+  }
+  // Small domes on the corners of the hall.
+  if (detail < 2)
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1]) {
+        const x = hx + sx * (hw / 2 - 0.14),
+          z = hz + sz * (hd / 2 - 0.14);
+        cyl(p, x, 0.97, z, 0.1, 0.08, P.limestone, 0.1, 10);
+        lathe(p, x, 1.01, z, domeProfile(0.1, 0.12, 5, 0.35), "#2d8296", 10);
+      }
+  // Minaret.
+  const mx = 0.72,
+    mz = -0.66;
+  frustum(p, mx, 0.12, mz, 0.22, 0.22, 0.17, 0.17, 1.55, P.limestone);
+  for (const [y, w] of [
+    [1.0, 0.27],
+    [1.68, 0.26],
+  ] as const) {
+    box(p, mx, y, mz, w, 0.05, w, P.paleStone);
+    if (detail === 0) box(p, mx, y + 0.06, mz, w - 0.02, 0.06, w - 0.02, P.white);
+  }
+  if (detail === 0)
+    for (const y of [0.5, 0.78, 1.3, 1.5]) {
+      const half = (0.22 - ((y - 0.12) / 1.55) * 0.05) / 2;
+      window(p, mx, y, mz + half + 0.012, 0.05, 0.12);
+      window(p, mx + half + 0.012, y, mz, 0.05, 0.12, Math.PI / 2);
+    }
+  cyl(p, mx, 1.87, mz, 0.065, 0.32, P.plaster, 0.075, 8);
+  cyl(p, mx, 2.04, mz, 0.1, 0.035, P.paleStone, 0.1, 8);
+  lathe(p, mx, 2.05, mz, domeProfile(0.075, 0.13, 5, 0.4), "#2d8296", 8);
+  cyl(p, mx, 2.26, mz, 0.008, 0.14, P.gold, 0.014, 6, "metal");
+  ball(p, mx, 2.2, mz, 0.022, 0.022, 0.022, P.gold, 1, "metal");
 }
 
 function liberation(p: ModelParts, detail: number) {
-  box(p, 0, 0.17, 0, 1.4, 0.34, 1.4, P.limestone);
-  cyl(p, 0, 1.54, 0, 0.14, 2.8, P.paleStone, 0.28, 8);
-  cyl(p, 0, 2.62, 0, 0.27, 0.44, P.gulf, 0.25, 12, "metal");
-  cyl(p, 0, 2.9, 0, 0.19, 0.21, P.gold, 0.27, 12, "metal");
-  cone(p, 0, 3.39, 0, 0.06, 0.91, P.paleStone, 8);
+  // Liberation Tower: a ribbed concrete shaft that tapers to a glass viewing
+  // pod, then a slimmer stem and a long spire, over an arcaded podium.
+  const seg = detail === 0 ? 18 : detail === 1 ? 12 : 8;
+  box(p, 0, 0.05, 0, 1.96, 0.1, 1.96, P.pavement);
+  box(p, 0, 0.23, 0, 1.3, 0.26, 1.3, P.limestone);
+  box(p, 0, 0.38, 0, 1.38, 0.04, 1.38, P.paleStone);
   if (detail < 2)
-    for (let i = 0; i < (detail === 0 ? 4 : 1); i += 1)
-      cyl(p, 0, 0.7 + i * 0.4, 0, 0.21 - i * 0.02, 0.055, P.gulf, 0.21 - i * 0.02, 8, "metal");
+    for (const t of [-0.4, 0, 0.4]) {
+      arch(p, t, 0.22, 0.651, 0.2, 0.22);
+      arch(p, 0.651, 0.22, t, 0.2, 0.22, Math.PI / 2);
+    }
+  if (detail === 0)
+    for (const [x, z] of [
+      [-0.85, 0.85],
+      [0.85, 0.85],
+      [0.85, -0.85],
+      [-0.85, -0.85],
+    ] as const)
+      palm(p, x, z, 0.38);
+  const b = 0.4,
+    top = 3.05;
+  // Octagonal core with a cross of tapering fins.
+  cyl(p, 0, b + (top - b) / 2, 0, 0.1, top - b, P.paleStone, 0.19, 8);
+  for (const ry of [Math.PI / 4, -Math.PI / 4]) frustum(p, 0, b, 0, 0.1, 0.66, 0.06, 0.28, top - b, P.limestone, ry);
+  if (detail === 0)
+    for (let i = 1; i < 8; i += 1) {
+      const y = b + ((top - b) * i) / 8;
+      const r = 0.19 - 0.09 * ((y - b) / (top - b)) + 0.004;
+      cyl(p, 0, y, 0, r, 0.025, P.gold, r, 8, "windows");
+    }
+  // Viewing pod.
+  cyl(p, 0, top + 0.02, 0, 0.31, 0.08, P.silver, 0.14, seg, "metal");
+  cyl(p, 0, top + 0.22, 0, 0.3, 0.34, "#2c6f86", 0.3, seg, "glass");
+  for (const y of [top + 0.07, top + 0.22, top + 0.38])
+    cyl(p, 0, y, 0, 0.32, 0.03, y === top + 0.22 ? P.dark : P.silver, 0.32, seg, "metal");
+  if (detail === 0) cyl(p, 0, top + 0.14, 0, 0.305, 0.05, P.gold, 0.305, seg, "windows");
+  cyl(p, 0, top + 0.43, 0, 0.14, 0.07, P.paleStone, 0.3, seg);
+  // Stem, a small ring deck and the spire.
+  cyl(p, 0, top + 0.66, 0, 0.055, 0.4, P.paleStone, 0.11, 8);
+  cyl(p, 0, top + 0.86, 0, 0.11, 0.035, P.silver, 0.11, seg, "metal");
+  cyl(p, 0, top + 1.3, 0, 0.008, 0.88, P.silver, 0.04, 8, "metal");
+  if (detail < 2) ball(p, 0, top + 1.75, 0, 0.025, 0.025, 0.025, P.red, 1);
 }
 
 function palace(p: ModelParts, detail: number) {
-  box(p, 0, 0.08, 0, 1.96, 0.16, 1.7, P.pavement);
-  box(p, 0, 0.48, -0.12, 1.68, 0.78, 0.95, P.limestone);
-  box(p, 0, 0.92, -0.12, 1.84, 0.14, 1.13, P.gulf);
-  box(p, 0, 0.42, 0.51, 0.41, 0.68, 0.39, P.plaster);
-  cyl(p, 0, 1.16, 0.46, 0.12, 0.9, P.limestone, 0.14, 12);
-  cone(p, 0, 1.74, 0.46, 0.18, 0.28, P.gold);
-  if (detail === 0) {
-    for (const x of [-0.64, -0.34, 0.34, 0.64]) {
-      arch(p, x, 0.54, 0.365, 0.18, 0.42);
-      box(p, x, 0.14, 0.58, 0.15, 0.15, 0.24, P.paleStone);
-    }
-    for (let i = 0; i < 5; i += 1)
-      box(p, -0.75 + i * 0.37, 1.04, -0.09, 0.14, 0.14, 0.13, P.paleStone);
-    parapet(p, 1.96, 1.7, 0.21, P.gulf);
+  // Seif Palace: a cream arcaded wing with blue-tiled trim and crenellations,
+  // and the clock tower with blue tiles, four clock faces and a gold dome.
+  const seg = detail === 0 ? 16 : 10;
+  const cream = "#f1e6cf",
+    tile = "#2f69a3";
+  box(p, 0, 0.06, 0, 1.96, 0.12, 1.8, P.pavement);
+  box(p, 0, 0.13, 0.6, 1.7, 0.02, 0.42, P.leaf);
+  box(p, 0, 0.14, 0.6, 0.26, 0.02, 0.44, P.paleStone);
+  const W = 1.76,
+    D = 0.84,
+    z0 = -0.32;
+  const front = z0 + D / 2;
+  box(p, 0, 0.43, z0, W, 0.62, D, cream);
+  box(p, 0, 0.75, z0, W + 0.02, 0.03, D + 0.02, P.paleStone);
+  for (const s of [-1, 1]) {
+    box(p, 0, 0.775, z0 + s * (D / 2 + 0.01), W + 0.04, 0.05, 0.05, tile);
+    box(p, s * (W / 2 + 0.01), 0.775, z0, 0.05, 0.05, D + 0.04, tile);
   }
+  toothParapet(p, 0, front, 0.86, W, 0.05, detail);
+  toothParapet(p, 0, z0 - D / 2, 0.86, W, 0.05, detail);
+  // Colonnade along the front of the wing.
+  box(p, 0, 0.66, front + 0.12, W, 0.05, 0.24, P.paleStone);
+  box(p, 0, 0.695, front + 0.235, W, 0.02, 0.02, tile);
+  const cols = detail === 0 ? 11 : 6;
+  for (let i = 0; i < cols; i += 1) cyl(p, -W / 2 + 0.05 + (i * (W - 0.1)) / (cols - 1), 0.39, front + 0.22, 0.024, 0.5, P.white, 0.028, 6);
+  if (detail < 2) {
+    for (let i = 0; i < 6; i += 1) {
+      const x = -0.75 + i * 0.3;
+      if (Math.abs(x) > 0.2) arch(p, x, 0.43, front, 0.13, 0.34);
+    }
+    for (const z of [-0.2, 0.15]) arch(p, W / 2, 0.45, z0 + z, 0.13, 0.32, Math.PI / 2);
+  }
+  // Corner turrets.
+  for (const sx of [-1, 1]) {
+    cyl(p, sx * (W / 2), 0.5, z0 - D / 2 + 0.02, 0.1, 0.84, cream, 0.11, 10);
+    cyl(p, sx * (W / 2), 0.93, z0 - D / 2 + 0.02, 0.12, 0.04, tile, 0.12, 10);
+  }
+  // Clock tower.
+  const tz = 0.2;
+  box(p, 0, 0.56, tz, 0.42, 0.88, 0.42, cream);
+  box(p, 0, 1.02, tz, 0.45, 0.05, 0.45, P.paleStone);
+  if (detail < 2) {
+    arch(p, 0, 0.33, tz + 0.21, 0.17, 0.32);
+    arch(p, 0.21, 0.33, tz, 0.17, 0.32, Math.PI / 2);
+  }
+  box(p, 0, 1.26, tz, 0.38, 0.44, 0.38, tile);
+  if (detail === 0)
+    for (const y of [1.08, 1.44]) box(p, 0, y, tz, 0.39, 0.018, 0.39, P.gold, "metal");
+  // Clock faces with hands.
+  for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const cx = Math.cos(a) * 0.195,
+      cz = tz + Math.sin(a) * 0.195;
+    faceDisc(p, cx, 1.27, cz, 0.12, a, P.white, detail === 0 ? 16 : 8);
+    faceDisc(p, cx - Math.cos(a) * 0.008, 1.27, cz - Math.sin(a) * 0.008, 0.135, a, P.gold, detail === 0 ? 16 : 8, "metal");
+    if (detail < 2) {
+      const ox = Math.cos(a) * 0.015,
+        oz = Math.sin(a) * 0.015;
+      const hand = (len: number, rot: number) => {
+        const g = new THREE.BoxGeometry(0.012, len, 0.012);
+        g.translate(0, len / 2, 0);
+        g.rotateZ(rot);
+        g.rotateY(Math.PI / 2 - a);
+        g.translate(cx + ox, 1.27, cz + oz);
+        p.opaque.push(color(g, P.black));
+      };
+      hand(0.09, 0.4);
+      hand(0.06, -1.9);
+    }
+  }
+  box(p, 0, 1.5, tz, 0.46, 0.06, 0.46, P.gold, "metal");
+  cyl(p, 0, 1.58, tz, 0.16, 0.1, cream, 0.17, seg);
+  lathe(p, 0, 1.63, tz, domeProfile(0.17, 0.32, detail === 0 ? 10 : 6, 0.5, 0.18), P.gold, seg, "metal");
+  cyl(p, 0, 2.02, tz, 0.008, 0.16, P.gold, 0.016, 6, "metal");
+  ball(p, 0, 1.97, tz, 0.025, 0.025, 0.025, P.gold, 1, "metal");
+  if (detail === 0)
+    for (const [x, z] of [
+      [-0.7, 0.6],
+      [-0.42, 0.75],
+      [0.42, 0.75],
+      [0.7, 0.6],
+    ] as const)
+      palm(p, x, z, 0.36);
 }
 
 export interface BoubyanProfile {
@@ -1715,28 +1981,83 @@ function nbk(p: ModelParts, detail: number) {
   cone(p, 0, base + height + 0.12, lean(1), 0.06, 0.26, P.limestone, 8);
 }
 
+/** A rectangular prism that twists and narrows as it rises, with smooth sides. */
+function twistPrism(
+  p: ModelParts,
+  base: number,
+  height: number,
+  levels: number,
+  size: (t: number) => [number, number],
+  twist: (t: number) => number,
+  tint: string,
+  bucket: ModelBucket,
+  cap = true,
+) {
+  const pos: number[] = [],
+    idx: number[] = [];
+  const corner = (t: number, k: number) => {
+    const [w, d] = size(t);
+    const cx = (k === 0 || k === 3 ? 1 : -1) * (w / 2),
+      cz = (k < 2 ? 1 : -1) * (d / 2);
+    const a = twist(t),
+      c = Math.cos(a),
+      s = Math.sin(a);
+    return [cx * c + cz * s, base + height * t, -cx * s + cz * c] as const;
+  };
+  for (let side = 0; side < 4; side += 1) {
+    const start = pos.length / 3;
+    for (let i = 0; i <= levels; i += 1)
+      for (const k of [side, (side + 1) % 4]) pos.push(...corner(i / levels, k));
+    for (let i = 0; i < levels; i += 1) {
+      const n = start + i * 2;
+      idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+    }
+  }
+  if (cap) {
+    const start = pos.length / 3;
+    for (let k = 0; k < 4; k += 1) pos.push(...corner(1, k));
+    idx.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+  // Face every triangle outward (away from the axis, or up for the cap).
+  for (let i = 0; i < idx.length; i += 3) {
+    const v = (j: number) => new THREE.Vector3(pos[idx[j]! * 3]!, pos[idx[j]! * 3 + 1]!, pos[idx[j]! * 3 + 2]!);
+    const A = v(i),
+      B = v(i + 1),
+      C = v(i + 2);
+    const nrm = B.clone().sub(A).cross(C.clone().sub(A));
+    const mid = A.add(B).add(C).divideScalar(3);
+    const out = cap && i >= idx.length - 6 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(mid.x, 0, mid.z);
+    if (nrm.dot(out) < 0) [idx[i + 1], idx[i + 2]] = [idx[i + 2]!, idx[i + 1]!];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  push(p, g, tint, bucket);
+}
+
 function tijaria(p: ModelParts, detail: number) {
-  // Al Tijaria Tower: dark blue glass that twists as it rises, on a pale podium,
-  // topped by a slanted crown and a mast.
+  // Al Tijaria Tower: dark blue glass that twists smoothly as it rises, with
+  // silver floor lines, on a pale podium, topped by a slanted crown and a mast.
   box(p, 0, 0.08, 0, 1.94, 0.16, 1.86, P.pavement);
   box(p, 0, 0.36, 0, 1.4, 0.42, 1.3, P.plaster);
   box(p, 0, 0.32, 0.655, 1.1, 0.24, 0.02, P.glass, "glass");
+  if (detail < 2) for (const [x, z] of [[-0.8, 0.78], [0.8, 0.78], [0.82, -0.6]] as const) palm(p, x, z, 0.4);
   const base = 0.57,
     height = 5.2;
-  const slices = detail === 0 ? 32 : detail === 1 ? 16 : 8;
-  const dh = height / slices;
-  for (let i = 0; i < slices; i += 1) {
-    const t = (i + 0.5) / slices;
+  const size = (t: number): [number, number] => {
     const w = 0.66 - 0.16 * t;
-    const g = new THREE.BoxGeometry(w * 1.25, dh * 1.01, w * 0.95);
-    g.rotateY(t * Math.PI * 0.55);
-    g.translate(0, base + (i + 0.5) * dh, 0);
-    push(p, g, "#1f4a85", "glass");
-    if (detail === 0 && i % 3 === 0) {
-      const line = new THREE.BoxGeometry(w * 1.26, 0.018, w * 0.96);
-      line.rotateY(t * Math.PI * 0.55);
-      line.translate(0, base + i * dh, 0);
-      push(p, line, P.silver, "windows");
+    return [w * 1.25, w * 0.95];
+  };
+  const twist = (t: number) => t * Math.PI * 0.55;
+  twistPrism(p, base, height, detail === 0 ? 24 : detail === 1 ? 12 : 6, size, twist, "#1f4a85", "glass");
+  // Silver edges up the four corners and floor lines.
+  if (detail < 2) {
+    const lines = detail === 0 ? 16 : 6;
+    for (let i = 1; i < lines; i += 1) {
+      const t = i / lines;
+      const [w, d] = size(t);
+      twistPrism(p, base + height * t, 0.02, 1, () => [w + 0.012, d + 0.012], () => twist(t), P.silver, "windows", false);
     }
   }
   // Slanted crown.
