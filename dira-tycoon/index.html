@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="game/style.css">
-<script type="importmap">{ "imports": { "three": "./game/vendor/three.module.min.js" } }</script>
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -64,6 +63,13 @@
   <div class="card"><div class="body"></div><button id="again" class="primary">لعبة جديدة</button></div>
 </section>
 
+<script>
+  // show any loading error on screen (helps diagnose phone-specific problems)
+  function diraFail(msg) { var el = document.getElementById("loading"); if (el) { el.hidden = false; el.style.padding = "24px"; el.style.textAlign = "center"; el.textContent = "حدث خطأ أثناء تشغيل اللعبة: " + msg; } }
+  window.addEventListener("error", function (e) { diraFail((e.message || "") + (e.filename ? " — " + e.filename.split("/").pop() + ":" + e.lineno : "")); });
+  window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
+  setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
+</script>
 <script type="module" src="game/main.js"></script>
 </body>
 </html>

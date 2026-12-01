@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "three";
+import * as THREE from "./vendor/three.module.min.js";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -180,7 +180,7 @@ function edgeDist(polys, x, y) {
 
 // ---------------------------------------------------------------- scenery build
 const URBAN = new Set(["سكني", "تجاري", "ساحلي", "حكومي", "تعليمي", "معلم", "شركة", "صناعي"]);
-export function buildScenery(data, mask, toWorld, S) {
+export function buildScenery(data, mask, toWorld, S, density = 1) {
   const root = new THREE.Group();
   const roadSegs = [], cornicheSegs = [];
   const vbucket = new Map();
@@ -231,7 +231,7 @@ export function buildScenery(data, mask, toWorld, S) {
     };
     const put = (arr, x, y, sx, sy, sz, rot = R() * Math.PI) => { const [wx, wz] = toWorld(x, y); arr.push([wx, wz, sx, sy, sz, rot]); };
     if (urban) {
-      const n = clamp(Math.round(p.area / 110), 3, 80);
+      const n = clamp(Math.round((p.area / 110) * density), 2, 80);
       if (p.area > 1400) { const c = tryPlace(14, 20); if (c) { put(I.park, c[0], c[1], 0.7 + R() * 0.7, 1, 0.7 + R() * 0.7, 0); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.28; put(I.palm, c[0] + Math.cos(a) * 7, c[1] + Math.sin(a) * 7, 1, 0.8 + R() * 0.5, 1); } } }
       for (let k = 0; k < n; k++) {
         const c = tryPlace(5, 7); if (!c) continue;
@@ -240,10 +240,10 @@ export function buildScenery(data, mask, toWorld, S) {
         else if (p.type === "تجاري" || (p.gov === "capital" && p.area < 2600)) { const f = Math.max(0.55, ks); put(r < 0.3 ? I.glass : r < 0.6 ? I.tower : I.apt, x, y, (0.45 + R() * 0.3) * f, r < 0.6 ? 1.6 + R() * 2.6 : 0.8 + R() * 0.8, (0.45 + R() * 0.3) * f); }
         else if (r < 0.18) put(I.apt, x, y, 0.6 + R() * 0.3, 0.8 + R() * 0.8, 0.5 + R() * 0.3);
         else put(I.villa, x, y, (0.45 + R() * 0.25) * Math.max(0.7, ks), 0.3 + R() * 0.2, (0.45 + R() * 0.25) * Math.max(0.7, ks));
-        if (R() < (p.type === "ساحلي" ? 0.9 : 0.55)) put(I.palm, x + 4 + R() * 3, y + (R() - 0.5) * 6, 1, 0.7 + R() * 0.5, 1);
+        if (R() < (p.type === "ساحلي" ? 0.9 : 0.55) * density) put(I.palm, x + 4 + R() * 3, y + (R() - 0.5) * 6, 1, 0.7 + R() * 0.5, 1);
       }
     } else {
-      const big = p.area / 1000;
+      const big = (p.area / 1000) * density;
       if (p.type === "نفط") for (let k = 0; k < clamp(Math.round(big / 5), 4, 26); k++) { const c = tryPlace(12, 30); if (c) put(R() < 0.8 ? I.pump : I.tank, c[0], c[1], ...(R() < 0.8 ? [1, 1, 1] : [0.6, 0.5, 0.6])); }
       if (p.type === "زراعي") for (let k = 0; k < clamp(Math.round(big / 3), 6, 40); k++) { const c = tryPlace(12, 26); if (!c) continue; put(I.farm, c[0], c[1], 1.6 + R() * 1.4, 1, 1.2 + R() * 1, R() * 0.4); for (let q = 0; q < 3; q++) put(I.palm, c[0] + (q - 1) * 6, c[1] - 12, 1, 0.8 + R() * 0.4, 1); }
       if (p.type === "ساحلي" || p.type === "سكني") for (let k = 0; k < clamp(Math.round(big / 2), 6, 50); k++) { const c = tryPlace(6, 12); if (c) { put(I.villa, c[0], c[1], 0.5, 0.35, 0.5); if (R() < 0.7) put(I.palm, c[0] + 4, c[1], 1, 0.9, 1); } }

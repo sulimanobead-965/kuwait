@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import * as THREE from "./vendor/three.module.min.js";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 import { Game, GOV, LEVELS, CFG } from "./logic.js";
 import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats } from "./scenery.js";
@@ -11,8 +11,10 @@ const toWorld = (x, y) => [x * S - (W * S) / 2, y * S - (H * S) / 2];
 
 // ---------------------------------------------------------------- scene
 const canvas = $("#scene");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const MOBILE = Math.min(innerWidth, innerHeight) < 700 || /iPhone|iPad|Android/i.test(navigator.userAgent);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); window.diraFail && diraFail("نفدت ذاكرة الرسومات في الجهاز. أعد تحميل الصفحة."); });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -37,7 +39,7 @@ scene.add(new THREE.HemisphereLight("#fff8ec", "#c7b28c", 1.05));
 const sun = new THREE.DirectionalLight("#fff0d2", 2.7);
 const SUN_OFF = new THREE.Vector3(-55, 110, -35);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(MOBILE ? 1024 : 2048, MOBILE ? 1024 : 2048);
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 10, far: 300 });
 scene.add(sun, sun.target);
@@ -89,7 +91,7 @@ function makeLabel(text) {
   const font = "700 44px Tajawal, 'Segoe UI', Tahoma, sans-serif";
   ctx.font = font; const w = Math.ceil(ctx.measureText(text).width) + 36;
   c.width = w; c.height = 64; ctx.font = font; ctx.direction = "rtl";
-  ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.beginPath(); ctx.roundRect(2, 6, w - 4, 52, 26); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(2, 6, w - 4, 52, 26); else ctx.rect(2, 6, w - 4, 52); ctx.fill();
   ctx.fillStyle = "#2b2620"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, w / 2, 34);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
@@ -402,8 +404,8 @@ window.dira = { get game() { return game; }, select, doAction };
   const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshStandardMaterial({ map: groundTexture(mask), roughness: 0.55, metalness: 0.05 }));
   base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
   buildPlots();
-  scene.add(buildScenery(data, mask, toWorld, S));
+  scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1));
   boats = makeBoats(mask, toWorld); scene.add(boats.group);
   resize(); requestAnimationFrame(loop);
-  $("#loading").hidden = true; $("#setup").hidden = false;
+  $("#loading").hidden = true; $("#setup").hidden = false; window.diraReady = true;
 })().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
