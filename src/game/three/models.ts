@@ -455,6 +455,112 @@ function civic(p: ModelParts, kind: "police" | "clinic" | "school" | "fire", det
   }
 }
 
+function police(p: ModelParts, detail: number) {
+  // Police station: white walls under a blue roof band, a blue canopy and a
+  // POLICE sign over the entrance, patrol cars parked in front, flag and palms.
+  const blue = "#2a5d9c";
+  plinth(p, detail);
+  box(p, 0, 0.12, 0.05, 1.82, 0.03, 1.66, P.paleStone);
+  const bz = -0.3,
+    fz = bz + 0.45;
+  box(p, 0, 0.49, bz, 1.42, 0.7, 0.9, "#f4efe4");
+  box(p, 0, 0.88, bz, 1.5, 0.08, 0.98, blue);
+  box(p, 0, 0.93, bz, 1.36, 0.03, 0.84, P.paleStone);
+  box(p, 0, 0.6, fz + 0.14, 0.62, 0.04, 0.28, blue);
+  for (const x of [-0.28, 0.28]) cyl(p, x, 0.37, fz + 0.26, 0.018, 0.44, P.white, 0.018, 6);
+  box(p, 0, 0.32, fz + 0.005, 0.3, 0.36, 0.02, P.glass, "glass");
+  for (const x of [-0.55, -0.36, 0.36, 0.55]) window(p, x, 0.52, fz + 0.012, 0.13, 0.2);
+  for (const z of [-0.5, -0.15]) window(p, 0.722, 0.52, bz + z + 0.2, 0.18, 0.2, Math.PI / 2);
+  box(p, 0, 0.74, fz + 0.012, 0.66, 0.15, 0.025, blue);
+  if (detail === 0) letters(p, "POLICE", 0, 0.74, fz + 0.03, 0.15, P.white);
+  else box(p, 0, 0.74, fz + 0.03, 0.5, 0.05, 0.01, P.white);
+  const cars = detail === 0 ? [-0.6, 0, 0.6] : detail === 1 ? [-0.4, 0.4] : [];
+  for (const x of cars) vehicle(p, x, 0.62, 0.135, 0, "#f4f4f4", detail, "police");
+  if (detail < 2) flag(p, 0.84, 0.3, 0.13, 1.0);
+  if (detail === 0) {
+    palm(p, -0.86, -0.82, 0.38);
+    palm(p, 0.86, -0.8, 0.38);
+    lamp(p, -0.9, 0.9);
+    lamp(p, 0.9, 0.9);
+  }
+}
+
+function fireStation(p: ModelParts, detail: number) {
+  // Fire station: white building with a red top, a FIRE sign, two red garage
+  // doors with fire engines in front, a hose tower, flag and palms.
+  const red = "#c8322e";
+  plinth(p, detail);
+  box(p, 0, 0.12, 0.05, 1.82, 0.03, 1.66, P.paleStone);
+  const bz = -0.3,
+    fz = bz + 0.47;
+  box(p, -0.08, 0.5, bz, 1.4, 0.72, 0.94, "#f6f1e8");
+  box(p, -0.08, 0.9, bz, 1.48, 0.08, 1.02, red);
+  box(p, -0.08, 0.95, bz, 1.34, 0.03, 0.88, P.paleStone);
+  box(p, -0.08, 0.76, fz + 0.012, 1.4, 0.18, 0.025, red);
+  if (detail === 0) letters(p, "FIRE", -0.08, 0.76, fz + 0.03, 0.16, P.white);
+  for (const x of [-0.42, 0.26]) {
+    box(p, x, 0.37, fz + 0.01, 0.52, 0.46, 0.02, red);
+    if (detail === 0) for (let i = 1; i < 5; i += 1) box(p, x, 0.14 + i * 0.092, fz + 0.022, 0.5, 0.012, 0.01, "#8e1f1c");
+    box(p, x, 0.61, fz + 0.015, 0.56, 0.03, 0.02, P.white);
+  }
+  // Hose tower.
+  box(p, 0.78, 0.66, bz - 0.12, 0.28, 1.08, 0.28, "#f6f1e8");
+  box(p, 0.78, 1.22, bz - 0.12, 0.32, 0.05, 0.32, red);
+  if (detail === 0) for (const y of [0.55, 0.85]) window(p, 0.78, y, bz + 0.03, 0.08, 0.14);
+  ball(p, 0.78, 1.28, bz - 0.12, 0.04, 0.04, 0.04, "#e23b2e", 1);
+  const engines = detail === 2 ? [] : [-0.42, 0.26];
+  for (const x of engines) vehicle(p, x, 0.66, 0.135, 0, red, detail, "fire");
+  if (detail < 2) flag(p, 0.84, 0.55, 0.13, 0.95);
+  if (detail === 0) {
+    palm(p, -0.88, 0.82, 0.36);
+    palm(p, -0.88, -0.84, 0.36);
+    lamp(p, 0.92, 0.92);
+  }
+}
+
+function school(p: ModelParts, detail: number) {
+  // School: a two-storey cream building with a yellow roof band and rows of
+  // windows, a SCHOOL sign, flags at the entrance, a ball court and palms.
+  const yellow = "#e0b23a";
+  plinth(p, detail);
+  box(p, -0.5, 0.12, 0.45, 0.9, 0.03, 0.9, P.paleStone);
+  const bz = -0.35,
+    fz = bz + 0.4;
+  box(p, 0, 0.48, bz, 1.66, 0.7, 0.8, "#f2e3c0");
+  box(p, 0, 0.86, bz, 1.74, 0.07, 0.88, yellow);
+  box(p, 0, 0.91, bz, 1.6, 0.03, 0.74, P.paleStone);
+  for (const y of [0.34, 0.62])
+    for (const x of [-0.68, -0.48, -0.28, 0.28, 0.48, 0.68]) window(p, x, y, fz + 0.012, 0.12, 0.16);
+  if (detail === 0) for (const z of [-0.2, 0.0, 0.2]) for (const y of [0.34, 0.62]) window(p, 0.842, y, bz + z, 0.12, 0.16, Math.PI / 2);
+  // Entrance porch and sign.
+  box(p, 0, 0.5, fz + 0.12, 0.42, 0.04, 0.24, yellow);
+  for (const x of [-0.18, 0.18]) cyl(p, x, 0.31, fz + 0.21, 0.015, 0.36, P.white, 0.015, 6);
+  box(p, 0, 0.27, fz + 0.005, 0.22, 0.3, 0.02, P.glass, "glass");
+  box(p, 0, 0.72, fz + 0.012, 0.62, 0.14, 0.025, P.white);
+  if (detail === 0) letters(p, "SCHOOL", 0, 0.72, fz + 0.03, 0.13, "#2a3b4c");
+  if (detail < 2) {
+    flag(p, -0.5, fz + 0.3, 0.13, 0.8);
+    flag(p, -0.78, fz + 0.3, 0.13, 0.8);
+  }
+  // Ball court.
+  box(p, 0.46, 0.115, 0.58, 0.72, 0.02, 0.5, "#c8643c");
+  if (detail < 2) {
+    for (const z of [0.36, 0.8]) box(p, 0.46, 0.127, z, 0.68, 0.004, 0.012, P.white);
+    for (const x of [0.13, 0.46, 0.79]) box(p, x, 0.127, 0.58, 0.012, 0.004, 0.46, P.white);
+    cyl(p, 0.46, 0.127, 0.58, 0.08, 0.004, P.white, 0.08, 12);
+    cyl(p, 0.46, 0.13, 0.58, 0.07, 0.006, "#c8643c", 0.07, 12);
+    for (const x of [0.16, 0.76]) {
+      cyl(p, x, 0.3, 0.58, 0.01, 0.36, P.silver, 0.01, 6, "metal");
+      box(p, x, 0.46, 0.58, 0.02, 0.1, 0.14, P.white);
+    }
+  }
+  if (detail === 0) {
+    palm(p, -0.86, 0.86, 0.38);
+    palm(p, -0.88, -0.84, 0.36);
+    lamp(p, -0.55, 0.92);
+  }
+}
+
 function park(p: ModelParts, detail: number) {
   box(p, 0, 0.04, 0, 1.8, 0.08, 1.75, P.leaf);
   box(p, 0, 0.091, 0, 0.22, 0.025, 1.75, P.sand);
@@ -561,8 +667,113 @@ function palm(p: ModelParts, x: number, z: number, scale: number) {
   }
 }
 
-/** Kuwait Towers' sphere skin: steel discs in blues and greens, row by row. */
-const KT_DISCS = ["#1d6f8c", "#3a9db6", "#0f4a5e", "#6fb3c2", "#2f8a8f", "#14576e"];
+/** Rounded-corner slab outline. */
+function roundedRect(w: number, d: number, r: number) {
+  const s = new THREE.Shape();
+  const x = w / 2,
+    y = d / 2;
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y);
+  s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x, y - r);
+  s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+  s.lineTo(-x + r, y);
+  s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(-x, -y + r);
+  s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+
+/** The display base under a featured building: a stone slab with rounded corners and a lawn on top (top at 0.105). */
+function plinth(p: ModelParts, detail: number, w = 2.04, d = 2.04, r = 0.3) {
+  const seg = detail === 0 ? 5 : detail === 1 ? 3 : 1;
+  const slab = (ww: number, dd: number, rr: number, y: number, h: number, tint: string) => {
+    const g = new THREE.ExtrudeGeometry(roundedRect(ww, dd, rr), { depth: h, bevelEnabled: false, curveSegments: seg });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, y, 0);
+    push(p, g, tint);
+  };
+  slab(w, d, r, 0, 0.08, "#cdb68c");
+  slab(w - 0.06, d - 0.06, r - 0.03, 0.08, 0.025, "#5d9b48");
+}
+
+/** A street lamp with a warm head. */
+function lamp(p: ModelParts, x: number, z: number, y0 = 0.1, h = 0.42) {
+  cyl(p, x, y0 + h / 2, z, 0.01, h, P.dark, 0.014, 6, "metal");
+  ball(p, x, y0 + h + 0.02, z, 0.035, 0.035, 0.035, "#ffd98a", 1);
+}
+
+/** Kuwait's flag on a pole. */
+function flag(p: ModelParts, x: number, z: number, y0: number, h: number) {
+  cyl(p, x, y0 + h / 2, z, 0.01, h, P.silver, 0.014, 6, "metal");
+  const top = y0 + h - 0.03;
+  ["#1f8a3c", "#ffffff", "#c8102e"].forEach((c, i) => box(p, x + 0.12, top - 0.025 - i * 0.05, z, 0.2, 0.05, 0.01, c));
+  box(p, x + 0.035, top - 0.075, z, 0.05, 0.15, 0.012, P.black);
+}
+
+const FONT: Record<string, string[]> = {
+  P: ["111", "101", "111", "100", "100"],
+  O: ["111", "101", "101", "101", "111"],
+  L: ["100", "100", "100", "100", "111"],
+  I: ["111", "010", "010", "010", "111"],
+  C: ["111", "100", "100", "100", "111"],
+  E: ["111", "100", "110", "100", "111"],
+  F: ["111", "100", "110", "100", "100"],
+  R: ["110", "101", "110", "101", "101"],
+  S: ["111", "100", "111", "001", "111"],
+  H: ["101", "101", "111", "101", "101"],
+};
+/** Block letters on a sign board facing +z (board height h, centred at cx, cy; letters stand at z). */
+function letters(p: ModelParts, text: string, cx: number, cy: number, z: number, h: number, tint: string) {
+  const px = h / 7;
+  const width = (text.length * 4 - 1) * px;
+  [...text].forEach((ch, li) =>
+    FONT[ch]?.forEach((row, r) =>
+      [...row].forEach((bit, c) => {
+        if (bit === "1") box(p, cx - width / 2 + (li * 4 + c + 0.5) * px, cy + (2 - r) * px, z, px * 0.92, px * 0.92, 0.012, tint);
+      }),
+    ),
+  );
+}
+
+/** A small parked vehicle: car, police car or fire engine, at ground y0, turned by ry. */
+function vehicle(p: ModelParts, x: number, z: number, y0: number, ry: number, body: string, detail: number, kind: "car" | "police" | "fire" = "car") {
+  const b = (lx: number, ly: number, lz: number, w: number, h: number, d: number, tint: string, bucket: ModelBucket = "opaque") => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(lx, y0 + ly, lz);
+    g.rotateY(ry);
+    g.translate(x, 0, z);
+    p[bucket].push(color(g, tint));
+  };
+  const fire = kind === "fire";
+  const L = fire ? 0.74 : 0.56,
+    W = fire ? 0.3 : 0.27;
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) b(sx * (W / 2 - 0.02), 0.045, sz * (L / 2 - 0.1), 0.05, 0.09, 0.11, P.black);
+  if (fire) {
+    b(0, 0.15, -0.05, W, 0.18, L - 0.16, body);
+    b(0, 0.13, L / 2 - 0.08, W, 0.14, 0.16, body);
+    b(0, 0.22, L / 2 - 0.08, W - 0.02, 0.06, 0.15, P.glass, "glass");
+    if (detail === 0) {
+      b(0, 0.26, -0.08, 0.12, 0.025, L - 0.3, P.silver, "metal");
+      for (const t of [-0.2, -0.08, 0.04]) b(0, 0.275, t, 0.12, 0.012, 0.015, P.silver, "metal");
+      b(0, 0.12, -0.05, W + 0.005, 0.02, L - 0.2, "#f2f2f2");
+    }
+    b(0, 0.27, L / 2 - 0.06, 0.1, 0.03, 0.04, "#3b7bd6");
+    return;
+  }
+  b(0, 0.12, 0, W, 0.1, L, body);
+  b(0, 0.2, -0.03, W - 0.03, 0.08, L * 0.5, P.glass, "glass");
+  b(0, 0.245, -0.03, W - 0.04, 0.012, L * 0.48, body);
+  if (kind === "police") {
+    b(0, 0.12, 0, W + 0.006, 0.03, L * 0.6, "#1f4fa0");
+    b(-0.04, 0.265, -0.03, 0.07, 0.025, 0.05, "#d8262e");
+    b(0.04, 0.265, -0.03, 0.07, 0.025, 0.05, "#2f6fe0");
+  }
+}
+
+/** Kuwait Towers' sphere skin: steel discs in blues, row by row. */
+const KT_DISCS = ["#2a6fc0", "#4a8fd8", "#173f7a", "#6aaee6", "#1f5aa8", "#9cc8ee"];
 function sequins(p: ModelParts, cx: number, cy: number, cz: number, r: number, ry: number, detail: number, band: boolean) {
   if (detail === 2) return;
   const rows = detail === 0 ? 10 : 6;
@@ -594,14 +805,17 @@ function kuwait(p: ModelParts, detail: number) {
   // needle of lights. The spheres are skinned with blue-green steel discs.
   const seg = detail === 0 ? 20 : detail === 1 ? 12 : 8;
   // Round plaza: paving, a lawn ring with palms, a stone plinth.
-  cyl(p, 0, 0.05, 0, 0.94, 0.1, P.pavement, 0.96, seg + 8);
-  cyl(p, 0, 0.11, 0, 0.84, 0.04, P.leaf, 0.84, seg + 8);
-  cyl(p, 0, 0.16, 0, 0.6, 0.1, P.paleStone, 0.63, seg + 8);
-  if (detail === 0)
+  plinth(p, detail);
+  cyl(p, 0, 0.12, 0, 0.82, 0.03, P.paleStone, 0.82, seg + 8);
+  cyl(p, 0, 0.13, 0, 0.72, 0.03, "#6aac52", 0.72, seg + 8);
+  cyl(p, 0, 0.17, 0, 0.5, 0.1, P.white, 0.53, seg + 8);
+  if (detail === 0) {
     for (let i = 0; i < 7; i += 1) {
       const a = (i / 7) * Math.PI * 2 + 0.3;
-      palm(p, Math.cos(a) * 0.74, Math.sin(a) * 0.74, 0.36);
+      palm(p, Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.36);
     }
+    for (const [x, z] of [[-0.86, 0.86], [0.86, 0.86], [0.86, -0.86], [-0.86, -0.86]] as const) lamp(p, x, z);
+  }
   const towers = [
     {
       x: -0.26,
@@ -625,7 +839,7 @@ function kuwait(p: ModelParts, detail: number) {
     cyl(p, t.x, t.top + 0.02, t.z, t.r * 0.5, 0.05, P.silver, t.r * 0.42, 8, "metal");
     for (const [at, radius, band] of t.spheres) {
       const ws = detail === 0 ? 28 : detail === 1 ? 16 : 10;
-      orb(p, t.x, at!, t.z, radius! * 0.97, radius! * 1.02, radius! * 0.97, "#155a6e", ws, Math.round(ws * 0.66), "metal");
+      orb(p, t.x, at!, t.z, radius! * 0.97, radius! * 1.02, radius! * 0.97, "#1b4f96", ws, Math.round(ws * 0.66), "metal");
       if (band) {
         const y = at! - radius! * 0.17;
         cyl(p, t.x, y, t.z, radius! * 0.985, radius! * 0.3, "#3d8796", radius! * 0.94, ws, "glass");
@@ -656,8 +870,13 @@ function mosque(p: ModelParts, detail: number) {
     hz = -0.15,
     hw = 1.3,
     hd = 1.15;
-  box(p, 0, 0.06, 0, 1.9, 0.12, 1.8, P.pavement);
+  plinth(p, detail);
+  box(p, 0, 0.065, 0, 1.78, 0.13, 1.68, P.pavement);
   box(p, hx, 0.5, hz, hw, 0.76, hd, P.plaster);
+  if (detail === 0) {
+    for (const [x, z] of [[-0.86, 0.86], [0.2, 0.92], [-0.9, -0.8]] as const) palm(p, x, z, 0.36);
+    for (const [x, z] of [[-0.55, 0.88], [0.55, 0.88], [0.9, 0.3]] as const) lamp(p, x, z, 0.13);
+  }
   box(p, hx, 0.9, hz, hw + 0.06, 0.05, hd + 0.06, P.paleStone);
   toothParapet(p, hx, hz + hd / 2, 1.0, hw, 0.05, detail);
   toothParapet(p, hx, hz - hd / 2, 1.0, hw, 0.05, detail);
@@ -682,7 +901,7 @@ function mosque(p: ModelParts, detail: number) {
       window(p, hx + Math.cos(a) * 0.405, dy + 0.1, hz + Math.sin(a) * 0.405, 0.07, 0.11, Math.PI / 2 - a);
     }
   cyl(p, hx, dy + 0.21, hz, 0.42, 0.035, P.gold, 0.42, seg, "metal");
-  lathe(p, hx, dy + 0.22, hz, domeProfile(0.41, 0.5, detail === 0 ? 12 : 7, 0.35), "#2d8296", seg);
+  lathe(p, hx, dy + 0.22, hz, domeProfile(0.41, 0.5, detail === 0 ? 12 : 7, 0.35), "#2b5ea8", seg);
   if (detail === 0)
     for (const t of [0.3, 0.58]) {
       const r = 0.41 * Math.pow(Math.cos(t * (Math.PI / 2)), 1.35);
@@ -703,7 +922,7 @@ function mosque(p: ModelParts, detail: number) {
         const x = hx + sx * (hw / 2 - 0.14),
           z = hz + sz * (hd / 2 - 0.14);
         cyl(p, x, 0.97, z, 0.1, 0.08, P.limestone, 0.1, 10);
-        lathe(p, x, 1.01, z, domeProfile(0.1, 0.12, 5, 0.35), "#2d8296", 10);
+        lathe(p, x, 1.01, z, domeProfile(0.1, 0.12, 5, 0.35), "#2b5ea8", 10);
       }
   // Minaret.
   const mx = 0.72,
@@ -724,7 +943,7 @@ function mosque(p: ModelParts, detail: number) {
     }
   cyl(p, mx, 1.87, mz, 0.065, 0.32, P.plaster, 0.075, 8);
   cyl(p, mx, 2.04, mz, 0.1, 0.035, P.paleStone, 0.1, 8);
-  lathe(p, mx, 2.05, mz, domeProfile(0.075, 0.13, 5, 0.4), "#2d8296", 8);
+  lathe(p, mx, 2.05, mz, domeProfile(0.075, 0.13, 5, 0.4), "#2b5ea8", 8);
   cyl(p, mx, 2.26, mz, 0.008, 0.14, P.gold, 0.014, 6, "metal");
   ball(p, mx, 2.2, mz, 0.022, 0.022, 0.022, P.gold, 1, "metal");
 }
@@ -780,8 +999,10 @@ function palace(p: ModelParts, detail: number) {
   const seg = detail === 0 ? 16 : 10;
   const cream = "#f1e6cf",
     tile = "#2f69a3";
-  box(p, 0, 0.06, 0, 1.96, 0.12, 1.8, P.pavement);
-  box(p, 0, 0.13, 0.6, 1.7, 0.02, 0.42, P.leaf);
+  plinth(p, detail);
+  box(p, 0, 0.065, -0.1, 1.86, 0.13, 1.5, P.pavement);
+  box(p, 0, 0.13, 0.6, 1.7, 0.02, 0.42, "#6aac52");
+  if (detail === 0) for (const [x, z] of [[-0.9, 0.86], [0.9, 0.86], [-0.15, 0.88], [0.15, 0.88]] as const) lamp(p, x, z);
   box(p, 0, 0.14, 0.6, 0.26, 0.02, 0.44, P.paleStone);
   const W = 1.76,
     D = 0.84,
@@ -2177,9 +2398,15 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
       water(p, detail);
       break;
     case "police":
-    case "clinic":
-    case "school":
+      police(p, detail);
+      break;
     case "fire":
+      fireStation(p, detail);
+      break;
+    case "school":
+      school(p, detail);
+      break;
+    case "clinic":
       civic(p, kind, detail);
       break;
     case "park":
