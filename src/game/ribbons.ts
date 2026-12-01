@@ -72,7 +72,16 @@ const memo = new Map<string, { core: Set<string>; near: Set<string> }>();
  * `core`: cells the ribbon's asphalt reaches (no grid road drawn, no building).
  * `near`: core plus a cell's margin (new blocks and their streets stay out).
  */
+let last: { district: unknown; wf: boolean; out: { core: Set<string>; near: Set<string> } } | null = null;
 export function ribbonFootprint(district: string | null | undefined, waterfront: boolean | undefined) {
+  // Called for every candidate lot: answer the common repeat without building a key.
+  if (last && last.district === district && last.wf === !!waterfront) return last.out;
+  const r = footprintOf(district, waterfront);
+  last = { district, wf: !!waterfront, out: r };
+  return r;
+}
+
+function footprintOf(district: string | null | undefined, waterfront: boolean | undefined) {
   const key = `${district}|${!!waterfront}`;
   const hit = memo.get(key);
   if (hit) return hit;
