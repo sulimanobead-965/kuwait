@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Kind } from "@/game/catalog";
 import type { CityMaterials } from "./palette.ts";
 import { PALETTE as P } from "./palette.ts";
@@ -53,7 +54,118 @@ function box(
   tint: string = P.limestone,
   bucket: ModelBucket = "opaque",
 ) {
-  p[bucket].push(color(place(new THREE.BoxGeometry(w, h, d), x, y, z), tint));
+  const small = Math.min(w, h, d);
+  const geo =
+    roundNow && small > 0.02
+      ? new RoundedBoxGeometry(w, h, d, 2, Math.min(0.03, small * 0.22))
+      : new THREE.BoxGeometry(w, h, d);
+  p[bucket].push(color(place(geo, x, y, z), tint));
+}
+
+/**
+ * "Polished" style: rounded box edges and ambient occlusion baked into the
+ * vertex colours (corners, ground contact and recesses darken), close up only.
+ */
+let polish = false;
+let roundNow = false;
+export function setModelPolish(on: boolean) {
+  if (polish === on) return;
+  polish = on;
+  cache.clear();
+  heights.clear();
+}
+
+/** Darken vertices that are hemmed in by the model's own geometry or the ground. */
+function bakeOcclusion(geos: Geo[]) {
+  const box3 = new THREE.Box3();
+  for (const g of geos) {
+    if (!g.attributes.position?.count) continue;
+    g.computeBoundingBox();
+    box3.union(g.boundingBox!);
+  }
+  if (box3.isEmpty()) return;
+  const V = 0.035;
+  const min = box3.min.clone().subScalar(0.2);
+  const size = box3.getSize(new THREE.Vector3()).addScalar(0.4);
+  const nx = Math.ceil(size.x / V),
+    ny = Math.ceil(size.y / V),
+    nz = Math.ceil(size.z / V);
+  const grid = new Uint8Array(nx * ny * nz);
+  const cell = (x: number, y: number, z: number) => {
+    const i = Math.floor((x - min.x) / V),
+      j = Math.floor((y - min.y) / V),
+      k = Math.floor((z - min.z) / V);
+    if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return -1;
+    return (j * nz + k) * nx + i;
+  };
+  // Mark the cells every surface passes through.
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3(),
+    c = new THREE.Vector3(),
+    q = new THREE.Vector3();
+  for (const g of geos) {
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const idx = g.index;
+    const tris = idx ? idx.count / 3 : pos.count / 3;
+    for (let t = 0; t < tris; t += 1) {
+      const ia = idx ? idx.getX(t * 3) : t * 3,
+        ib = idx ? idx.getX(t * 3 + 1) : t * 3 + 1,
+        ic = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      a.fromBufferAttribute(pos, ia);
+      b.fromBufferAttribute(pos, ib);
+      c.fromBufferAttribute(pos, ic);
+      const n = Math.min(40, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / (V * 0.7)) + 1);
+      for (let u = 0; u <= n; u += 1)
+        for (let v = 0; u + v <= n; v += 1) {
+          q.copy(a)
+            .multiplyScalar(1 - (u + v) / n)
+            .addScaledVector(b, u / n)
+            .addScaledVector(c, v / n);
+          const k = cell(q.x, q.y, q.z);
+          if (k >= 0) grid[k] = 1;
+        }
+    }
+  }
+  // Sample a hemisphere of directions around each vertex normal.
+  const dirs: THREE.Vector3[] = [];
+  for (let i = 0; i < 14; i += 1) {
+    const y = 1 - (i + 0.5) / 14;
+    const r = Math.sqrt(1 - y * y),
+      phi = i * 2.399963;
+    dirs.push(new THREE.Vector3(Math.cos(phi) * r, y, Math.sin(phi) * r));
+  }
+  const steps = [0.07, 0.13, 0.21, 0.32];
+  const nrm = new THREE.Vector3(),
+    tan = new THREE.Vector3(),
+    bit = new THREE.Vector3(),
+    d = new THREE.Vector3();
+  for (const g of geos) {
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    const nor = g.attributes.normal as THREE.BufferAttribute | undefined;
+    const col = g.attributes.color as THREE.BufferAttribute | undefined;
+    if (!nor || !col) continue;
+    for (let i = 0; i < pos.count; i += 1) {
+      a.fromBufferAttribute(pos, i);
+      nrm.fromBufferAttribute(nor, i).normalize();
+      tan.set(Math.abs(nrm.y) < 0.9 ? 0 : 1, Math.abs(nrm.y) < 0.9 ? 1 : 0, 0).cross(nrm).normalize();
+      bit.crossVectors(nrm, tan);
+      let blocked = 0;
+      for (const s of dirs) {
+        d.set(0, 0, 0).addScaledVector(tan, s.x).addScaledVector(nrm, s.y).addScaledVector(bit, s.z);
+        for (let k = 0; k < steps.length; k += 1) {
+          q.copy(a).addScaledVector(nrm, V * 1.2).addScaledVector(d, steps[k]!);
+          const ci = cell(q.x, q.y, q.z);
+          if (q.y < 0.005 || (ci >= 0 && grid[ci])) {
+            blocked += 1 - k * 0.18;
+            break;
+          }
+        }
+      }
+      const ao = 1 - Math.min(1, blocked / dirs.length) * 0.95;
+      col.setXYZ(i, col.getX(i) * ao, col.getY(i) * ao, col.getZ(i) * ao);
+    }
+    col.needsUpdate = true;
+  }
 }
 
 function cyl(
@@ -456,33 +568,92 @@ function civic(p: ModelParts, kind: "police" | "clinic" | "school" | "fire", det
   }
 }
 
+/** A framed, lit window on a wall facing angle `a` (0 = +z, π/2 = +x). */
+function framedWindow(p: ModelParts, x: number, y: number, z: number, w: number, h: number, a = 0) {
+  const g = (gw: number, gh: number, gd: number, off: number, tint: string, bucket: ModelBucket) => {
+    const geo = new THREE.BoxGeometry(gw, gh, gd);
+    geo.translate(0, 0, off);
+    geo.rotateY(a);
+    geo.translate(x, y, z);
+    p[bucket].push(color(geo, tint));
+  };
+  g(w + 0.04, h + 0.04, 0.02, 0.0, "#8a7b66", "opaque");
+  g(w, h, 0.02, 0.008, P.gold, "windows");
+  g(0.012, h, 0.012, 0.022, "#6d604f", "opaque");
+  g(w + 0.06, 0.025, 0.05, -0.0 + 0.02, "#d9ccb2", "opaque");
+  // the sill sits under the window
+  const sill = new THREE.BoxGeometry(w + 0.06, 0.02, 0.05);
+  sill.translate(0, -h / 2 - 0.02, 0.02);
+  sill.rotateY(a);
+  sill.translate(x, y, z);
+  p.opaque.push(color(sill, "#d9ccb2"));
+  p.opaque.splice(p.opaque.length - 2, 1);
+}
+
 function police(p: ModelParts, detail: number) {
-  // Police station: white walls under a blue roof band, a blue canopy and a
-  // POLICE sign over the entrance, patrol cars parked in front, flag and palms.
-  const blue = "#2a5d9c";
+  // Police station: a two-storey stone building on a darker base course with
+  // framed lit windows, a blue roof slab with a POLICE fascia and an emblem,
+  // a yellow awning over a glass entrance, a one-storey side wing, rooftop
+  // plant, a car park with marked bays and patrol cars, hedges, palms, lamps.
+  const stone = "#e9dfcb",
+    base = "#bfae8f",
+    blue = "#24508e";
   box(p, 0, 0.055, 0, 1.9, 0.11, 1.9, P.sand);
-  box(p, 0, 0.12, 0.05, 1.82, 0.03, 1.66, P.paleStone);
-  const bz = -0.3,
-    fz = bz + 0.45;
-  box(p, 0, 0.49, bz, 1.42, 0.7, 0.9, "#f4efe4");
-  box(p, 0, 0.88, bz, 1.5, 0.08, 0.98, blue);
-  box(p, 0, 0.93, bz, 1.36, 0.03, 0.84, P.paleStone);
-  box(p, 0, 0.6, fz + 0.14, 0.62, 0.04, 0.28, blue);
-  for (const x of [-0.28, 0.28]) cyl(p, x, 0.37, fz + 0.26, 0.018, 0.44, P.white, 0.018, 6);
-  box(p, 0, 0.32, fz + 0.005, 0.3, 0.36, 0.02, P.glass, "glass");
-  for (const x of [-0.55, -0.36, 0.36, 0.55]) window(p, x, 0.52, fz + 0.012, 0.13, 0.2);
-  for (const z of [-0.5, -0.15]) window(p, 0.722, 0.52, bz + z + 0.2, 0.18, 0.2, Math.PI / 2);
-  box(p, 0, 0.74, fz + 0.012, 0.66, 0.15, 0.025, blue);
-  if (detail === 0) letters(p, "POLICE", 0, 0.74, fz + 0.03, 0.15, P.white);
-  else box(p, 0, 0.74, fz + 0.03, 0.5, 0.05, 0.01, P.white);
-  const cars = detail === 0 ? [-0.6, 0, 0.6] : detail === 1 ? [-0.4, 0.4] : [];
-  for (const x of cars) vehicle(p, x, 0.62, 0.135, 0, "#f4f4f4", detail, "police");
-  if (detail < 2) flag(p, 0.84, 0.3, 0.13, 1.0);
+  // Car park with white bay lines, kerbed by hedges.
+  box(p, 0, 0.115, 0.55, 1.84, 0.012, 0.74, "#5a6068");
+  if (detail < 2) for (const x of [-0.9, -0.3, 0.3, 0.9]) box(p, x * 0.98, 0.123, 0.5, 0.02, 0.004, 0.5, P.white);
+  box(p, 0, 0.12, 0.13, 1.84, 0.03, 0.1, P.paleStone);
+  // Main block.
+  const bx = -0.15,
+    bz = -0.35,
+    bw = 1.3,
+    bd = 0.8,
+    fz = bz + bd / 2;
+  box(p, bx, 0.2, bz, bw + 0.02, 0.16, bd + 0.02, base);
+  box(p, bx, 0.6, bz, bw, 0.66, bd, stone);
+  box(p, bx, 0.6, bz, bw + 0.03, 0.03, bd + 0.03, "#d6c9ae");
+  // Roof slab and fascia.
+  box(p, bx, 0.96, bz, bw + 0.12, 0.07, bd + 0.12, blue);
+  box(p, bx, 1.0, bz, bw + 0.02, 0.02, bd + 0.02, "#d8dde2");
+  for (const y of [0.42, 0.76])
+    for (const x of [-0.5, -0.3, 0.3, 0.5]) framedWindow(p, bx + x, y, fz + 0.01, 0.13, 0.17);
+  if (detail === 0)
+    for (const y of [0.42, 0.76]) for (const z of [-0.2, 0.1]) framedWindow(p, bx + bw / 2 + 0.01, y, bz + z, 0.13, 0.17, Math.PI / 2);
+  // Entrance: glass doors, yellow awning, POLICE sign, emblem.
+  box(p, bx, 0.36, fz + 0.012, 0.3, 0.36, 0.02, "#3c7fa0", "glass");
+  box(p, bx, 0.36, fz + 0.02, 0.012, 0.36, 0.012, P.silver, "metal");
+  const awn = new THREE.BoxGeometry(0.46, 0.025, 0.2);
+  awn.rotateX(0.28);
+  awn.translate(bx, 0.58, fz + 0.1);
+  p.opaque.push(color(awn, "#f0b92a"));
+  box(p, bx, 0.86, fz + 0.03, 0.62, 0.13, 0.03, blue);
+  if (detail === 0) letters(p, "POLICE", bx, 0.86, fz + 0.05, 0.13, P.white);
+  faceDisc(p, bx, 1.1, fz - 0.02, 0.075, Math.PI / 2, "#d8dde2", 16, "metal");
+  faceDisc(p, bx, 1.1, fz - 0.008, 0.05, Math.PI / 2, blue, 16);
+  box(p, bx, 1.06, fz - 0.03, 0.04, 0.12, 0.04, "#d8dde2");
+  // Side wing.
+  const wx = bx + bw / 2 + 0.27;
+  box(p, wx, 0.2, bz + 0.05, 0.56, 0.16, 0.66, base);
+  box(p, wx, 0.4, bz + 0.05, 0.54, 0.26, 0.64, stone);
+  box(p, wx, 0.56, bz + 0.05, 0.6, 0.05, 0.7, blue);
+  for (const x of [-0.12, 0.12]) framedWindow(p, wx + x, 0.4, bz + 0.38, 0.14, 0.15);
+  if (detail === 0) framedWindow(p, wx + 0.28, 0.4, bz + 0.05, 0.16, 0.15, Math.PI / 2);
+  // Rooftop plant and mast.
+  if (detail < 2) {
+    box(p, bx - 0.35, 1.06, bz - 0.15, 0.22, 0.1, 0.16, "#c9cfd3", "metal");
+    box(p, bx + 0.3, 1.05, bz - 0.2, 0.16, 0.08, 0.16, "#c9cfd3", "metal");
+    cyl(p, bx + 0.5, 1.25, bz - 0.25, 0.006, 0.5, P.silver, 0.01, 4, "metal");
+  }
+  // Patrol cars in the bays.
+  const cars = detail === 0 ? [-0.6, 0, 0.6] : detail === 1 ? [-0.6, 0.6] : [];
+  for (const x of cars) vehicle(p, x, 0.52, 0.125, 0, "#f4f4f4", detail, "police");
+  if (detail < 2) flag(p, -0.92, -0.05, 0.11, 1.0);
   if (detail === 0) {
-    palm(p, -0.86, -0.82, 0.38);
-    palm(p, 0.86, -0.8, 0.38);
-    lamp(p, -0.9, 0.9);
-    lamp(p, 0.9, 0.9);
+    for (const [x, z] of [[-0.88, -0.85], [0.88, -0.85]] as const) palm(p, x, z, 0.42);
+    // Hedges along the front kerb.
+    for (const x of [-0.7, 0.7]) box(p, x, 0.17, 0.94, 0.42, 0.1, 0.08, "#4e8c3e");
+    lamp(p, -0.92, 0.92, 0.11);
+    lamp(p, 0.92, 0.92, 0.11);
   }
 }
 
@@ -2506,6 +2677,7 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
   const hit = cache.get(key);
   if (hit) return hit;
   const p = emptyParts();
+  roundNow = polish && detail === 0;
   if (detail === 3) blockModel(kind, level, p);
   else switch (kind) {
     case "villa":
@@ -2630,12 +2802,14 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
     geo.computeBoundingSphere();
     return geo;
   };
+  roundNow = false;
   const model = {
     opaque: merge(p.opaque),
     metal: merge(p.metal),
     glass: merge(p.glass),
     windows: merge(p.windows),
   };
+  if (polish && detail < 2) bakeOcclusion([model.opaque, model.metal, model.glass]);
   cache.set(key, model);
   return model;
 }
