@@ -1,3 +1,4 @@
+import { premiumModel } from "./premium-model";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
@@ -2711,6 +2712,8 @@ export function buildingModel(kind: Kind, level: number, detail: Detail): Buildi
   const key = `${kind}:${level}:${detail}`;
   const hit = cache.get(key);
   if (hit) return hit;
+  const replacement = premiumModel(kind, level, detail);
+  if (replacement) { cache.set(key, replacement); return replacement; }
   const p = emptyParts();
   roundNow = polish && detail === 0;
   if (detail === 3) blockModel(kind, level, p);
