@@ -1,7 +1,7 @@
-import * as THREE from "./vendor/three.module.min.js?v=6";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=6";
-import { Game, GOV, LEVELS, CFG } from "./logic.js?v=6";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas } from "./scenery.js?v=6";
+import * as THREE from "./vendor/three.module.min.js?v=7";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=7";
+import { Game, GOV, LEVELS, CFG } from "./logic.js?v=7";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels } from "./scenery.js?v=7";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -391,7 +391,7 @@ function loop(now) {
 }
 
 // debugging/test hook
-window.dira = { get game() { return game; }, select, doAction };
+window.dira = { get game() { return game; }, select, doAction, scene, renderer };
 
 // ---------------------------------------------------------------- boot
 (async () => {
@@ -399,6 +399,7 @@ window.dira = { get game() { return game; }, select, doAction };
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
+  try { await loadModels("game/assets/kenney/"); } catch (e) { console.warn("models not loaded, using simple shapes", e); }
   sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
   sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
   const mask = new Mask(img, W, H);

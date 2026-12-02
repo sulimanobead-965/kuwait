@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=6";
+import * as THREE from "./vendor/three.module.min.js?v=7";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -50,6 +50,52 @@ function mosaicTexture() {
   const [c, x] = canvas(256, 128); x.fillStyle = "#1d5fa8"; x.fillRect(0, 0, 256, 128); const r = rng(3);
   for (let i = 0; i < 900; i++) { x.fillStyle = ["#4fa3d9", "#2bb3a0", "#e8f2f8", "#123f78"][Math.floor(r() * 4)]; x.beginPath(); x.arc(r() * 256, r() * 128, 2 + r() * 2.5, 0, 7); x.fill(); }
   return tex(c);
+}
+
+// ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
+export let LIB = null;
+export async function loadModels(base) {
+  const meta = await (await fetch(base + "models.json?v=7")).json();
+  const bin = await (await fetch(base + "models.bin?v=7")).arrayBuffer();
+  const mats = {};
+  for (const [kit, file] of Object.entries(meta.kits)) {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=7"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    mats[kit] = m;
+  }
+  const lib = {};
+  for (const [name, d] of Object.entries(meta.models)) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(bin, d.pos, d.v * 3), 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(bin, d.nor, d.v * 3), 3, true));
+    g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(bin, d.uv, d.v * 2), 2));
+    g.setAttribute("color", new THREE.BufferAttribute(new Uint8Array(bin, d.col, d.v * 3), 3, true));
+    g.setIndex(new THREE.BufferAttribute(d.idx32 ? new Uint32Array(bin, d.idx, d.i) : new Uint16Array(bin, d.idx, d.i), 1));
+    lib[name] = { geo: g, mat: mats[d.kit], size: d.size };
+  }
+  LIB = lib;
+  return lib;
+}
+const names = (prefix, letters) => letters.split("").map((c) => prefix + c);
+const SETS = {
+  apt: names("building-", "abcdefghijklmn"),
+  aptLow: names("low-detail-building-", "abcdefghijlm"),
+  glass: names("building-skyscraper-", "abcde"),
+  tower: names("low-detail-building-", "abcdefghijlm"),
+  ware: names("building-", "abcdefgopqrst"),
+  wareLow: names("building-", "dgops"),
+  tank: ["detail-tank", "detail-tank-large"],
+  container: ["shipping-container-a", "shipping-container-b", "shipping-container-c"],
+  shrub: ["rock_smallA", "rock_smallB", "rock_smallC", "rock_smallD", "rock_smallE", "rock_smallFlatA", "rock_smallFlatC", "plant_bush", "plant_bushSmall", "plant_bushLarge", "plant_bushDetailed", "rock_smallFlatA", "cactus_short"],
+  yacht: ["boat-speed-a", "boat-speed-b", "boat-speed-c", "boat-speed-d", "boat-speed-e", "boat-fishing-small", "boat-sail-a"],
+  ship: ["ship-cargo-a", "ship-cargo-b", "ship-large", "ship-ocean-liner-small", "boat-tug-a", "boat-sail-b"],
+};
+// a single model instance as a normal mesh (for player buildings, boats, marinas)
+export function modelMesh(name, scaleTo, by = "foot") {
+  const m = LIB[name]; const mesh = new THREE.Mesh(m.geo, m.mat);
+  const s = by === "height" ? scaleTo / m.size[1] : scaleTo / Math.max(m.size[0], m.size[2]);
+  mesh.scale.setScalar(s); mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
 }
 
 // ---------------------------------------------------------------- materials (shared with main.js)
@@ -251,7 +297,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   island.receiveShadow = true; root.add(ring, island);
 
   // collect instances
-  const I = { villa: [], apt: [], tower: [], glass: [], ware: [], palm: [], park: [], shrub: [], pump: [], tank: [], farm: [] };
+  const I = { villa: [], apt: [], tower: [], glass: [], ware: [], palm: [], park: [], shrub: [], pump: [], tank: [], farm: [], container: [] };
   const R = rng(2026);
   for (const p of data.plots) {
     const xs = p.polys.flat().map((q) => q[0]), ys = p.polys.flat().map((q) => q[1]);
@@ -278,6 +324,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
       for (let k = 0; k < n; k++) {
         const c = tryPlace(5, 7); if (!c) continue;
         const [x, y] = c, r = R();
+        if (p.type === "شركة" && LIB && R() < 0.22) { const rot = R() < 0.5 ? 0 : Math.PI / 2; for (let q = 0; q < 3; q++) for (let w = 0; w < 2; w++) put(I.container, x + (rot ? q * 6 : w * 9), y + (rot ? w * 9 : q * 6), 1, 1, 1, rot); continue; }
         if (p.type === "صناعي" || p.type === "شركة") put(r < 0.75 ? I.ware : I.tank, x, y, ...(r < 0.75 ? [0.9 + R() * 0.8, 0.4 + R() * 0.3, 0.6 + R() * 0.5] : [0.35, 0.4, 0.35]));
         else if (p.type === "تجاري" || (p.gov === "capital" && p.area < 2600)) { const f = Math.max(0.55, ks); put(r < 0.3 ? I.glass : r < 0.6 ? I.tower : I.apt, x, y, (0.45 + R() * 0.3) * f, r < 0.6 ? 1.6 + R() * 2.6 : 0.8 + R() * 0.8, (0.45 + R() * 0.3) * f); }
         else if (r < 0.18) put(I.apt, x, y, 0.6 + R() * 0.3, 0.8 + R() * 0.8, 0.5 + R() * 0.3);
@@ -296,12 +343,12 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   // rooftop details: AC units and water tanks on homes, crowns / setbacks / antennas on towers
   Object.assign(I, { ac: [], roofTank: [], crown: [], antenna: [], towerUp: [], glassUp: [] });
   const off = (a, ox, oz) => { const c = Math.cos(a[5]), s2 = Math.sin(a[5]); return [a[0] + ox * c + oz * s2, a[1] - ox * s2 + oz * c]; };
-  for (const a of [...I.villa, ...I.apt]) {
+  for (const a of LIB ? I.villa : [...I.villa, ...I.apt]) {
     const top = TOP + a[3];
     if (R() < 0.7) { const [x, z] = off(a, a[2] * 0.22, a[4] * 0.2); I.ac.push([x, z, 0.12, 0.08, 0.12, a[5], top]); }
     if (R() < 0.6) { const [x, z] = off(a, -a[2] * 0.25, -a[4] * 0.18); I.roofTank.push([x, z, 0.06, 0.12, 0.06, 0, top]); }
   }
-  for (const [list, up] of [[I.tower, I.towerUp], [I.glass, I.glassUp]]) for (const a of list) {
+  if (!LIB) for (const [list, up] of [[I.tower, I.towerUp], [I.glass, I.glassUp]]) for (const a of list) {
     let top = TOP + a[3];
     if (R() < 0.4) { const h = a[3] * 0.35; up.push([a[0], a[1], a[2] * 0.68, h, a[4] * 0.68, a[5], top]); top += h; }
     I.crown.push([a[0], a[1], a[2] * 0.5, 0.18, a[4] * 0.5, a[5], top]);
@@ -319,10 +366,36 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   const unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
   const tint = (cols) => { const r = rng(5); const c = new THREE.Color(); return () => c.set(cols[Math.floor(r() * cols.length)]); };
   inst(unitBox, [MAT.villaWall, MAT.villaWall, MAT.villaRoof, MAT.villaRoof, MAT.villaWall, MAT.villaWall], I.villa, TOP, true, tint(["#ffffff", "#fff6e6", "#f6ead2", "#fdf1dc"]));
-  inst(unitBox, [MAT.aptWall, MAT.aptWall, MAT.aptRoof, MAT.aptRoof, MAT.aptWall, MAT.aptWall], I.apt, TOP, true, tint(["#ffffff", "#f8eedd", "#efe4cf"]));
-  inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.tower);
-  inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glass);
-  inst(unitBox, MAT.warehouse, I.ware);
+  // Kenney models: one InstancedMesh per model variant, scaled to the slot's footprint or height
+  const instModels = (set, list, mode, mul = 1, shadow = true) => {
+    const groups = new Map(); const r = rng(list.length * 13 + set.length);
+    for (const a of list) { const n = set[Math.floor(r() * set.length)]; if (!groups.has(n)) groups.set(n, []); groups.get(n).push(a); }
+    for (const [n, items] of groups) {
+      const md = LIB[n]; if (!md) continue;
+      const foot = Math.max(md.size[0], md.size[2]);
+      const m = new THREE.InstancedMesh(md.geo, md.mat, items.length);
+      items.forEach((a, i) => {
+        const s = (mode === "height" ? a[3] / md.size[1] : a[2] / foot) * mul;
+        e.set(0, a[5], 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(a[0], a[6] ?? TOP, a[1]), q, sc.set(s, s, s)));
+      });
+      m.castShadow = shadow; m.receiveShadow = true; root.add(m);
+    }
+  };
+  if (LIB) {
+    const mobile = density < 1;
+    instModels(mobile ? SETS.aptLow : SETS.apt, I.apt, "foot", 0.95, !mobile);
+    instModels(SETS.tower, I.tower, "height", 0.85);
+    instModels(SETS.glass, I.glass, "height", 0.9);
+    instModels(mobile ? SETS.wareLow : SETS.ware, I.ware, "foot", 0.95, !mobile);
+    instModels(SETS.tank, I.tank, "foot", 1.2);
+    instModels(SETS.container, I.container, "foot", 0.5, false);
+    instModels(SETS.shrub, I.shrub, "foot", 0.9, false);
+  } else {
+    inst(unitBox, [MAT.aptWall, MAT.aptWall, MAT.aptRoof, MAT.aptRoof, MAT.aptWall, MAT.aptWall], I.apt, TOP, true, tint(["#ffffff", "#f8eedd", "#efe4cf"]));
+    inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.tower);
+    inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glass);
+    inst(unitBox, MAT.warehouse, I.ware);
+  }
   inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.towerUp);
   inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glassUp);
   inst(unitBox, MAT.roofTop, I.crown);
@@ -333,9 +406,9 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   inst(trunkG, MAT.trunk, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
   inst(crownG, MAT.frond, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
   inst(new THREE.CylinderGeometry(1, 1, 0.04, 20), MAT.grass, I.park, TOP + 0.02, false);
-  inst(new THREE.IcosahedronGeometry(1, 0), MAT.shrub, I.shrub, TOP + 0.05);
+  if (!LIB) inst(new THREE.IcosahedronGeometry(1, 0), MAT.shrub, I.shrub, TOP + 0.05);
   inst(pumpjackGeometry(), MAT.steel, I.pump);
-  const tankG = new THREE.CylinderGeometry(0.5, 0.5, 1, 16); tankG.translate(0, 0.5, 0); inst(tankG, MAT.tank, I.tank);
+  const tankG = new THREE.CylinderGeometry(0.5, 0.5, 1, 16); tankG.translate(0, 0.5, 0); if (!LIB) inst(tankG, MAT.tank, I.tank);
   const farmG = new THREE.BoxGeometry(1, 0.03, 1); inst(farmG, MAT.grassDark, I.farm, TOP + 0.015, false);
   return root;
 }
@@ -363,6 +436,14 @@ export function liberationTower() {
 
 // ---------------------------------------------------------------- player buildings
 export function playerBuilding(level, color) {
+  if (LIB && level >= 2) {
+    const g = new THREE.Group(); const accent = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 2.0), accent); pad.position.y = 0.03; pad.receiveShadow = true; g.add(pad);
+    if (level === 2) g.add(modelMesh("building-f", 1.7));
+    if (level === 3) g.add(modelMesh("building-skyscraper-c", 5.2, "height"));
+    if (level === 4) { const a = modelMesh("building-c", 2.0); a.position.x = -0.2; g.add(a); const t = modelMesh("building-skyscraper-e", 6.2, "height"); t.position.set(0.55, 0, 0.45); g.add(t); }
+    return g;
+  }
   const g = new THREE.Group(); const accent = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
   const b = (w, h, d, mats, x = 0, z = 0, y = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
   const walls = (wall, roof) => [wall, wall, roof, roof, wall, wall];
@@ -402,6 +483,13 @@ export function makeBoats(mask, toWorld) {
     const ok = Array.from({ length: 48 }, (_, i) => { const a = (i / 48) * Math.PI * 2; return mask.isSea(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry); }).every(Boolean);
     if (!ok) continue;
     const b = new THREE.Group();
+    if (LIB) {
+      const big = rx > 70 || ry > 70, set = big ? SETS.ship : SETS.yacht, n = set[Math.floor(Math.random() * set.length)];
+      const mdl = modelMesh(n, big ? 2.2 : 1.0, "foot"); mdl.rotation.y = Math.PI / 2; b.add(mdl);
+      const wake = new THREE.Mesh(new THREE.PlaneGeometry(big ? 3 : 1.8, big ? 0.6 : 0.35), MAT.wake); wake.rotation.x = -Math.PI / 2; wake.position.set(big ? -2.4 : -1.4, 0.02, 0); b.add(wake);
+      group.add(b); boats.push({ b, cx, cy, rx, ry, phase: Math.random() * 6.28, speed: (big ? 0.025 : 0.05) + Math.random() * 0.03 });
+      continue;
+    }
     const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.0, 0.32, 1.5, 4, 1), MAT.hull); hull.rotation.z = Math.PI / 2; hull.rotation.x = Math.PI / 4; hull.scale.set(1, 1, 0.45); hull.position.y = 0.05; hull.castShadow = true; b.add(hull);
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.3), MAT.white); cabin.position.set(-0.1, 0.25, 0); b.add(cabin);
     const wake = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), MAT.wake); wake.rotation.x = -Math.PI / 2; wake.position.set(-1.7, -0.12, 0); b.add(wake);
@@ -442,7 +530,10 @@ export function makeMarinas(data, mask, toWorld, ids = ["H03", "C02", "A01", "A1
       const fx = (len * f) / 4;
       for (const side of [-1, 1]) {
         const finger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.9), MAT.deck); finger.position.set(fx, TOP - 0.06, side * 0.6); finger.receiveShadow = true; m.add(finger);
-        if (R() < 0.85) {
+        if (R() < 0.85 && LIB) {
+          const n = SETS.yacht[Math.floor(R() * 5)]; const y = modelMesh(n, 0.75, "foot");
+          y.position.set(fx + 0.32, -0.02, side * 0.62); m.add(y);
+        } else if (R() < 0.85) {
           const y = new THREE.Group();
           const hull = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.2, 0.95, 4), MAT.hull); hull.rotation.z = Math.PI / 2; hull.rotation.x = Math.PI / 4; hull.scale.set(1, 1, 0.45); hull.castShadow = true; y.add(hull);
           const cab = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.2), MAT.white); cab.position.set(-0.06, 0.14, 0); y.add(cab);
