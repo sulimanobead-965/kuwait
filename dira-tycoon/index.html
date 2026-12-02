@@ -7,7 +7,7 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=7">
+<link rel="stylesheet" href="game/style.css?v=9">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -16,7 +16,7 @@
 
 <section id="setup" class="modal" hidden>
   <div class="card">
-    <h1>ديرة تايكون</h1>
+    <div class="title"><span data-ic="trophy" data-s="46"></span><h1>ديرة تايكون</h1><span data-ic="city" data-s="46"></span></div>
     <p class="sub">تنقّل بحرية بين مناطق الكويت، اشترِ الأراضي، ابنِ الأبراج والمولات، وسيطر على المحافظات.</p>
     <h3>اللاعبون</h3>
     <div id="setup-rows"></div>
@@ -36,23 +36,23 @@
         <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
     </details>
-    <button id="start" class="primary">ابدأ اللعب</button>
+    <button id="start" class="btn-play"><span data-ic="play" data-s="30"></span>ابدأ اللعب</button>
   </div>
 </section>
 
 <div id="hud" hidden>
   <header class="top">
-    <div class="meta"><b id="round"></b><span id="event"></span></div>
+    <div class="meta"><div class="badge"><span data-ic="calendar"></span><b id="round"></b></div><div class="badge ev"><span data-ic="bell"></span><span id="event"></span></div></div>
     <div id="players"></div>
   </header>
   <aside id="panel" hidden></aside>
   <footer class="bar">
-    <div class="turn"><span>الدور:</span> <b id="turnname"></b> <span id="ap" aria-label="النقاط المتبقية"></span></div>
+    <div class="turn"><b id="turnname"></b><span id="ap" aria-label="النقاط المتبقية"></span></div>
     <div class="btns">
-      <button id="home" title="انتقل إلى سيارتي">📍</button>
-      <button id="follow" class="on" title="تتبع الكاميرا">🎥</button>
-      <button id="logbtn" title="السجل">📜</button>
-      <button id="endturn" class="primary">إنهاء الدور</button>
+      <button id="home" class="sq" title="انتقل إلى سيارتي" aria-label="انتقل إلى سيارتي"><span data-ic="pin"></span></button>
+      <button id="follow" class="sq on" title="تتبع الكاميرا" aria-label="تتبع الكاميرا"><span data-ic="camera"></span></button>
+      <button id="logbtn" class="sq" title="السجل" aria-label="السجل"><span data-ic="scroll"></span></button>
+      <button id="endturn" class="btn-play"><span data-ic="play" data-s="24"></span>إنهاء الدور</button>
     </div>
   </footer>
   <div id="log"><ul></ul></div>
@@ -60,7 +60,7 @@
 </div>
 
 <section id="win" class="modal" hidden>
-  <div class="card"><div class="body"></div><button id="again" class="primary">لعبة جديدة</button></div>
+  <div class="card"><div class="body"></div><button id="again" class="btn-play"><span data-ic="play" data-s="26"></span>لعبة جديدة</button></div>
 </section>
 
 <script>
@@ -70,6 +70,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=7"></script>
+<script type="module" src="game/main.js?v=9"></script>
 </body>
 </html>

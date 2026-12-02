@@ -1,7 +1,9 @@
-import * as THREE from "./vendor/three.module.min.js?v=7";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=7";
-import { Game, GOV, LEVELS, CFG } from "./logic.js?v=7";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels } from "./scenery.js?v=7";
+import * as THREE from "./vendor/three.module.min.js?v=8";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=8";
+import { Game, GOV, LEVELS, CFG } from "./logic.js?v=8";
+import { icon } from "./icons.js?v=8";
+document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=8";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -57,7 +59,7 @@ let data, game, meshes = {}, outlines = {}, buildings = {}, labels = {}, tokens 
 const tmpColor = new THREE.Color();
 
 function govTint(gov) { return new THREE.Color("#ffffff").lerp(new THREE.Color(GOV[gov].color), 0.08); }
-let sandTex, sideMat, boats, waterU, flags = {};
+let sandTex, sideMat, boats, waterU, flags = {}, borders = {}, emblems = [];
 
 function buildPlots() {
   for (const p of data.plots) {
@@ -122,22 +124,49 @@ function addLandmarks() {
   }
 }
 
+// a lit plaza in the owner's colour with gold lights, the building on it, and a floating emblem
+function playerLot(level, color) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 2.8), M("#f4ead8", { roughness: 0.8 })); base.position.y = 0.04; base.receiveShadow = true; g.add(base);
+  const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.4 });
+  for (const [x, z, w, d] of [[0, 1.4, 2.9, 0.12], [0, -1.4, 2.9, 0.12], [1.4, 0, 0.12, 2.9], [-1.4, 0, 0.12, 2.9]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), glow); b.position.set(x, 0.07, z); g.add(b); }
+  const gold = new THREE.MeshStandardMaterial({ color: "#ffd45a", emissive: "#ffb800", emissiveIntensity: 1.2 });
+  for (let k = 0; k < 12; k++) { const t = (k / 12) * 4, side = Math.floor(t), f = t - side - 0.5; const [x, z] = [[f * 2.8, 1.4], [1.4, -f * 2.8], [-f * 2.8, -1.4], [-1.4, f * 2.8]][side]; const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), gold); s.position.set(x, 0.2, z); g.add(s); }
+  const bld = playerBuilding(level, color); bld.position.y = 0.08; g.add(bld);
+  const box3 = new THREE.Box3().setFromObject(bld); const h = box3.max.y - box3.min.y;
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, metalness: 0.3, roughness: 0.2 }));
+  gem.position.y = h + 1.1; gem.scale.y = 1.4; gem.userData.baseY = gem.position.y; g.add(gem); g.userData.gem = gem;
+  const stars = makeLabel("★".repeat(level)); stars.scale.set(0.5 * stars.userData.aspect, 0.5, 1); stars.position.y = h + 1.9; g.add(stars);
+  return g;
+}
 function refreshBuilding(id) {
   const p = game.P(id);
   if (buildings[id]) { bldGroup.remove(buildings[id]); buildings[id] = null; }
-  if (p.level > 0 && p.owner != null) {
-    const m = playerBuilding(p.level, PLAYER_COLORS[p.owner]);
-    const sc = Math.min(1, Math.max(0.5, p.size / 3));
-    m.scale.setScalar(sc);
-    m.position.copy(p.world); m.position.x -= 0.5 * sc; m.position.z += 0.3 * sc;
+  const built = p.level > 0 && p.owner != null;
+  setPlotScenery(id, !built);                       // clear the generic city on a player's lot
+  if (built) {
+    const m = playerLot(p.level, PLAYER_COLORS[p.owner]);
+    const sc = Math.min(1.25, Math.max(0.7, p.size / 2.6));
+    m.scale.setScalar(sc); m.position.copy(p.world);
     bldGroup.add(m); buildings[id] = m;
   }
+  emblems = Object.values(buildings).filter(Boolean).map((b) => b.userData.gem);
+}
+function plotBorder(p, color) {
+  const segs = [];
+  for (const poly of p.polys) for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; segs.push([...toWorld(a[0], a[1]), ...toWorld(b[0], b[1])]); }
+  const g = new THREE.Group();
+  const halo = new THREE.Mesh(ribbonGeometry(segs, 0.7, TOP + 0.03), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false }));
+  const line = new THREE.Mesh(ribbonGeometry(segs, 0.2, TOP + 0.04), new THREE.MeshBasicMaterial({ color }));
+  g.add(halo, line); return g;
 }
 function refreshOwner(id) {
   const p = game.P(id), mat = meshes[id].material[0];
   if (p.owner == null) mat.color.copy(govTint(p.gov));
   else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38);
   if (flags[id]) { bldGroup.remove(flags[id]); flags[id] = null; }
+  if (borders[id]) { bldGroup.remove(borders[id]); borders[id] = null; }
+  if (p.owner != null) { borders[id] = plotBorder(p, PLAYER_COLORS[p.owner]); bldGroup.add(borders[id]); }
   if (p.owner != null) {
     const f = flag(PLAYER_COLORS[p.owner]); f.position.copy(p.world); f.position.x += 0.9; f.position.z -= 0.6;
     f.scale.setScalar(Math.min(1, Math.max(0.6, p.size / 3))); bldGroup.add(f); flags[id] = f;
@@ -231,18 +260,19 @@ function highlight() {
 
 // ---------------------------------------------------------------- UI
 const isHuman = () => game && !game.cur().ai && !game.winner;
-const fmt = (n) => Math.round(n).toLocaleString("ar-KW");
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
-  $("#round").textContent = `الجولة ${game.round} من ${game.rounds}`;
+  $("#round").innerHTML = `الجولة <span class="num">${game.round}/${game.rounds}</span>`;
   $("#event").textContent = `${game.event.title}${game.event.text ? " — " + game.event.text : ""}`;
   $("#players").innerHTML = game.players.map((p, i) => `
     <div class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" style="--c:${PLAYER_COLORS[i]}">
-      <span class="dot"></span><b>${p.name}</b>${p.ai ? '<small>🤖</small>' : ""}
-      <span class="cash">${fmt(p.cash)}</span><small class="worth">ثروة ${fmt(game.worth(i))}</small>
+      <span class="av">${icon(p.ai ? "robot" : "user", 28)}</span><span class="nm">${p.name}</span>
+      <span class="res">${icon("coin", 22)}<span class="num">${fmt(p.cash)}</span></span>
+      <span class="res w">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
     </div>`).join("");
   const pl = game.cur();
-  $("#ap").innerHTML = Array.from({ length: CFG.ap }, (_, i) => `<i class="${i < pl.ap ? "on" : ""}"></i>`).join("");
+  $("#ap").innerHTML = Array.from({ length: CFG.ap }, (_, i) => `<span class="${i < pl.ap ? "" : "off"}">${icon("bolt", 24)}</span>`).join("");
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
   $("#endturn").disabled = !isHuman();
 }
@@ -251,7 +281,8 @@ function renderPanel() {
   if (!selected) { el.hidden = true; return; }
   const p = game.P(selected), pl = game.cur(); el.hidden = false;
   const owner = p.owner == null ? (p.buyable ? "متاحة للبيع" : "حكومية") : game.players[p.owner].name;
-  const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok ? "" : "disabled"} title="${why || ""}">${label}${!ok && why ? `<small>${why}</small>` : ""}</button>`;
+  const ICON = { move: "move", buy: "coin", build: "crane", takeover: "bolt" };
+  const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok ? "" : "disabled"} title="${why || ""}">${icon(ICON[act], 32)}<span>${label}${!ok && why ? `<small>${why}</small>` : ""}</span></button>`;
   let actions = "";
   if (isHuman()) {
     const near = game.P(pl.pos).n.includes(p.id);
@@ -261,15 +292,14 @@ function renderPanel() {
     if (p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === p.id) actions += btn("takeover", `استحواذ بـ ${fmt(game.takeoverPrice(p))} (2 نقطة)`, game.canTakeover(p.id), "تحتاج نقطتين ومالاً كافياً");
   }
   el.innerHTML = `
-    <button class="x" data-act="close" aria-label="إغلاق">✕</button>
-    <div class="nm">${p.name}</div>
+    <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div><button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button></div>
     <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>
     <dl>
-      <dt>المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
-      <dt>السعر</dt><dd>${fmt(p.price)} ألف د.ك</dd>
-      <dt>المبنى</dt><dd>${LEVELS[p.level]}</dd>
-      <dt>رسوم المرور</dt><dd>${p.owner != null ? fmt(game.toll(p)) : "—"}</dd>
-      <dt>الدخل / جولة</dt><dd>${p.owner != null ? fmt(game.income(p)) : fmt(Math.round(p.price * 0.05)) + " (لو اشتريتها)"}</dd>
+      <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
+      <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
+      <dt>${icon("crane", 20)}المبنى</dt><dd>${LEVELS[p.level]}</dd>
+      <dt>${icon("move", 20)}رسوم المرور</dt><dd><span class="num">${p.owner != null ? fmt(game.toll(p)) : "—"}</span></dd>
+      <dt>${icon("cash", 20)}الدخل / جولة</dt><dd><span class="num">${p.owner != null ? fmt(game.income(p)) : fmt(Math.round(p.price * 0.05))}</span>${p.owner != null ? "" : " (لو اشتريتها)"}</dd>
     </dl>
     <div class="acts">${actions}</div>`;
 }
@@ -357,7 +387,7 @@ function startGame(players, rounds) {
 function showWin(w) {
   const r = game.ranking();
   $("#win").hidden = false;
-  $("#win .body").innerHTML = `<h2>🏆 ${w.player.name}</h2><p>${w.reason}</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}<b>${x.w < 0 ? "مفلس" : fmt(x.w)}</b></li>`).join("")}</ol>`;
+  $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}<b class="num">${x.w < 0 ? "مفلس" : fmt(x.w)}</b></li>`).join("")}</ol>`;
 }
 $("#again").onclick = () => { $("#win").hidden = true; $("#setup").hidden = false; $("#hud").hidden = true; };
 
@@ -385,6 +415,7 @@ function loop(now) {
   if (Math.abs(sc.right - sh) > 2) { sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh; sc.updateProjectionMatrix(); }
   if (boats) boats.update(now / 1000);
   if (waterU) waterU.uTime.value = now / 1000;
+  for (const gem of emblems) { gem.rotation.y = now / 600; gem.position.y = gem.userData.baseY + Math.sin(now / 400) * 0.15; }
   for (const f of Object.values(flags)) if (f) f.userData.cloth.rotation.y = Math.sin(now / 300 + f.position.x) * 0.25;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -395,7 +426,8 @@ window.dira = { get game() { return game; }, select, doAction, scene, renderer }
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json")).json();
+  data = await (await fetch("map/plots.json?v=8")).json();
+  try { data.net = await (await fetch("map/roads.json?v=8")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

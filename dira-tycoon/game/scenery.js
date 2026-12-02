@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=7";
+import * as THREE from "./vendor/three.module.min.js?v=8";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -55,12 +55,12 @@ function mosaicTexture() {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base) {
-  const meta = await (await fetch(base + "models.json?v=7")).json();
-  const bin = await (await fetch(base + "models.bin?v=7")).arrayBuffer();
+  const meta = await (await fetch(base + "models.json?v=8")).json();
+  const bin = await (await fetch(base + "models.bin?v=8")).arrayBuffer();
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=7"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=8"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -210,7 +210,7 @@ export function applyWater(material, water) {
 }
 
 // ---------------------------------------------------------------- geometry builders
-function ribbonGeometry(segs, width, y) {
+export function ribbonGeometry(segs, width, y) {
   const pos = [];
   for (const [ax, az, bx, bz] of segs) {
     let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < 1e-4) continue;
@@ -264,6 +264,19 @@ function edgeDist(polys, x, y) {
 }
 
 // ---------------------------------------------------------------- scenery build
+// which instances belong to which plot, so a player's construction can clear the generic city there
+const REG = new Map();
+const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+function reg(pid, mesh, i) { if (pid == null) return; if (!REG.has(pid)) REG.set(pid, []); const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); REG.get(pid).push({ mesh, i, m }); }
+export function setPlotScenery(pid, visible) {
+  for (const r of REG.get(pid) || []) { r.mesh.setMatrixAt(r.i, visible ? r.m : ZERO); r.mesh.instanceMatrix.needsUpdate = true; }
+}
+// direction of the longest border edge (map pixels) — the city grid follows it
+function mainAngle(polys) {
+  let best = 0, ang = 0;
+  for (const poly of polys) for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; ang = Math.atan2(b[1] - a[1], b[0] - a[0]); } }
+  return ang;
+}
 const URBAN = new Set(["سكني", "تجاري", "ساحلي", "حكومي", "تعليمي", "معلم", "شركة", "صناعي"]);
 export function buildScenery(data, mask, toWorld, S, density = 1) {
   const root = new THREE.Group();
@@ -280,6 +293,14 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
     const k = Math.round(a[0] / 9) + "," + Math.round(a[1] / 9);
     if (!vbucket.has(k)) vbucket.set(k, { x: a[0], y: a[1], ids: new Set() }); vbucket.get(k).ids.add(p.id);
   }
+  // prefer the single shared road network computed from the plot raster (map/roads.py)
+  let netJunctions = null;
+  if (data.net) {
+    const segsOf = (lines) => { const out = []; for (const l of lines) for (let i = 0; i + 1 < l.length; i++) out.push([...toWorld(l[i][0], l[i][1]), ...toWorld(l[i + 1][0], l[i + 1][1])]); return out; };
+    roadSegs.length = 0; roadSegs.push(...segsOf(data.net.roads));
+    cornicheSegs.length = 0; cornicheSegs.push(...segsOf(data.net.coast));
+    netJunctions = data.net.junctions.map(([x, y]) => ({ x, y }));
+  }
   const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.008), MAT.sidewalk); walk.receiveShadow = true;
   const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.004), MAT.beach); beach.receiveShadow = true;
   root.add(walk, beach);
@@ -289,7 +310,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   root.add(roads, marks, corn);
 
   // roundabouts where 3+ areas meet
-  const JR = rng(9); const junctions = [...vbucket.values()].filter((v) => v.ids.size >= 3 && mask.at(v.x, v.y) === KW && JR() < 0.45);
+  const JR = rng(9); const junctions = netJunctions || [...vbucket.values()].filter((v) => v.ids.size >= 3 && mask.at(v.x, v.y) === KW && JR() < 0.45);
   const ringG = new THREE.CylinderGeometry(0.46, 0.46, 0.02, 24), islandG = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24);
   const ring = new THREE.InstancedMesh(ringG, MAT.asphalt, junctions.length), island = new THREE.InstancedMesh(islandG, MAT.grass, junctions.length);
   const m4 = new THREE.Matrix4();
@@ -317,20 +338,47 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
       }
       return null;
     };
-    const put = (arr, x, y, sx, sy, sz, rot = R() * Math.PI) => { const [wx, wz] = toWorld(x, y); arr.push([wx, wz, sx, sy, sz, rot]); };
+    const put = (arr, x, y, sx, sy, sz, rot = R() * Math.PI) => { const [wx, wz] = toWorld(x, y); arr.push([wx, wz, sx, sy, sz, rot, undefined, p.id]); };
     if (urban) {
-      const n = clamp(Math.round((p.area / 110) * density), 2, 80);
-      if (p.area > 1400) { const c = tryPlace(14, 20); if (c) { put(I.park, c[0], c[1], 0.7 + R() * 0.7, 1, 0.7 + R() * 0.7, 0); for (let k = 0; k < 5; k++) { const a = (k / 5) * 6.28; put(I.palm, c[0] + Math.cos(a) * 7, c[1] + Math.sin(a) * 7, 1, 0.8 + R() * 0.5, 1); } } }
-      for (let k = 0; k < n; k++) {
-        const c = tryPlace(5, 7); if (!c) continue;
-        const [x, y] = c, r = R();
-        if (p.type === "شركة" && LIB && R() < 0.22) { const rot = R() < 0.5 ? 0 : Math.PI / 2; for (let q = 0; q < 3; q++) for (let w = 0; w < 2; w++) put(I.container, x + (rot ? q * 6 : w * 9), y + (rot ? w * 9 : q * 6), 1, 1, 1, rot); continue; }
-        if (p.type === "صناعي" || p.type === "شركة") put(r < 0.75 ? I.ware : I.tank, x, y, ...(r < 0.75 ? [0.9 + R() * 0.8, 0.4 + R() * 0.3, 0.6 + R() * 0.5] : [0.35, 0.4, 0.35]));
-        else if (p.type === "تجاري" || (p.gov === "capital" && p.area < 2600)) { const f = Math.max(0.55, ks); put(r < 0.3 ? I.glass : r < 0.6 ? I.tower : I.apt, x, y, (0.45 + R() * 0.3) * f, r < 0.6 ? 1.6 + R() * 2.6 : 0.8 + R() * 0.8, (0.45 + R() * 0.3) * f); }
-        else if (r < 0.18) put(I.apt, x, y, 0.6 + R() * 0.3, 0.8 + R() * 0.8, 0.5 + R() * 0.3);
-        else put(I.villa, x, y, (0.45 + R() * 0.25) * Math.max(0.7, ks), 0.3 + R() * 0.2, (0.45 + R() * 0.25) * Math.max(0.7, ks));
-        if (R() < (p.type === "ساحلي" ? 0.9 : 0.55) * density) put(I.palm, x + 4 + R() * 3, y + (R() - 0.5) * 6, 1, 0.7 + R() * 0.5, 1);
+      // orderly blocks: a grid aligned with the area's main street, inner streets every 4th row,
+      // every lot kept clear of the border roads
+      const th = mainAngle(p.polys), ux = Math.cos(th), uy = Math.sin(th), vx = -uy, vy = ux, rot0 = -th;
+      const kind = p.type === "صناعي" || p.type === "شركة" ? "ind" : p.type === "تجاري" || (p.gov === "capital" && p.area < 2600) ? "com" : "res";
+      let L = Math.min(kind === "ind" ? 15 : kind === "com" ? 11 : 9.5, Math.max(6, dim / 4.2));
+      const cx = p.anchor[0], cy = p.anchor[1], n = Math.ceil(Math.hypot(bx1 - bx0, by1 - by0) / L) + 1;
+      const lots = [];
+      for (let j = -n; j <= n; j++) {
+        if (dim > 90 && ((j % 4) + 4) % 4 === 3) continue;          // inner street row (big areas only)
+        for (let i = -n; i <= n; i++) {
+          const x = cx + (i + 0.5) * L * ux + (j + 0.5) * L * vx, y = cy + (i + 0.5) * L * uy + (j + 0.5) * L * vy;
+          if (!inside(p.polys, x, y) || mask.at(x, y) !== KW) continue;
+          if (Math.hypot(x - cx, y - cy) < L * 0.5) continue;                          // keep the label/car spot free
+          if (edgeDist(p.polys, x, y) < L * 0.42 + 2.6) continue;                     // clear of roads and sidewalks
+          lots.push({ x, y, i, j });
+        }
       }
+      const fw = L * S;                                               // lot size in world units
+      let parkAt = lots.length > 14 ? Math.floor(R() * lots.length) : -1;
+      lots.forEach((lot, k) => {
+        if (R() > Math.max(density, 0.75)) return;
+        const { x, y, j } = lot, r = R(), rot = rot0 + (R() < 0.5 ? 0 : Math.PI);
+        if (k === parkAt) { put(I.park, x, y, fw * 0.48, 1, fw * 0.48, 0); for (let q = 0; q < 4; q++) { const a2 = rot0 + q * Math.PI / 2 + Math.PI / 4; put(I.palm, x + Math.cos(a2) * L * 0.42, y + Math.sin(a2) * L * 0.42, 1, 0.9 + R() * 0.3, 1); } return; }
+        if (kind === "ind") {
+          if (p.type === "شركة" && LIB && r < 0.3) { for (let q = 0; q < 3; q++) for (let w = 0; w < 2; w++) put(I.container, x + (q - 1) * 4.2 * ux + (w - 0.5) * 6 * vx, y + (q - 1) * 4.2 * uy + (w - 0.5) * 6 * vy, fw * 0.32, 1, fw * 0.32, rot0 + Math.PI / 2); }
+          else if (r < 0.8) put(I.ware, x, y, fw * 0.82, 0.4 + R() * 0.3, fw * 0.7, rot);
+          else put(I.tank, x, y, fw * 0.45, 0.4, fw * 0.45, 0);
+        } else if (kind === "com") {
+          if (r < 0.3) put(I.glass, x, y, fw * 0.72, 1.8 + R() * 2.6, fw * 0.72, rot);
+          else if (r < 0.6) put(I.tower, x, y, fw * 0.72, 1.6 + R() * 2.2, fw * 0.72, rot);
+          else put(I.apt, x, y, fw * 0.82, 0.9 + R() * 0.8, fw * 0.75, rot);
+        } else {
+          if (r < 0.16) put(I.apt, x, y, fw * 0.85, 0.8 + R() * 0.7, fw * 0.75, rot);
+          else put(I.villa, x, y, fw * (0.62 + R() * 0.12), 0.3 + R() * 0.2, fw * (0.6 + R() * 0.12), rot);
+        }
+        // palms line the inner streets
+        if (dim > 90 && ((j % 4) + 4) % 4 === 2 && R() < 0.8 * Math.max(density, 0.6)) put(I.palm, x + 0.5 * L * vx, y + 0.5 * L * vy, 1, 0.8 + R() * 0.4, 1);
+        else if (R() < (kind === "res" ? 0.3 : 0.15) * Math.max(density, 0.6)) put(I.palm, x + 0.42 * L * ux, y + 0.42 * L * uy, 1, 0.7 + R() * 0.3, 1);
+      });
     } else {
       const big = (p.area / 1000) * density;
       if (p.type === "نفط") for (let k = 0; k < clamp(Math.round(big / 5), 4, 26); k++) { const c = tryPlace(12, 30); if (c) put(R() < 0.8 ? I.pump : I.tank, c[0], c[1], ...(R() < 0.8 ? [1, 1, 1] : [0.6, 0.5, 0.6])); }
@@ -345,14 +393,14 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   const off = (a, ox, oz) => { const c = Math.cos(a[5]), s2 = Math.sin(a[5]); return [a[0] + ox * c + oz * s2, a[1] - ox * s2 + oz * c]; };
   for (const a of LIB ? I.villa : [...I.villa, ...I.apt]) {
     const top = TOP + a[3];
-    if (R() < 0.7) { const [x, z] = off(a, a[2] * 0.22, a[4] * 0.2); I.ac.push([x, z, 0.12, 0.08, 0.12, a[5], top]); }
-    if (R() < 0.6) { const [x, z] = off(a, -a[2] * 0.25, -a[4] * 0.18); I.roofTank.push([x, z, 0.06, 0.12, 0.06, 0, top]); }
+    if (R() < 0.7) { const [x, z] = off(a, a[2] * 0.22, a[4] * 0.2); I.ac.push([x, z, 0.12, 0.08, 0.12, a[5], top, a[7]]); }
+    if (R() < 0.6) { const [x, z] = off(a, -a[2] * 0.25, -a[4] * 0.18); I.roofTank.push([x, z, 0.06, 0.12, 0.06, 0, top, a[7]]); }
   }
   if (!LIB) for (const [list, up] of [[I.tower, I.towerUp], [I.glass, I.glassUp]]) for (const a of list) {
     let top = TOP + a[3];
-    if (R() < 0.4) { const h = a[3] * 0.35; up.push([a[0], a[1], a[2] * 0.68, h, a[4] * 0.68, a[5], top]); top += h; }
-    I.crown.push([a[0], a[1], a[2] * 0.5, 0.18, a[4] * 0.5, a[5], top]);
-    if (R() < 0.35) I.antenna.push([a[0], a[1], 1, 0.7, 1, 0, top + 0.18]);
+    if (R() < 0.4) { const h = a[3] * 0.35; up.push([a[0], a[1], a[2] * 0.68, h, a[4] * 0.68, a[5], top, a[7]]); top += h; }
+    I.crown.push([a[0], a[1], a[2] * 0.5, 0.18, a[4] * 0.5, a[5], top, a[7]]);
+    if (R() < 0.35) I.antenna.push([a[0], a[1], 1, 0.7, 1, 0, top + 0.18, a[7]]);
   }
 
   // instanced meshes
@@ -360,7 +408,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   const inst = (geo, mat, list, y = TOP, shadow = true, colorFn = null) => {
     if (!list.length) return null;
     const m = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach(([x, z, sx, sy, sz, rot, yy], i) => { e.set(0, rot, 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(x, yy ?? y, z), q, sc.set(sx, sy, sz))); if (colorFn) m.setColorAt(i, colorFn(i)); });
+    list.forEach(([x, z, sx, sy, sz, rot, yy, pid], i) => { e.set(0, rot, 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(x, yy ?? y, z), q, sc.set(sx, sy, sz))); if (colorFn) m.setColorAt(i, colorFn(i)); reg(pid, m, i); });
     m.castShadow = shadow; m.receiveShadow = true; root.add(m); return m;
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
@@ -375,20 +423,21 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
       const foot = Math.max(md.size[0], md.size[2]);
       const m = new THREE.InstancedMesh(md.geo, md.mat, items.length);
       items.forEach((a, i) => {
-        const s = (mode === "height" ? a[3] / md.size[1] : a[2] / foot) * mul;
+        const s = (mode === "height" ? Math.min(a[3] / md.size[1], (a[2] * 1.15) / foot) : a[2] / foot) * mul;
         e.set(0, a[5], 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(a[0], a[6] ?? TOP, a[1]), q, sc.set(s, s, s)));
+        reg(a[7], m, i);
       });
       m.castShadow = shadow; m.receiveShadow = true; root.add(m);
     }
   };
   if (LIB) {
     const mobile = density < 1;
-    instModels(mobile ? SETS.aptLow : SETS.apt, I.apt, "foot", 0.95, !mobile);
+    instModels(mobile ? SETS.aptLow : SETS.apt, I.apt, "foot", 1, !mobile);
     instModels(SETS.tower, I.tower, "height", 0.85);
     instModels(SETS.glass, I.glass, "height", 0.9);
-    instModels(mobile ? SETS.wareLow : SETS.ware, I.ware, "foot", 0.95, !mobile);
-    instModels(SETS.tank, I.tank, "foot", 1.2);
-    instModels(SETS.container, I.container, "foot", 0.5, false);
+    instModels(mobile ? SETS.wareLow : SETS.ware, I.ware, "foot", 1, !mobile);
+    instModels(SETS.tank, I.tank, "foot", 1);
+    instModels(SETS.container, I.container, "foot", 1, false);
     instModels(SETS.shrub, I.shrub, "foot", 0.9, false);
   } else {
     inst(unitBox, [MAT.aptWall, MAT.aptWall, MAT.aptRoof, MAT.aptRoof, MAT.aptWall, MAT.aptWall], I.apt, TOP, true, tint(["#ffffff", "#f8eedd", "#efe4cf"]));
@@ -403,8 +452,8 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   const rtG = new THREE.CylinderGeometry(1, 1, 1, 10); rtG.translate(0, 0.5, 0); inst(rtG, MAT.tank, I.roofTank, TOP, false);
   const antG = new THREE.CylinderGeometry(0.012, 0.02, 1, 5); antG.translate(0, 0.5, 0); inst(antG, MAT.steel, I.antenna, TOP, false);
   const [trunkG, crownG] = palmGeometries();
-  inst(trunkG, MAT.trunk, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
-  inst(crownG, MAT.frond, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
+  inst(trunkG, MAT.trunk, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5], a[6], a[7]]));
+  inst(crownG, MAT.frond, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5], a[6], a[7]]));
   inst(new THREE.CylinderGeometry(1, 1, 0.04, 20), MAT.grass, I.park, TOP + 0.02, false);
   if (!LIB) inst(new THREE.IcosahedronGeometry(1, 0), MAT.shrub, I.shrub, TOP + 0.05);
   inst(pumpjackGeometry(), MAT.steel, I.pump);
