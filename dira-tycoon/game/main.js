@@ -1,13 +1,14 @@
-import * as THREE from "./vendor/three.module.min.js?v=41";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=41";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=41";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=41";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=41";
-import { icon } from "./icons.js?v=41";
-import { hostRoom, joinRoom } from "./net.js?v=41";
+import * as THREE from "./vendor/three.module.min.js?v=42";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=42";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=42";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=42";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=42";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=42";
+import { icon } from "./icons.js?v=42";
+import { hostRoom, joinRoom } from "./net.js?v=42";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=41";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=42";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -146,7 +147,7 @@ function playerLot(level, color) {
   return g;
 }
 function refreshBuilding(id) {
-  const p = game.P(id);
+  const p = game.P(id); noteChange(id);
   if (buildings[id]) { bldGroup.remove(buildings[id]); buildings[id] = null; }
   const built = p.level > 0 && p.owner != null;
   setPlotScenery(id, !built);                       // clear the generic city on a player's lot
@@ -166,9 +167,21 @@ function plotBorder(p, color) {
   const line = new THREE.Mesh(ribbonGeometry(segs, 0.2, TOP + 0.04), new THREE.MeshBasicMaterial({ color }));
   g.add(halo, line); return g;
 }
+// sounds for changes seen on any device (host, guest or single device)
+const seen = { owner: {}, level: {} }; let quiet = true;
+function noteChange(id) {
+  const p = game.P(id), o = seen.owner[id], l = seen.level[id];
+  seen.owner[id] = p.owner; seen.level[id] = p.level;
+  if (quiet || o === undefined) return;
+  if (p.owner != null && o !== p.owner) sfx(o != null ? "steal" : "buy");
+  else if (p.level > (l || 0)) sfx("build");
+  else if (p.level < (l || 0) && p.owner != null) sfx("sell");
+}
 function refreshOwner(id) {
-  const p = game.P(id), mat = meshes[id].material[0];
-  if (p.owner == null) mat.color.copy(govTint(p.gov));
+  const p = game.P(id), mat = meshes[id].material[0]; noteChange(id);
+  if (labels[id]) labels[id].material.opacity = p.inactive ? 0.3 : 1;
+  if (p.inactive) mat.color.set("#5d6a72");
+  else if (p.owner == null) mat.color.copy(govTint(p.gov));
   else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38).lerp(new THREE.Color("#8d949b"), p.mortgaged ? 0.6 : 0);
   if (flags[id]) { bldGroup.remove(flags[id]); flags[id] = null; }
   if (borders[id]) { bldGroup.remove(borders[id]); borders[id] = null; }
@@ -293,6 +306,11 @@ function renderHUD() {
   const pl = game.cur();
   $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
+  const L = game.rules.actionLimit;
+  if (L && isHuman() && pl.rolled) $("#ap").innerHTML += `<span class="acts" title="الأفعال المتبقية">⚡ ${game.actsLeft()}/${L}</span>`;
+  const mine = handOwner(); const hn = mine != null ? game.players[mine].hand.length : 0;
+  $("#cardsbtn").hidden = !game.rules.deals || mine == null; $("#handN").textContent = hn; $("#handN").hidden = !hn;
+  if (renderHUD.turn !== game.turn) { renderHUD.turn = game.turn; if (isHuman() && !game.winner) sfx("turn"); }
   tokens.forEach((t, i) => { t.visible = !game.players[i].out; });
   const canRoll = isHuman() && !pl.rolled && !isBusy();
   $("#roll").hidden = !(isHuman() && !pl.rolled); $("#roll").disabled = !canRoll;
@@ -380,8 +398,10 @@ async function endTurnFlow() {
 
 // ---------------------------------------------------------------- open auction
 let auctionHuman = null;
+let lastAuctionId = null;
 function renderAuction() {
-  const a = game.auction; if (!a) return;
+  const a = game.auction; if (!a) { lastAuctionId = null; return; }
+  if (lastAuctionId !== a.id) { lastAuctionId = a.id; sfx("gavel"); }
   const p = game.P(a.id), who = game.auctionBidder(), wp = game.players[who];
   const human = isMine(who);
   $("#auction .body").innerHTML = `${icon("bell", 56)}<h2>مزاد على ${p.name}</h2>
@@ -489,17 +509,18 @@ async function drawNames(list, target, pi, fast) {
   for (let k = 0; k < seq.length; k++) {
     const p = game.P(seq[k]);
     cur.textContent = p.name; gov.textContent = GOV[p.gov].name; gov.style.background = GOV[p.gov].color;
-    cur.classList.remove("tick"); void cur.offsetWidth; cur.classList.add("tick");
+    cur.classList.remove("tick"); void cur.offsetWidth; cur.classList.add("tick"); sfx("tick");
     flash = seq[k]; highlight();
     await wait((fast ? 45 : 60) + (k / seq.length) ** 3 * (fast ? 260 : 480));
   }
-  box.classList.add("done");
+  box.classList.add("done"); sfx("land");
   res.innerHTML = `إلى: <b>${game.P(target).name}</b>`;
   for (let k = 0; k < 3; k++) { flash = null; highlight(); await wait(110); flash = target; highlight(); await wait(170); }
   await wait(fast ? 300 : 700);
   box.hidden = true; flash = null; cands = new Set(); highlight();
 }
 function showCard(c, fast) {
+  sfx("card");
   return new Promise((res) => {
     $("#cardm .body").innerHTML = `${icon("card", 70)}<h2>بطاقة ديوانية</h2><h3>${c.title}</h3><p>${c.text}</p>`;
     $("#cardm").hidden = false;
@@ -542,7 +563,7 @@ function showChat(seat, text) {
   if (!chatOpen() && !li.className) {
     setUnread(chat.unread + 1);
     const btn = $("#chatbtn"); btn.classList.remove("ping"); void btn.offsetWidth; btn.classList.add("ping");
-    $("#toast").textContent = `💬 ${p.name}: ${text}`; $("#toast").classList.add("show");
+    sfx("pop"); $("#toast").textContent = `💬 ${p.name}: ${text}`; $("#toast").classList.add("show");
     clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 3200);
   }
 }
@@ -568,7 +589,7 @@ setInterval(() => {
     && $("#cardm").hidden && $("#auction").hidden && $("#ask").hidden && $("#trade").hidden && $("#gmenu").hidden;
   if (!waiting) { idle = 0; cd.hidden = true; return; }
   idle++; const left = Math.max(0, TURN_IDLE - idle);
-  cd.hidden = false; cd.textContent = left; btn.classList.toggle("hurry", left <= 10);
+  cd.hidden = false; cd.textContent = left; btn.classList.toggle("hurry", left <= 10); if (left && left <= 5) sfx("hurry");
   if (left === 0) { idle = 0; cd.hidden = true; btn.click(); }
 }, 1000);
 
@@ -582,9 +603,96 @@ function openMenu() {
   $("#gmenuNote").textContent = isGuest()
     ? "ستخرج من اللعبة وتعود أملاكك إلى السوق، ويكمل باقي اللاعبين."
     : isHost() ? "ستنتهي اللعبة عند جميع اللاعبين، ويفوز صاحب أعلى ثروة." : "ستنتهي اللعبة الآن، ويفوز صاحب أعلى ثروة.";
+  renderControls();
   $("#gmenu").hidden = false;
 }
+function renderControls() {
+  $("#tMusic").setAttribute("aria-pressed", audio.music); $("#tSfx").setAttribute("aria-pressed", audio.sfx);
+  const r = game.rules, govs = r.govs.length === 6 ? "كل المحافظات" : r.govs.map((g) => GOV[g].name).join("، ");
+  $("#ruleSum").innerHTML = `<b>قوانين هذه اللعبة</b><ul>
+    <li>المحافظات: ${govs}</li><li>راتب الجولة: ${r.salary ? fmt(r.salary) : "بدون"}</li>
+    <li>أملاك المفلس: ${r.toCreditor ? "تذهب للدائن" : "تعود للسوق"}</li>
+    <li>بطاقات الصفقات: ${r.deals ? "مفعّلة" : "موقوفة"}</li><li>الأفعال في كل دور: ${r.actionLimit ? r.actionLimit : "بلا حد"}</li></ul>`;
+}
+$("#tMusic").onclick = () => { setMusic(!audio.music); renderControls(); };
+$("#tSfx").onclick = () => { setSfx(!audio.sfx); renderControls(); sfx("click"); };
 $("#menu").addEventListener("click", openMenu);
+
+// ---------------------------------------------------------------- rules on the setup screen
+const RULE_KEY = "tycoon.rules";
+function loadRules() { try { return { ...RULES, ...JSON.parse(localStorage.getItem(RULE_KEY) || "{}") }; } catch (_) { return { ...RULES }; } }
+function readRules() {
+  const govs = [...document.querySelectorAll("#govChips .gv.on")].map((b) => b.dataset.g).filter((g) => g !== "all");
+  const r = { govs: govs.length ? govs : [...RULES.govs], salary: +$("#rSalary").value, toCreditor: $("#rCreditor").value === "1", deals: $("#rDeals").value === "1", actionLimit: +$("#rActs").value };
+  try { localStorage.setItem(RULE_KEY, JSON.stringify(r)); } catch (_) {}
+  return r;
+}
+{
+  const r = loadRules();
+  $("#govChips").innerHTML = `<button type="button" class="gv all" data-g="all">الكل</button>` +
+    Object.keys(GOV).map((g) => `<button type="button" class="gv ${r.govs.includes(g) ? "on" : ""}" data-g="${g}" style="--c:${GOV[g].color}">${GOV[g].name}</button>`).join("");
+  const syncAll = () => { const all = [...document.querySelectorAll("#govChips .gv:not(.all)")]; $("#govChips .all").classList.toggle("on", all.every((b) => b.classList.contains("on"))); };
+  $("#govChips").addEventListener("click", (e) => {
+    const b = e.target.closest(".gv"); if (!b) return;
+    const all = [...document.querySelectorAll("#govChips .gv:not(.all)")];
+    if (b.dataset.g === "all") { all.forEach((x) => x.classList.add("on")); }
+    else { b.classList.toggle("on"); if (!all.some((x) => x.classList.contains("on"))) b.classList.add("on"); }   // at least one
+    syncAll(); readRules(); sfx("click");
+  });
+  syncAll();
+  $("#rSalary").value = String(r.salary); $("#rCreditor").value = r.toCreditor ? "1" : "0"; $("#rDeals").value = r.deals ? "1" : "0"; $("#rActs").value = String(r.actionLimit);
+  ["#rSalary", "#rCreditor", "#rDeals", "#rActs"].forEach((q) => $(q).addEventListener("change", readRules));
+}
+
+// ---------------------------------------------------------------- deal cards in hand
+function handOwner() {   // whose hand this device shows
+  if (!game) return null;
+  if (isGuest()) return NET.seat;
+  if (isMine(game.turn)) return game.turn;
+  const i = game.players.findIndex((p, k) => isMine(k)); return i < 0 ? null : i;
+}
+let dealPick = null;   // { card, step, args }
+function renderDeals() {
+  const pi = handOwner(); if (pi == null) { $("#deals").hidden = true; return; }
+  const pl = game.players[pi], myTurn = game.turn === pi && !isBusy() && !game.winner;
+  const body = $("#dealsBody"), nm = (id) => game.P(id).name, who = (i) => game.players[i].name;
+  if (dealPick) {
+    const { card } = dealPick, D = DEALS[card]; let opts = "";
+    if (card === "debt") opts = game.players.filter((q) => !q.out && q.idx !== pi).map((q) => `<button class="opt" data-k="to" data-v="${q.idx}" style="--c:${PLAYER_COLORS[q.idx]}"><span class="dot"></span>${q.name}<small>${fmt(q.cash)}</small></button>`).join("");
+    if (card === "sly" || (card === "forced" && dealPick.step === 0)) opts = game.stealable(pi).map((id) => `<button class="opt" data-k="id" data-v="${id}" style="--c:${PLAYER_COLORS[game.P(id).owner]}"><span class="dot"></span>${nm(id)}<small>${who(game.P(id).owner)} · ${fmt(game.P(id).price)}</small></button>`).join("");
+    if (card === "forced" && dealPick.step === 1) opts = game.owned(pi).filter((p) => p.level === 0).map((p) => `<button class="opt" data-k="mine" data-v="${p.id}" style="--c:${GOV[p.gov].color}"><span class="dot"></span>${p.name}<small>${fmt(p.price)}</small></button>`).join("");
+    if (card === "breaker") opts = game.fullGovsOfOthers(pi).map((x) => `<button class="opt" data-k="gov" data-v="${x.gov}" style="--c:${GOV[x.gov].color}"><span class="dot"></span>${GOV[x.gov].name}<small>${who(x.owner)}</small></button>`).join("");
+    const q = card === "debt" ? "من تريد أن يدفع لك 100؟" : card === "breaker" ? "أي محافظة تخطف؟" : card === "forced" && dealPick.step === 1 ? "أي منطقة من مناطقك تعطيه؟" : "أي منطقة تأخذ؟";
+    body.innerHTML = `<h2>${D.title}</h2><p class="sub">${q}</p><div class="opts">${opts || "<p class='sub'>لا يوجد خيار متاح</p>"}</div><div class="menubtns"><button class="ghost" data-back>رجوع</button></div>`;
+    return;
+  }
+  const L = game.rules.actionLimit;
+  body.innerHTML = `<h2>بطاقات الصفقات</h2><p class="sub">${myTurn ? (L ? `تُلعب في دورك، وكل بطاقة تُحسب فعلاً (${game.actsLeft(pi) === Infinity ? "" : `باقي ${game.actsLeft(pi)}`}).` : "تُلعب في دورك.") : "تستطيع لعبها في دورك فقط."} تحمل 3 بطاقات كحد أقصى.</p>
+    <div class="hand">${pl.hand.length ? pl.hand.map((c, k) => { const ok = myTurn && game.canPlay(pi, c); return `<div class="dcard d-${c}"><b>${DEALS[c].title}</b><p>${DEALS[c].text}</p>${c === "no" ? `<small>تلقائية</small>` : `<button class="btn-play ${ok ? "end" : ""}" data-play="${c}" ${ok ? "" : "disabled"}>العب</button>`}</div>`; }).join("") : `<p class="sub">لا تملك بطاقات الآن. تحصل عليها أحياناً عند نزولك في منطقة.</p>`}</div>
+    <div class="menubtns"><button class="ghost" data-close>إغلاق</button></div>`;
+}
+function playDeal(card, args) {
+  const pi = handOwner(); dealPick = null; $("#deals").hidden = true;
+  if (isGuest()) { NET.link.send({ t: "card", card, args }); return; }
+  game.playCard(pi, card, args); refreshAll();
+}
+$("#cardsbtn").addEventListener("click", () => { dealPick = null; renderDeals(); $("#deals").hidden = false; sfx("click"); });
+$("#deals").addEventListener("click", (e) => {
+  if (e.target === $("#deals") || e.target.closest("[data-close]")) { $("#deals").hidden = true; dealPick = null; return; }
+  if (e.target.closest("[data-back]")) { dealPick = null; renderDeals(); return; }
+  const pb = e.target.closest("[data-play]");
+  if (pb && !pb.disabled) {
+    const card = pb.dataset.play;
+    if (card === "birthday") { playDeal(card, {}); return; }
+    dealPick = { card, step: 0, args: {} }; renderDeals(); return;
+  }
+  const o = e.target.closest(".opt");
+  if (o && dealPick) {
+    const v = o.dataset.k === "to" ? +o.dataset.v : o.dataset.v; dealPick.args[o.dataset.k] = v;
+    if (dealPick.card === "forced" && dealPick.step === 0) { dealPick.step = 1; renderDeals(); return; }
+    playDeal(dealPick.card, dealPick.args);
+  }
+});
 $("#mCancel").onclick = () => { $("#gmenu").hidden = true; };
 $("#mExit").onclick = () => {
   if (!confirmExit) { confirmExit = true; $("#mExit").textContent = "اضغط مرة ثانية للتأكيد"; return; }
@@ -618,7 +726,7 @@ function addLog(msg) {
   $("#toast").textContent = msg; $("#toast").classList.add("show");
   clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 2600);
 }
-function refreshAll() { renderHUD(); renderPanel(); highlight(); scheduleSync(); }
+function refreshAll() { renderHUD(); renderPanel(); highlight(); scheduleSync(); if (!$("#deals").hidden && !dealPick) renderDeals(); }
 
 async function afterTurn() {
   refreshAll();
@@ -636,6 +744,7 @@ async function runAI() {
   while (!game.winner && guard++ < 12) {
     const a = game.aiStep(); if (!a) break;
     if (a.type === "roll") { await doRoll(true); busy = true; }
+    else if (a.type === "card") { game.playCard(game.turn, a.card, a.args); await wait(900); }
     else { game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
@@ -669,16 +778,20 @@ $("#start").onclick = () => {
   startGame(players, +$("#rounds").value);
 };
 
-function startGame(players, rounds) {
-  game = new Game(data, players, { rounds });
+function startGame(players, rounds, rules = readRules()) {
+  game = new Game(data, players, { rounds, rules });
   $("#chatbtn").hidden = !NET;
-  for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
+  quiet = true; for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); } quiet = false;
   game.on((type, d) => {
     if (type === "log") { addLog(d); if (isHost()) NET.link.broadcast({ t: "log", msg: d }); }
     scheduleSync();
     if (type === "own") refreshOwner(d.id);
     if (type === "build") refreshBuilding(d.id);
     if (type === "win") showWin(d);
+    if (type === "deal") sfx("deal");
+    if (type === "dealBlock") sfx("block");
+    if (isHost() && (type === "deal" || type === "dealBlock" || type === "dealPlay")) NET.link.broadcast({ t: "sfx", name: type === "deal" ? "deal" : type === "dealBlock" ? "block" : "card" });
+    if (type === "dealPlay") sfx("card");
   });
   $("#log ul").innerHTML = ""; game.log.forEach((l) => addLog(l.msg)); lastRoll = null;
   placeTokens();
@@ -687,7 +800,7 @@ function startGame(players, rounds) {
   afterTurn();
 }
 function showWin(w) {
-  const r = game.ranking();
+  const r = game.ranking(); sfx("win");
   $("#win").hidden = false;
   $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><p class="sub">الترتيب حسب الثروة = النقد + قيمة الأراضي والمباني</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}${x.p.resigned || x.w < 0 ? `<b>${x.p.resigned ? "انسحب" : "مفلس"}</b>` : `<span class="brk"><span class="num">${fmt(x.p.cash)}</span> نقد + <span class="num">${fmt(x.w - x.p.cash)}</span> أصول</span><b class="num">${fmt(x.w)}</b>`}</li>`).join("")}</ol>`;
 }
@@ -699,7 +812,7 @@ function snapshot() {
   return { t: "state", busy, turn: game.turn, round: game.round, rounds: game.rounds, event: game.event,
     auction: game.auction ? { ...game.auction, active: [...game.auction.active] } : null,
     winner: game.winner ? { p: game.winner.player.idx, reason: game.winner.reason } : null,
-    players: game.players.map((p) => ({ name: p.name, token: p.token, ai: p.ai, remote: !!p.remote, cash: p.cash, pos: p.pos, rolled: p.rolled, skip: p.skip, out: p.out, landed: p.landed })),
+    players: game.players.map((p) => ({ name: p.name, token: p.token, ai: p.ai, remote: !!p.remote, cash: p.cash, pos: p.pos, rolled: p.rolled, skip: p.skip, out: p.out, landed: p.landed, hand: [...(p.hand || [])], acts: p.acts || 0 })),
     plots: game.ids.map((id) => { const p = game.plots[id]; return [id, p.owner, p.level, p.mortgaged ? 1 : 0, p.price]; }) };
 }
 let syncT = null;
@@ -730,6 +843,7 @@ function drainQueue() {
     else if (m.t === "end" && pl.rolled) endTurnFlow();
     else if (m.t === "act" && ACTS.has(m.type) && (m.type !== "auction" || m.id === pl.landed)) doAction(m.type, m.id);
     else if (m.t === "trade" && m.o && m.o.from === seat) processTrade(m.o);
+    else if (m.t === "card" && typeof m.card === "string") { game.playCard(seat, m.card, m.args || {}); refreshAll(); }
   }
 }
 setInterval(() => {
@@ -786,9 +900,9 @@ async function createRoom() {
 function startOnline() {
   if (!NET || NET.seats.length < 2) return;
   const seats = NET.seats.map((s) => ({ ...s }));
-  startGame(seats.map((s) => ({ name: s.name, token: s.token, ai: s.ai, remote: s.remote })), +$("#rounds").value);
+  startGame(seats.map((s) => ({ name: s.name, token: s.token, ai: s.ai, remote: s.remote })), +$("#rounds").value, readRules());
   const pub = seats.map((s) => ({ name: s.name, token: s.token, ai: s.ai }));
-  seats.forEach((s, i) => { if (s.remote) NET.link.send(s.remote, { t: "start", seat: i, rounds: game.rounds, players: pub, state: snapshot() }); });
+  seats.forEach((s, i) => { if (s.remote) NET.link.send(s.remote, { t: "start", seat: i, rounds: game.rounds, rules: game.rules, players: pub, state: snapshot() }); });
 }
 
 // ---------------------------------------------------------------- online: guest side
@@ -814,14 +928,15 @@ function onHostMsg(m) {
   else if (m.t === "state") { if (game && NET.seat != null) applyState(m); }
   else if (m.t === "log") addLog(m.msg);
   else if (m.t === "chat") showChat(m.seat, m.text);
+  else if (m.t === "sfx") sfx(m.name);
   else if (m.t === "fx") fxChain = fxChain.then(() => playFx(m)).catch(() => {});
   else if (m.t === "ask") showAsk(m.o, (yes) => NET.link.send({ t: "tradeReply", yes }));
 }
 function startGuest(m) {
   NET.seat = m.seat;
-  game = new Game(data, m.players.map((p) => ({ ...p })), { rounds: m.rounds });
+  game = new Game(data, m.players.map((p) => ({ ...p })), { rounds: m.rounds, rules: m.rules });
   $("#chatbtn").hidden = false;
-  for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
+  quiet = true; for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); } quiet = false;
   $("#log ul").innerHTML = ""; lastRoll = null; fxChain = Promise.resolve(); fxRunning = 0;
   placeTokens();
   $("#setup").hidden = true; $("#hud").hidden = false; selected = null;
@@ -959,8 +1074,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=41")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=41")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=42")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=42")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
@@ -988,7 +1103,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
 // ---------------------------------------------------------------- splash
 {
   const sp = document.getElementById("splash");
-  const go = () => { sp.classList.add("hide"); setTimeout(() => sp.remove(), 400); };
+  const go = () => { unlockAudio(); sp.classList.add("hide"); setTimeout(() => sp.remove(), 400); };
   document.getElementById("spGo").addEventListener("click", go);
   sp.addEventListener("click", (e) => { if (e.target === sp) go(); });
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });

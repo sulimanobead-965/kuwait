@@ -25,6 +25,19 @@ export const CARDS = [
   { id: "souq",   title: "يوم في سوق المباركية",  text: "تنتقل فوراً إلى القبلة.", goto: "C03" },
   { id: "dewan",  title: "عزيمة ديوانية",          text: "كل لاعب يعطيك 30.", fromEach: 30 },
 ];
+// game rules the host chooses on the setup screen
+export const RULES = { govs: ["capital", "hawalli", "farwaniya", "mubarak", "ahmadi", "jahra"], salary: 200, toCreditor: true, deals: true, actionLimit: 3 };
+// deal cards (kept in hand, played on your own turn)
+export const DEALS = {
+  sly:      { title: "صفقة ماكرة",    text: "خذ منطقة واحدة (بلا مبانٍ) من لاعب آخر، ما لم تكن ضمن محافظة يملكها كاملة.", w: 4 },
+  forced:   { title: "تبديل إجباري",  text: "بادل منطقة لك بمنطقة لاعب آخر (بلا مبانٍ، ليست ضمن محافظة كاملة له).", w: 3 },
+  debt:     { title: "محصّل ديون",    text: "خذ 100 من لاعب تختاره.", w: 4 },
+  birthday: { title: "اليوم عيدي",     text: "كل لاعب يدفع لك 50.", w: 3 },
+  breaker:  { title: "خطف الصفقة",    text: "خذ محافظة كاملة من لاعب يملكها بكل مبانيها.", w: 1 },
+  no:       { title: "لا شكراً",       text: "تُستعمل تلقائياً لتلغي أي بطاقة تُلعب ضدك.", w: 3 },
+};
+const DEAL_BAG = Object.entries(DEALS).flatMap(([k, d]) => Array(d.w).fill(k));
+const HAND_MAX = 3;
 const FERRIES = new Set(["H03|C29", "X18|X20"]);
 const BRIDGES = new Set(["C14|X02", "C27|X02", "X04|X19"]);
 const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
@@ -44,14 +57,22 @@ const rnd = (n) => Math.floor(Math.random() * n);
 export class Game {
   constructor(data, players, opts = {}) {
     this.rounds = opts.rounds || CFG.rounds;
+    this.rules = { ...RULES, ...(opts.rules || {}) };
+    if (!Array.isArray(this.rules.govs) || !this.rules.govs.length) this.rules.govs = [...RULES.govs];
+    const on = new Set(this.rules.govs);
     this.plots = {};
-    for (const p of data.plots)
-      this.plots[p.id] = { ...p, price: p.price, owner: null, level: 0, buyable: p.type !== "حكومي" };
+    for (const p of data.plots) {
+      const inactive = !on.has(p.gov);
+      this.plots[p.id] = { ...p, price: p.price, owner: null, level: 0, inactive, buyable: p.type !== "حكومي" && !inactive };
+    }
     this.ids = Object.keys(this.plots);
     this.govPlots = {};
     for (const p of Object.values(this.plots)) (this.govPlots[p.gov] ||= []).push(p.id);
-    const starts = ["C02", "J01", "A12", "F08", "H03", "M02"];
-    this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], rolled: false, skip: 0, out: false }));
+    const starts = ["C02", "J01", "A12", "F08", "H03", "M02"].filter((id) => this.plots[id] && !this.plots[id].inactive);
+    const pool = this.ids.filter((id) => !this.plots[id].inactive && !starts.includes(id));
+    while (starts.length < players.length && pool.length) starts.push(pool.splice(rnd(pool.length), 1)[0]);
+    this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], rolled: false, skip: 0, out: false, acts: 0,
+      hand: this.rules.deals ? [this.dealCard()] : [] }));
     this.turn = 0; this.round = 1; this.log = []; this.winner = null;
     this.event = EVENTS[0]; this.listeners = [];
     this.say(`بدأت اللعبة: ${this.rounds} جولة. الدور على ${this.cur().name}.`);
@@ -63,7 +84,17 @@ export class Game {
   P(id) { return this.plots[id]; }
 
   // ---------- economy ----------
-  ownsGov(pi, gov) { return this.govPlots[gov].every((id) => this.plots[id].owner === pi || !this.plots[id].buyable); }
+  dealCard() { return DEAL_BAG[rnd(DEAL_BAG.length)]; }
+  active(id) { return !this.plots[id].inactive; }
+  ownsGov(pi, gov) {
+    const ids = this.govPlots[gov]; if (!ids || !this.rules.govs.includes(gov)) return false;
+    if (!ids.some((id) => this.plots[id].buyable)) return false;
+    return ids.every((id) => this.plots[id].owner === pi || !this.plots[id].buyable);
+  }
+  // ---------- actions per turn ----------
+  actsLeft(pi = this.turn) { const L = this.rules.actionLimit; return L ? Math.max(0, L - (this.players[pi].acts || 0)) : Infinity; }
+  spendAct() { if (this.rules.actionLimit) this.cur().acts = (this.cur().acts || 0) + 1; }
+  actsReason() { return `انتهت أفعالك (${this.rules.actionLimit}) لهذا الدور`; }
   govShare(pi, gov) { return this.govPlots[gov].filter((id) => this.plots[id].owner === pi).length; }
   buildCost(p) { return Math.round(p.price * 0.5); }
   toll(p) {
@@ -101,8 +132,11 @@ export class Game {
     const pl = this.cur(); if (this.winner || pl.rolled) return null;
     const steps = Math.ceil((2 + rnd(6) + rnd(6)) / 2);
     const { d, par } = this.bfs(pl.pos);
-    let cands = this.ids.filter((id) => d[id] === steps);
-    if (!cands.length) { const max = Math.max(...Object.values(d).filter((x) => x <= steps)); cands = this.ids.filter((id) => d[id] === max && id !== pl.pos); }
+    let cands = this.ids.filter((id) => d[id] === steps && this.active(id));
+    if (!cands.length) {   // nearest reachable active areas to the drawn reach
+      const act = this.ids.filter((id) => id !== pl.pos && d[id] != null && this.active(id));
+      if (act.length) { const best = Math.min(...act.map((id) => Math.abs(d[id] - steps))); cands = act.filter((id) => Math.abs(d[id] - steps) === best); }
+    }
     if (!cands.length) cands = [pl.pos];
     const target = cands[rnd(cands.length)];
     const path = [target]; while (path[0] !== pl.pos && par[path[0]]) path.unshift(par[path[0]]);
@@ -110,7 +144,7 @@ export class Game {
     pl.rolled = true;
     this.say(`🎯 القرعة: ${pl.name} ينتقل إلى ${this.P(target).name}.`);
     this.emit("change");
-    const pool = this.ids.filter((id) => d[id] >= 1 && d[id] <= 6);
+    const pool = this.ids.filter((id) => d[id] >= 1 && d[id] <= 6 && this.active(id));
     return { cands: pool.length ? pool : cands, target, path };
   }
   // Arrive on the drawn area: pay rent, maybe draw a diwaniya card. Returns the card (if any).
@@ -124,7 +158,14 @@ export class Game {
       this.pay(pl.idx, p.owner, t);
     }
     let card = null;
-    if (!pl.out && Math.random() < CFG.cardChance) card = this.applyCard(CARDS[rnd(CARDS.length)]);
+    if (!pl.out && Math.random() < CFG.cardChance) {
+      const ok = CARDS.filter((c) => !c.goto || (this.plots[c.goto] && this.active(c.goto)));
+      card = this.applyCard(ok[rnd(ok.length)]);
+    }
+    if (!pl.out && this.rules.deals && pl.hand.length < HAND_MAX && Math.random() < 0.3) {
+      const k = this.dealCard(); pl.hand.push(k);
+      this.say(`🎴 ${pl.name} حصل على بطاقة صفقة.`); this.emit("deal", { pi: pl.idx, card: k });
+    }
     this.emit("change");
     return card;
   }
@@ -144,22 +185,24 @@ export class Game {
   adjacentToOwned(pi, id) { return this.P(id).n.some((n) => this.plots[n].owner === pi); }
   canBuy(id) {
     const pl = this.cur(), p = this.P(id);
-    if (this.winner || !p.buyable || p.owner != null || !pl.rolled || pl.cash < p.price) return false;
+    if (this.winner || !p.buyable || p.owner != null || !pl.rolled || pl.cash < p.price || !this.actsLeft()) return false;
     return pl.pos === id;
   }
   buyReason(id) {
     const pl = this.cur(), p = this.P(id);
+    if (p.inactive) return "خارج المحافظات المختارة";
     if (!p.buyable) return "منطقة حكومية لا تُباع";
     if (p.owner != null) return "مملوكة";
     if (!pl.rolled) return "اسحب القرعة أولاً";
     if (pl.pos !== id) return "تشتري المنطقة التي تنزل فيها فقط";
     if (pl.cash < p.price) return "المال لا يكفي";
+    if (!this.actsLeft()) return this.actsReason();
     return "";
   }
   buy(id) {
     if (!this.canBuy(id)) return false;
     const pl = this.cur(), p = this.P(id);
-    pl.cash -= p.price; p.owner = pl.idx;
+    pl.cash -= p.price; p.owner = pl.idx; this.spendAct();
     this.say(`${pl.name} اشترى ${p.name} بـ ${p.price}.`);
     if (this.ownsGov(pl.idx, p.gov)) this.say(`🎉 ${pl.name} يملك محافظة ${GOV[p.gov].name} كاملة! الدخل والرسوم فيها مضاعفة.`);
     this.emit("own", { id }); this.emit("change"); this.checkWin();
@@ -172,7 +215,7 @@ export class Game {
   }
   canBuild(id) {
     const pl = this.cur(), p = this.P(id);
-    if (this.winner || p.owner !== pl.idx || p.mortgaged || p.level >= 4 || !pl.rolled || pl.cash < this.buildCost(p)) return false;
+    if (this.winner || p.owner !== pl.idx || p.mortgaged || p.level >= 4 || !pl.rolled || pl.cash < this.buildCost(p) || !this.actsLeft()) return false;
     return this.govShare(pl.idx, p.gov) >= this.needForLevel(pl.idx, p, p.level + 1);
   }
   buildReason(id) {
@@ -184,12 +227,13 @@ export class Game {
     if (this.govShare(pl.idx, p.gov) < need) return `يحتاج ${need} قطع في ${GOV[p.gov].name}`;
     if (pl.cash < this.buildCost(p)) return "المال لا يكفي";
     if (!pl.rolled) return "اسحب القرعة أولاً";
+    if (!this.actsLeft()) return this.actsReason();
     return "";
   }
   build(id) {
     if (!this.canBuild(id)) return false;
     const pl = this.cur(), p = this.P(id), c = this.buildCost(p);
-    pl.cash -= c; p.level += 1;
+    pl.cash -= c; p.level += 1; this.spendAct();
     this.say(`${pl.name} بنى ${LEVELS[p.level]} في ${p.name} بـ ${c}.`);
     this.emit("build", { id }); this.emit("change");
     return true;
@@ -198,12 +242,12 @@ export class Game {
   canTakeover(id) {
     const pl = this.cur(), p = this.P(id);
     return !this.winner && p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === id &&
-      pl.rolled && pl.cash >= this.takeoverPrice(p);
+      pl.rolled && pl.cash >= this.takeoverPrice(p) && this.actsLeft() > 0;
   }
   takeover(id) {
     if (!this.canTakeover(id)) return false;
     const pl = this.cur(), p = this.P(id), c = this.takeoverPrice(p), prev = p.owner;
-    this.pay(pl.idx, prev, c); p.owner = pl.idx;
+    this.pay(pl.idx, prev, c); p.owner = pl.idx; this.spendAct();
     this.say(`${pl.name} استحوذ على ${p.name} من ${this.players[prev].name} بـ ${c}.`);
     this.emit("own", { id }); this.emit("change"); this.checkWin();
     return true;
@@ -219,10 +263,10 @@ export class Game {
     this.say(`${pl.name} رهن ${p.name} للبنك وحصل على ${this.mortgageValue(p)}.`);
     this.emit("own", { id }); this.emit("change"); return true;
   }
-  canUnmortgage(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && p.mortgaged && this.cur().cash >= this.unmortgageCost(p); }
+  canUnmortgage(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && p.mortgaged && this.cur().cash >= this.unmortgageCost(p) && this.actsLeft() > 0; }
   unmortgage(id) {
     if (!this.canUnmortgage(id)) return false;
-    const p = this.P(id), pl = this.cur(); pl.cash -= this.unmortgageCost(p); p.mortgaged = false;
+    const p = this.P(id), pl = this.cur(); pl.cash -= this.unmortgageCost(p); p.mortgaged = false; this.spendAct();
     this.say(`${pl.name} فكّ رهن ${p.name} بـ ${this.unmortgageCost(p)}.`);
     this.emit("own", { id }); this.emit("change"); return true;
   }
@@ -309,15 +353,16 @@ export class Game {
   // ---------- money / bankruptcy ----------
   pay(from, to, amount) {
     const a = this.players[from];
-    if (a.cash < amount) this.liquidate(from, amount);
+    if (a.cash < amount) this.liquidate(from, amount, to);
     const paid = Math.min(amount, Math.max(0, a.cash));
     a.cash -= paid; if (to != null) this.players[to].cash += paid;
-    if (a.cash <= 0 && paid < amount) this.bankrupt(from);
+    if (a.cash <= 0 && paid < amount) this.bankrupt(from, to);
   }
-  liquidate(pi, need) {
+  liquidate(pi, need, creditor = null) {
     const pl = this.players[pi];
     for (const p of this.owned(pi).sort((x, y) => x.level - y.level)) while (p.level && pl.cash < need) this.sellBuilding(p.id, pi);
     for (const p of this.owned(pi)) { if (pl.cash >= need) break; if (!p.mortgaged) this.mortgage(p.id, pi); }
+    if (this.rules.toCreditor && creditor != null) return;      // what is left goes to the creditor on bankruptcy
     const mine = this.owned(pi).sort((x, y) => this.plotValue(x) - this.plotValue(y));
     for (const p of mine) {
       if (pl.cash >= need) break;
@@ -327,12 +372,87 @@ export class Game {
       this.emit("own", { id: p.id }); this.emit("build", { id: p.id });
     }
   }
-  bankrupt(pi) {
+  bankrupt(pi, creditor = null) {
     const pl = this.players[pi]; if (pl.out) return;
-    pl.out = true; pl.cash = 0;
-    for (const p of this.owned(pi)) { p.owner = null; p.level = 0; p.mortgaged = false; this.emit("own", { id: p.id }); this.emit("build", { id: p.id }); }
-    this.say(`💥 أفلس ${pl.name} وخرج من اللعبة.`);
+    pl.out = true; pl.cash = 0; pl.hand = [];
+    const heir = this.rules.toCreditor && creditor != null && !this.players[creditor].out ? creditor : null;
+    for (const p of this.owned(pi)) {
+      if (heir != null) { p.owner = heir; } else { p.owner = null; p.level = 0; p.mortgaged = false; }
+      this.emit("own", { id: p.id }); this.emit("build", { id: p.id });
+    }
+    this.say(heir != null ? `💥 أفلس ${pl.name} وخرج من اللعبة، وانتقلت أملاكه إلى ${this.players[heir].name}.` : `💥 أفلس ${pl.name} وخرج من اللعبة.`);
     this.emit("change"); this.checkWin();
+  }
+
+  // ---------- deal cards ----------
+  // a card played against `ti` is cancelled if they hold "لا شكراً"
+  blocked(ti, by) {
+    const t = this.players[ti], k = t.hand.indexOf("no"); if (k < 0) return false;
+    t.hand.splice(k, 1); this.say(`🛡️ ${t.name} ردّ على ${this.players[by].name} ببطاقة «لا شكراً».`); this.emit("dealBlock", { pi: ti }); return true;
+  }
+  stealable(pi) {   // areas of other players a sly/forced deal may take
+    return Object.values(this.plots).filter((p) => p.owner != null && p.owner !== pi && !this.players[p.owner].out && p.level === 0 && !this.ownsGov(p.owner, p.gov)).map((p) => p.id);
+  }
+  fullGovsOfOthers(pi) {
+    const out = [];
+    for (const g of this.rules.govs) for (const q of this.players) if (!q.out && q.idx !== pi && this.ownsGov(q.idx, g)) out.push({ gov: g, owner: q.idx });
+    return out;
+  }
+  canPlay(pi, card) {
+    const pl = this.players[pi];
+    if (this.winner || this.turn !== pi || pl.out || !this.rules.deals || !pl.hand.includes(card) || !this.actsLeft(pi)) return false;
+    if (card === "no") return false;
+    if (card === "sly") return this.stealable(pi).length > 0;
+    if (card === "forced") return this.stealable(pi).length > 0 && this.owned(pi).some((p) => p.level === 0);
+    if (card === "breaker") return this.fullGovsOfOthers(pi).length > 0;
+    return this.players.some((q) => !q.out && q.idx !== pi);
+  }
+  // args: debt {to}; sly {id}; forced {id, mine}; breaker {gov}
+  playCard(pi, card, args = {}) {
+    if (!this.canPlay(pi, card)) return false;
+    const pl = this.players[pi], D = DEALS[card];
+    if (card === "debt") { const t = this.players[args.to]; if (!t || t.out || t.idx === pi) return false; }
+    if (card === "sly" || card === "forced") { if (!this.stealable(pi).includes(args.id)) return false; }
+    if (card === "forced") { const m = this.plots[args.mine]; if (!m || m.owner !== pi || m.level) return false; }
+    if (card === "breaker") { if (!this.fullGovsOfOthers(pi).some((x) => x.gov === args.gov)) return false; }
+    pl.hand.splice(pl.hand.indexOf(card), 1); this.spendAct();
+    this.say(`🎴 ${pl.name} لعب بطاقة «${D.title}».`); this.emit("dealPlay", { pi, card });
+    if (card === "debt") { if (!this.blocked(args.to, pi)) { this.pay(args.to, pi, 100); this.say(`${this.players[args.to].name} دفع 100 لـ ${pl.name}.`); } }
+    if (card === "birthday") for (const q of this.players) if (!q.out && q.idx !== pi && !this.blocked(q.idx, pi)) { this.pay(q.idx, pi, 50); }
+    if (card === "sly") {
+      const p = this.plots[args.id], from = p.owner;
+      if (!this.blocked(from, pi)) { p.owner = pi; this.say(`${pl.name} أخذ ${p.name} من ${this.players[from].name}.`); this.emit("own", { id: p.id }); }
+    }
+    if (card === "forced") {
+      const p = this.plots[args.id], m = this.plots[args.mine], from = p.owner;
+      if (!this.blocked(from, pi)) { p.owner = pi; m.owner = from; this.say(`${pl.name} بادل ${m.name} بـ ${p.name} مع ${this.players[from].name}.`); this.emit("own", { id: p.id }); this.emit("own", { id: m.id }); }
+    }
+    if (card === "breaker") {
+      const x = this.fullGovsOfOthers(pi).find((y) => y.gov === args.gov);
+      if (!this.blocked(x.owner, pi)) {
+        for (const id of this.govPlots[args.gov]) { const p = this.plots[id]; if (p.owner === x.owner) { p.owner = pi; this.emit("own", { id }); } }
+        this.say(`💥 ${pl.name} خطف محافظة ${GOV[args.gov].name} كاملة من ${this.players[x.owner].name}!`);
+      }
+    }
+    this.emit("change"); this.checkWin(); return true;
+  }
+  aiDeal(pi) {
+    const pl = this.players[pi];
+    const others = this.players.filter((q) => !q.out && q.idx !== pi).sort((a, b) => b.cash - a.cash);
+    const score = (id) => { const p = this.plots[id]; return p.price * (1 + this.govShare(pi, p.gov) * 0.5); };
+    for (const card of pl.hand) {
+      if (!this.canPlay(pi, card)) continue;
+      if (card === "breaker") { const x = this.fullGovsOfOthers(pi)[0]; return { card, args: { gov: x.gov } }; }
+      if (card === "sly") { const id = this.stealable(pi).sort((a, b) => score(b) - score(a))[0]; return { card, args: { id } }; }
+      if (card === "debt") return { card, args: { to: others[0].idx } };
+      if (card === "birthday") return { card, args: {} };
+      if (card === "forced" && Math.random() < 0.5) {
+        const mine = this.owned(pi).filter((p) => p.level === 0).sort((a, b) => score(a.id) - score(b.id))[0];
+        const id = this.stealable(pi).sort((a, b) => score(b) - score(a))[0];
+        if (mine && id && score(id) > score(mine.id) * 1.2) return { card, args: { id, mine: mine.id } };
+      }
+    }
+    return null;
   }
 
   // ---------- withdraw / end the game ----------
@@ -359,13 +479,14 @@ export class Game {
       if (!q.out && q.skip > 0) { q.skip -= 1; this.say(`${q.name} محجوز ويفقد هذا الدور.`); continue; }
       if (!q.out) break;
     } while (true);
-    this.turn = i; this.cur().rolled = false; this.cur().landed = null;
+    this.turn = i; this.cur().rolled = false; this.cur().landed = null; this.cur().acts = 0;
     this.say(`الدور على ${this.cur().name}.`);
     this.emit("turn"); this.emit("change");
   }
   endRound() {
     for (const pl of this.players) {
       if (pl.out) continue;
+      if (this.rules.salary) { pl.cash += this.rules.salary; this.say(`💵 ${pl.name} استلم راتب الجولة ${this.rules.salary}.`); }
       const inc = this.owned(pl.idx).reduce((s, p) => s + this.income(p), 0);
       pl.cash += inc;
       if (inc) this.say(`${pl.name} حصّل دخلاً ${inc} من أملاكه.`);
@@ -374,7 +495,7 @@ export class Game {
     this.round += 1;
     this.event = { ...EVENTS[rnd(EVENTS.length)] };
     if (this.event.id === "boom") {
-      const g = Object.keys(GOV)[rnd(6)];
+      const g = this.rules.govs[rnd(this.rules.govs.length)];
       for (const id of this.govPlots[g]) this.plots[id].price = Math.round(this.plots[id].price * 1.1);
       this.event.text = `أسعار الأراضي في ${GOV[g].name} ارتفعت 10%.`;
     }
@@ -414,6 +535,7 @@ export class Game {
     const pl = this.cur(), pi = pl.idx;
     if (this.winner) return null;
     if (!pl.rolled) return { type: "roll" };
+    if (this.rules.deals && Math.random() < 0.7) { const d = this.aiDeal(pi); if (d) return { type: "card", ...d }; }
     const reserve = CFG.reserveAI + this.round * 10;
     if (this.canBuy(pl.pos) && pl.cash - this.P(pl.pos).price >= reserve) return { type: "buy", id: pl.pos };
     if (this.canTakeover(pl.pos) && pl.cash - this.takeoverPrice(this.P(pl.pos)) >= reserve * 2) return { type: "takeover", id: pl.pos };
