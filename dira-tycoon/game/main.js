@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=22";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=22";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=22";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=22";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=22";
-import { icon } from "./icons.js?v=22";
-import { hostRoom, joinRoom } from "./net.js?v=22";
+import * as THREE from "./vendor/three.module.min.js?v=23";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=23";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=23";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=23";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=23";
+import { icon } from "./icons.js?v=23";
+import { hostRoom, joinRoom } from "./net.js?v=23";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=22";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=23";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -873,8 +873,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=22")).json();
-  try { data.net = await (await fetch("map/roads.json?v=22")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=23")).json();
+  try { data.net = await (await fetch("map/roads.json?v=23")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
@@ -894,3 +894,12 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
   resize(); requestAnimationFrame(loop);
   $("#loading").hidden = true; $("#setup").hidden = false; window.diraReady = true;
 })().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
+
+// ---------------------------------------------------------------- splash
+{
+  const sp = document.getElementById("splash");
+  const go = () => { sp.classList.add("hide"); setTimeout(() => sp.remove(), 400); };
+  document.getElementById("spGo").addEventListener("click", go);
+  sp.addEventListener("click", (e) => { if (e.target === sp || e.target.classList.contains("sp-bg")) go(); });
+  addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });
+}
