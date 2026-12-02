@@ -7,8 +7,8 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=20">
-<link rel="stylesheet" href="game/themes.css?v=20">
+<link rel="stylesheet" href="game/style.css?v=21">
+<link rel="stylesheet" href="game/themes.css?v=21">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -18,11 +18,10 @@
 <section id="setup" class="modal" hidden>
   <div class="card">
     <div class="title"><span data-ic="trophy" data-s="46"></span><h1>ديرة تايكون</h1><span data-ic="city" data-s="46"></span></div>
-    <p class="sub">اسحب القرعة الإلكترونية وانتقل بين مناطق الكويت، اشترِ الأراضي، ابنِ الأبراج والمولات، وسيطر على المحافظات.</p>
     <div class="tabs" role="tablist">
       <button data-mode="local" class="on" role="tab">على جهاز واحد</button>
-      <button data-mode="host" role="tab">أنشئ غرفة</button>
-      <button data-mode="join" role="tab">انضم لغرفة</button>
+      <button data-mode="host" role="tab">دعوة لاعب</button>
+      <button data-mode="join" role="tab">الانضمام للعبة</button>
     </div>
     <div id="m-local">
       <h3>اللاعبون</h3>
@@ -66,7 +65,7 @@
         <li><b>الرهن:</b> ارهن أرضاً بلا مبانٍ للبنك بنصف سعرها (لا تدرّ دخلاً ولا إيجاراً)، وفكّ رهنها لاحقاً بـ 55%. ويمكنك بيع المباني بنصف كلفتها.</li>
         <li><b>الصفقات:</b> من لوحة منطقة يملكها غيرك اعرض عليه مالاً أو منطقة من أملاكك مقابلها.</li>
         <li><b>الاستحواذ:</b> إذا نزلت في أرض خصم بلا مبانٍ يمكنك شراؤها منه بـ 150% من سعرها.</li>
-        <li><b>أونلاين:</b> «أنشئ غرفة» ثم أرسل الرمز لأصدقائك، وكل واحد يختار «انضم لغرفة» من جهازه. جهاز المضيف يدير اللعبة، فأبقِه مفتوحاً حتى النهاية.</li>
+        <li><b>أونلاين:</b> «دعوة لاعب» ثم أرسل الرمز لأصدقائك، وكل واحد يختار «الانضمام للعبة» من جهازه. جهاز المضيف يدير اللعبة، فأبقِه مفتوحاً حتى النهاية.</li>
         <li><b>الخروج من اللعبة:</b> زر الراية في الشريط السفلي. على جهاز واحد أو للمضيف: تنتهي اللعبة ويفوز صاحب أعلى ثروة. للضيف أونلاين: يخرج وحده، وتعود أملاكه للسوق، ويكمل الباقون.</li>
         <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
@@ -127,7 +126,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "20";
+  window.DIRA_BUILD = "21";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -142,6 +141,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=20"></script>
+<script type="module" src="game/main.js?v=21"></script>
 </body>
 </html>
