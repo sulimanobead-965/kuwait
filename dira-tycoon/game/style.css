@@ -244,14 +244,14 @@ button{font:inherit;cursor:pointer}
 @media (max-width:640px){ #draw{top:50%} }
 
 /* ---------- full-screen splash: exactly design 6 (scene + title + button scaled together in a 390x844 box) ---------- */
-#splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:#16968a}
-#splash .sp-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:390/844;container-type:inline-size;
-  width:min(100vw,calc(100vh * 390 / 844));width:min(100vw,calc(100dvh * 390 / 844));height:auto}
-#splash .sp-scene{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#splash .sp-ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:20% 9% 12%}
-.sp-title{font:900 19.4cqw/.95 Poppins,Cairo,sans-serif;color:#0e7c66;letter-spacing:-.02em;text-shadow:1.4cqw 1.4cqw 0 #ffd23f;white-space:nowrap;direction:ltr}
-#spGo{width:100%;border:0;border-radius:999px;padding:4.5cqw 0;font:800 5.9cqw Cairo,Tajawal,sans-serif;color:#fff;background:#0e7c66;cursor:pointer}
-#spGo:active{transform:translateY(2px)}
+#splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:#2aa7d8}
+#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/cover.jpg?v=35) center/cover;filter:blur(22px) saturate(1.1);opacity:.9}
+#splash .sp-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:940/1673;
+  width:min(100vw,calc(100vh * 940 / 1673));width:min(100vw,calc(100dvh * 940 / 1673))}
+@media (max-aspect-ratio:940/1673){#splash .sp-box{width:calc(100vh * 940 / 1673);width:calc(100dvh * 940 / 1673)}}
+#splash .sp-img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#spGo{position:absolute;left:17.4%;top:76.5%;width:65.3%;height:10.4%;border:0;border-radius:999px;background:transparent;color:transparent;font-size:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#spGo:active{transform:scale(.97);background:rgba(255,255,255,.12)}
 #spGo:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #splash.hide{opacity:0;transition:opacity .35s;pointer-events:none}
 
