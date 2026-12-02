@@ -1,7 +1,7 @@
-import * as THREE from "./vendor/three.module.min.js?v=5";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=5";
-import { Game, GOV, LEVELS, CFG } from "./logic.js?v=5";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats } from "./scenery.js?v=5";
+import * as THREE from "./vendor/three.module.min.js?v=6";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=6";
+import { Game, GOV, LEVELS, CFG } from "./logic.js?v=6";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas } from "./scenery.js?v=6";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -45,7 +45,7 @@ Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, n
 scene.add(sun, sun.target);
 
 // sea (large) + base image (neighbouring land and coastline)
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: "#125c8a", roughness: 0.3, metalness: 0.1 }));
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: "#125c8a", roughness: 0.18, metalness: 0.1 }));
 sea.rotation.x = -Math.PI / 2; sea.position.y = -0.25; sea.receiveShadow = true;
 scene.add(sea);
 
@@ -57,7 +57,7 @@ let data, game, meshes = {}, outlines = {}, buildings = {}, labels = {}, tokens 
 const tmpColor = new THREE.Color();
 
 function govTint(gov) { return new THREE.Color("#ffffff").lerp(new THREE.Color(GOV[gov].color), 0.08); }
-let sandTex, sideMat, boats, flags = {};
+let sandTex, sideMat, boats, waterU, flags = {};
 
 function buildPlots() {
   for (const p of data.plots) {
@@ -384,6 +384,7 @@ function loop(now) {
   const sh = Math.min(150, Math.max(30, dist * 0.55)); const sc = sun.shadow.camera;
   if (Math.abs(sc.right - sh) > 2) { sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh; sc.updateProjectionMatrix(); }
   if (boats) boats.update(now / 1000);
+  if (waterU) waterU.uTime.value = now / 1000;
   for (const f of Object.values(flags)) if (f) f.userData.cloth.rotation.y = Math.sin(now / 300 + f.position.x) * 0.25;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
@@ -401,11 +402,15 @@ window.dira = { get game() { return game; }, select, doAction };
   sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
   sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
   const mask = new Mask(img, W, H);
-  const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshStandardMaterial({ map: groundTexture(mask), roughness: 0.55, metalness: 0.05 }));
+  const gt = groundTexture(mask);
+  const groundMat = new THREE.MeshStandardMaterial({ map: gt.map, roughness: 0.9, metalness: 0.05 });
+  waterU = applyWater(groundMat, gt.water);
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), groundMat);
   base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
   buildPlots();
   scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1));
   boats = makeBoats(mask, toWorld); scene.add(boats.group);
+  scene.add(makeMarinas(data, mask, toWorld));
   resize(); requestAnimationFrame(loop);
   $("#loading").hidden = true; $("#setup").hidden = false; window.diraReady = true;
 })().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });

@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=5";
+import * as THREE from "./vendor/three.module.min.js?v=6";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -31,14 +31,19 @@ export function sandTexture() {
   for (let i = 0; i < 14; i++) { x.strokeStyle = `rgba(200,165,110,${0.06 + r() * 0.06})`; x.lineWidth = 6 + r() * 10; x.beginPath(); const y = r() * 256; x.moveTo(-10, y); x.bezierCurveTo(80, y + 30 * (r() - 0.5), 170, y + 30 * (r() - 0.5), 270, y); x.stroke(); }
   return tex(c, true);
 }
-function windowTexture(floors, cols, wall, win, lit = 0.15) {
+function windowTexture(floors, cols, wall, win, lit = 0.15, band = null) {
   const [c, x] = canvas(128, 256); const r = rng(floors * 31 + cols);
   x.fillStyle = wall; x.fillRect(0, 0, 128, 256);
   const fh = 256 / floors, cw = 128 / cols;
-  for (let f = 0; f < floors; f++) for (let k = 0; k < cols; k++) {
-    x.fillStyle = r() < lit ? "#f6e7b8" : win;
-    x.fillRect(k * cw + cw * 0.18, f * fh + fh * 0.22, cw * 0.64, fh * 0.5);
+  for (let f = 0; f < floors; f++) {
+    if (band) { x.fillStyle = band; x.fillRect(0, f * fh + fh * 0.8, 128, fh * 0.14); }
+    for (let k = 0; k < cols; k++) {
+      x.fillStyle = r() < lit ? "#f6e7b8" : win;
+      x.fillRect(k * cw + cw * 0.18, f * fh + fh * 0.2, cw * 0.64, fh * 0.52);
+      x.fillStyle = "rgba(255,255,255,0.35)"; x.fillRect(k * cw + cw * 0.18, f * fh + fh * 0.2, cw * 0.64, fh * 0.08);
+    }
   }
+  x.fillStyle = "rgba(0,0,0,0.10)"; x.fillRect(0, 252, 128, 4);
   return tex(c);
 }
 function mosaicTexture() {
@@ -53,9 +58,9 @@ export function initMaterials() {
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.75, ...o });
   MAT.villaWall = std({ map: windowTexture(2, 3, "#f4ecdc", "#7d8f9e") });
   MAT.villaRoof = std({ color: "#efe6d4" });
-  MAT.aptWall = std({ map: windowTexture(8, 5, "#ece2cf", "#6f8597") });
+  MAT.aptWall = std({ map: windowTexture(8, 5, "#ece2cf", "#6f8597", 0.15, "#fbf6ec") });
   MAT.aptRoof = std({ color: "#dcd2c0" });
-  MAT.towerWall = std({ map: windowTexture(18, 6, "#eef1f3", "#6f9cc4", 0.2), roughness: 0.4, metalness: 0.1 });
+  MAT.towerWall = std({ map: windowTexture(18, 6, "#eef1f3", "#6f9cc4", 0.2, "#ffffff"), roughness: 0.4, metalness: 0.1 });
   MAT.glass = std({ map: windowTexture(20, 5, "#5f9cc8", "#bfe0f4", 0.05), roughness: 0.2, metalness: 0.15 });
   MAT.warehouse = std({ color: "#c9c6bf" });
   MAT.roofTop = std({ color: "#b8b2a6" });
@@ -73,6 +78,10 @@ export function initMaterials() {
   MAT.mosaic = std({ map: mosaicTexture(), roughness: 0.3, metalness: 0.35 });
   MAT.plaza = std({ color: "#e4b9a6", roughness: 0.9 });
   MAT.hull = std({ color: "#fbfbfb", roughness: 0.35 });
+  MAT.sidewalk = std({ color: "#d8d1c3", roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
+  MAT.beach = std({ color: "#f4e6c4", roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
+  MAT.ac = std({ color: "#c9ccd0", roughness: 0.6 });
+  MAT.deck = std({ color: "#c9a27a", roughness: 0.85 });
   MAT.wake = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false });
   return MAT;
 }
@@ -121,7 +130,37 @@ export function groundTexture(mask) {
     d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255;
   }
   x.putImageData(img, 0, 0);
-  return tex(c);
+  // water info: R = sea, G = closeness to shore (for animated foam)
+  const [wc, wx] = canvas(w, h); const wimg = wx.createImageData(w, h); const wd = wimg.data;
+  for (let i = 0; i < w * h; i++) { const sea = cls[i] === SEA; wd[i * 4] = sea ? 255 : 0; wd[i * 4 + 1] = sea ? Math.round(near[i] * 255) : 0; wd[i * 4 + 3] = 255; }
+  wx.putImageData(wimg, 0, 0);
+  const water = new THREE.CanvasTexture(wc); water.colorSpace = THREE.NoColorSpace;
+  return { map: tex(c), water };
+}
+
+// Animated water on the ground material: rippling normals, glossy sea, moving shore foam.
+export function applyWater(material, water) {
+  const uniforms = { uTime: { value: 0 }, uWater: { value: water } };
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.fragmentShader = "uniform float uTime;\nuniform sampler2D uWater;\n" + sh.fragmentShader
+      .replace("#include <map_fragment>", `#include <map_fragment>
+        vec4 wInfo = texture2D(uWater, vMapUv);
+        float isSea = wInfo.r;
+        float band = smoothstep(0.22, 0.40, wInfo.g) * (1.0 - smoothstep(0.55, 0.75, wInfo.g));
+        float surf = 0.5 + 0.5 * sin(wInfo.g * 70.0 - uTime * 1.8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.96, 0.99, 0.98), isSea * band * surf * 0.55);`)
+      .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.16, isSea);`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        vec2 wp = vMapUv * vec2(900.0, 860.0);
+        vec3 wn = vec3(sin(wp.x * 0.9 + uTime * 1.3) + sin(wp.x * 0.37 + wp.y * 0.61 - uTime * 0.9),
+                       0.0,
+                       cos(wp.y * 0.83 - uTime * 1.1) + cos(wp.x * 0.52 - wp.y * 0.29 + uTime * 0.7));
+        normal = normalize(normal + (viewMatrix * vec4(wn * 0.07 * isSea, 0.0)).xyz);`);
+  };
+  material.customProgramCacheKey = () => "dira-water";
+  return uniforms;
 }
 
 // ---------------------------------------------------------------- geometry builders
@@ -195,6 +234,9 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
     const k = Math.round(a[0] / 9) + "," + Math.round(a[1] / 9);
     if (!vbucket.has(k)) vbucket.set(k, { x: a[0], y: a[1], ids: new Set() }); vbucket.get(k).ids.add(p.id);
   }
+  const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.008), MAT.sidewalk); walk.receiveShadow = true;
+  const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.004), MAT.beach); beach.receiveShadow = true;
+  root.add(walk, beach);
   const roads = new THREE.Mesh(ribbonGeometry(roadSegs, 0.32, TOP + 0.012), MAT.asphalt); roads.receiveShadow = true;
   const marks = new THREE.Mesh(ribbonGeometry(roadSegs, 0.04, TOP + 0.016), MAT.marking);
   const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.012), MAT.corniche); corn.receiveShadow = true;
@@ -251,12 +293,27 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
     }
   }
 
+  // rooftop details: AC units and water tanks on homes, crowns / setbacks / antennas on towers
+  Object.assign(I, { ac: [], roofTank: [], crown: [], antenna: [], towerUp: [], glassUp: [] });
+  const off = (a, ox, oz) => { const c = Math.cos(a[5]), s2 = Math.sin(a[5]); return [a[0] + ox * c + oz * s2, a[1] - ox * s2 + oz * c]; };
+  for (const a of [...I.villa, ...I.apt]) {
+    const top = TOP + a[3];
+    if (R() < 0.7) { const [x, z] = off(a, a[2] * 0.22, a[4] * 0.2); I.ac.push([x, z, 0.12, 0.08, 0.12, a[5], top]); }
+    if (R() < 0.6) { const [x, z] = off(a, -a[2] * 0.25, -a[4] * 0.18); I.roofTank.push([x, z, 0.06, 0.12, 0.06, 0, top]); }
+  }
+  for (const [list, up] of [[I.tower, I.towerUp], [I.glass, I.glassUp]]) for (const a of list) {
+    let top = TOP + a[3];
+    if (R() < 0.4) { const h = a[3] * 0.35; up.push([a[0], a[1], a[2] * 0.68, h, a[4] * 0.68, a[5], top]); top += h; }
+    I.crown.push([a[0], a[1], a[2] * 0.5, 0.18, a[4] * 0.5, a[5], top]);
+    if (R() < 0.35) I.antenna.push([a[0], a[1], 1, 0.7, 1, 0, top + 0.18]);
+  }
+
   // instanced meshes
   const q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
   const inst = (geo, mat, list, y = TOP, shadow = true, colorFn = null) => {
     if (!list.length) return null;
     const m = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach(([x, z, sx, sy, sz, rot], i) => { e.set(0, rot, 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(x, y, z), q, sc.set(sx, sy, sz))); if (colorFn) m.setColorAt(i, colorFn(i)); });
+    list.forEach(([x, z, sx, sy, sz, rot, yy], i) => { e.set(0, rot, 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(x, yy ?? y, z), q, sc.set(sx, sy, sz))); if (colorFn) m.setColorAt(i, colorFn(i)); });
     m.castShadow = shadow; m.receiveShadow = true; root.add(m); return m;
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
@@ -266,6 +323,12 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
   inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.tower);
   inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glass);
   inst(unitBox, MAT.warehouse, I.ware);
+  inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.towerUp);
+  inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glassUp);
+  inst(unitBox, MAT.roofTop, I.crown);
+  inst(unitBox, MAT.ac, I.ac, TOP, false);
+  const rtG = new THREE.CylinderGeometry(1, 1, 1, 10); rtG.translate(0, 0.5, 0); inst(rtG, MAT.tank, I.roofTank, TOP, false);
+  const antG = new THREE.CylinderGeometry(0.012, 0.02, 1, 5); antG.translate(0, 0.5, 0); inst(antG, MAT.steel, I.antenna, TOP, false);
   const [trunkG, crownG] = palmGeometries();
   inst(trunkG, MAT.trunk, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
   inst(crownG, MAT.frond, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5]]));
@@ -354,4 +417,40 @@ export function makeBoats(mask, toWorld) {
     }
   };
   return { group, update };
+}
+
+// ---------------------------------------------------------------- marinas: piers with moored yachts
+export function makeMarinas(data, mask, toWorld, ids = ["H03", "C02", "A01", "A19", "M03"]) {
+  const g = new THREE.Group(); const R = rng(77);
+  for (const id of ids) {
+    const p = data.plots.find((q) => q.id === id); if (!p) continue;
+    // nearest sea direction from the plot anchor
+    let best = null;
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
+      for (let d = 4; d < 140; d += 2) if (mask.isSea(p.anchor[0] + dx * d, p.anchor[1] + dy * d)) { if (!best || d < best.d) best = { d, dx, dy }; break; }
+    }
+    if (!best) continue;
+    const sx = p.anchor[0] + best.dx * (best.d - 4), sy = p.anchor[1] + best.dy * (best.d - 4);
+    // keep the pier only if its whole length is over water
+    if (![10, 18, 26, 34].every((t) => mask.isSea(sx + best.dx * t, sy + best.dy * t))) continue;
+    const [x0, z0] = toWorld(sx, sy), [x1, z1] = toWorld(sx + best.dx * 36, sy + best.dy * 36);
+    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(-(z1 - z0), x1 - x0);
+    const m = new THREE.Group(); m.position.set(x0, 0, z0); m.rotation.y = ang;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.32), MAT.deck); deck.position.set(len / 2, TOP - 0.05, 0); deck.castShadow = deck.receiveShadow = true; m.add(deck);
+    for (let f = 1; f <= 3; f++) {
+      const fx = (len * f) / 4;
+      for (const side of [-1, 1]) {
+        const finger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.9), MAT.deck); finger.position.set(fx, TOP - 0.06, side * 0.6); finger.receiveShadow = true; m.add(finger);
+        if (R() < 0.85) {
+          const y = new THREE.Group();
+          const hull = new THREE.Mesh(new THREE.CylinderGeometry(0, 0.2, 0.95, 4), MAT.hull); hull.rotation.z = Math.PI / 2; hull.rotation.x = Math.PI / 4; hull.scale.set(1, 1, 0.45); hull.castShadow = true; y.add(hull);
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.2), MAT.white); cab.position.set(-0.06, 0.14, 0); y.add(cab);
+          y.rotation.y = Math.PI / 2; y.position.set(fx + 0.32, 0.02, side * 0.62); m.add(y);
+        }
+      }
+    }
+    g.add(m);
+  }
+  return g;
 }
