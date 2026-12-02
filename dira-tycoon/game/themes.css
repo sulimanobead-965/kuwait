@@ -259,3 +259,9 @@ button.dcard.pick{width:100%;color:#fff;font:inherit;cursor:pointer}
 .counts li .tk{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 35%,transparent);box-shadow:0 0 0 2px var(--c)}
 .counts li b{margin-inline-start:auto;background:#ffb020;color:#3a2400;border-radius:999px;padding:1px 10px;font:900 13px Cairo,sans-serif}
 .counts li.out{opacity:.45}
+/* players' card counts: glass */
+.counts li{background:linear-gradient(135deg,rgba(255,255,255,.26),rgba(255,255,255,.08));border:1px solid rgba(255,255,255,.5);border-inline-start:1px solid rgba(255,255,255,.5);
+  backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-radius:16px;padding:8px 12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 0 color-mix(in srgb,var(--c) 70%,transparent),0 6px 14px rgba(0,30,50,.2);text-shadow:0 1px 2px rgba(0,30,50,.4)}
+.counts li .tk{background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),rgba(255,255,255,.12) 60%),color-mix(in srgb,var(--c) 30%,transparent);box-shadow:0 0 0 2px var(--c),0 0 0 3.5px rgba(255,255,255,.5)}
+.counts li b{background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.14));color:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.6);text-shadow:0 1px 2px rgba(0,30,50,.5)}

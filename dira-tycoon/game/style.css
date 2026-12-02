@@ -245,7 +245,7 @@ button{font:inherit;cursor:pointer}
 
 /* ---------- full-screen splash: exactly design 6 (scene + title + button scaled together in a 390x844 box) ---------- */
 #splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:#2aa7d8}
-#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/cover.jpg?v=44) center/cover;filter:blur(22px) saturate(1.1);opacity:.9}
+#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/cover.jpg?v=45) center/cover;filter:blur(22px) saturate(1.1);opacity:.9}
 #splash .sp-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:940/1673;container-type:inline-size;
   width:min(calc(100vw - 28px),calc((100vh - 28px) * 940 / 1673));width:min(calc(100vw - 28px),calc((100dvh - 28px) * 940 / 1673));
   border-radius:8.5cqw;box-shadow:0 18px 36px rgba(0,40,70,.45),0 4px 10px rgba(0,0,0,.25)}
