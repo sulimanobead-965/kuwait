@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=32";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=32";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=32";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=32";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=32";
-import { icon } from "./icons.js?v=32";
-import { hostRoom, joinRoom } from "./net.js?v=32";
+import * as THREE from "./vendor/three.module.min.js?v=33";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=33";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=33";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=33";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=33";
+import { icon } from "./icons.js?v=33";
+import { hostRoom, joinRoom } from "./net.js?v=33";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=32";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=33";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -823,7 +823,7 @@ fetch("game/assets/share_card.jpg").then((r) => r.blob()).then((b) => { shareFil
 $("#hShare").onclick = async () => {
   const th = document.body.classList.contains("t-clay") ? "&theme=clay" : document.body.classList.contains("t-glass") ? "" : "&theme=classic";
   const url = `${location.origin}${location.pathname}?room=${NET.link.code}&v=${window.DIRA_BUILD || ""}${th}`;
-  const text = `انضم للعبتي في Tycoon برمز الدعوة: ${NET.link.code}`;
+  const text = `أتحداك تهزمني في Tycoon 😏، تجرأ وادخل!\nرمز الدعوة: ${NET.link.code}`;
   try {
     if (navigator.share) {
       // attach the game picture when the device can share files (iPhone/Android), else share the link (its preview shows the picture)
@@ -883,8 +883,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=32")).json();
-  try { data.net = await (await fetch("map/roads.json?v=32")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=33")).json();
+  try { data.net = await (await fetch("map/roads.json?v=33")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
