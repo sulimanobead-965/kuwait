@@ -252,4 +252,4 @@ button{font:inherit;cursor:pointer}
 #spGo:active{background:rgba(255,255,255,.18)}
 #spGo:focus-visible{outline:3px solid #fff}
 #splash.hide{opacity:0;transition:opacity .35s;pointer-events:none}
-@media (max-aspect-ratio:944/1678){ #splash .sp-art{height:100svh;height:100dvh;width:auto;max-width:none} }   /* phones: fill the screen, trim the sides */
+@media (max-aspect-ratio:13/20){ #splash .sp-art{max-width:none;width:max(100vw,calc(100dvh * 944 / 1678));height:max(100dvh,calc(100vw * 1678 / 944))} }   /* phones: fill the screen, trim the sides */
