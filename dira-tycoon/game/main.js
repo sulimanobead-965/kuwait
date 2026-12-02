@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=19";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=19";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=19";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=19";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=19";
-import { icon } from "./icons.js?v=19";
-import { hostRoom, joinRoom } from "./net.js?v=19";
+import * as THREE from "./vendor/three.module.min.js?v=20";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=20";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=20";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=20";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=20";
+import { icon } from "./icons.js?v=20";
+import { hostRoom, joinRoom } from "./net.js?v=20";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=19";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=20";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -253,7 +253,8 @@ canvas.addEventListener("pointerup", (e) => {
 });
 
 function select(id) {
-  selected = id; renderPanel(); highlight();
+  selected = id; if (id) $("#log").classList.remove("open");
+  renderPanel(); highlight();
 }
 let flash = null, cands = new Set();
 function highlight() {
@@ -451,6 +452,7 @@ async function drawNames(list, target, pi, fast) {
   const box = $("#draw"), cur = $("#reelName"), gov = $("#reelGov"), res = $("#drawRes");
   $("#drawWho").innerHTML = `${icon(game.players[pi].token, 30)}<span>قرعة ${game.players[pi].name}</span>`;
   res.textContent = ""; box.classList.remove("done"); box.hidden = false;
+  $("#toast").classList.remove("show"); $("#log").classList.remove("open");
   cands = new Set(list);
   const pts = list.map((id) => game.P(id).world); const mid = pts.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
   if (follow) flyTo(mid, Math.max(45, Math.min(80, 30 + list.length * 1.2)), 600);
@@ -497,38 +499,33 @@ async function doRoll(fast) {
 }
 const fx = (msg) => { if (isHost()) NET.link.broadcast({ t: "fx", ...msg }); };
 $("#home").addEventListener("click", () => flyTo(game.P(game.players[isGuest() ? NET.seat : game.turn].pos).world, 45));
-$("#follow").addEventListener("click", (e) => { follow = !follow; e.currentTarget.classList.toggle("on", follow); });
-$("#logbtn").addEventListener("click", () => $("#log").classList.toggle("open"));
+$("#logbtn").addEventListener("click", () => {
+  const open = $("#log").classList.toggle("open");
+  if (open && selected) { selected = null; renderPanel(); highlight(); }   // never stack the log on the panel
+});
 
 // ---------------------------------------------------------------- withdraw / end the game
-function myResignSeat() {                       // which player this device can withdraw
-  if (!game || game.winner) return null;
-  if (isGuest()) return game.players[NET.seat] && !game.players[NET.seat].out ? NET.seat : null;
-  if (isHost()) return game.players[0].out ? null : 0;
-  return isHuman() ? game.turn : null;          // one device: the current (human) player
-}
-let confirmAct = null;
+// one "exit" button: a guest leaves alone (withdraws); the host or a single device ends the game for everyone
+let confirmExit = false;
 function openMenu() {
   if (!game || game.winner) return;
-  confirmAct = null;
-  const seat = myResignSeat(), canEnd = !isGuest();
-  $("#mResign").textContent = seat != null ? `انسحب من اللعبة (${game.players[seat].name})` : "انسحب من اللعبة";
-  $("#mResign").disabled = seat == null || isBusy();
-  $("#mEnd").textContent = "أنهِ اللعبة الآن"; $("#mEnd").disabled = !canEnd;
-  $("#gmenuNote").textContent = isBusy() && canEnd ? "الانسحاب متاح بعد انتهاء الحركة الجارية، والإنهاء متاح الآن." : isBusy() ? "انتظر حتى تنتهي الحركة الجارية." : !canEnd ? "إنهاء اللعبة للمضيف فقط. تستطيع الانسحاب وتبقى تتابع اللعب." : seat == null ? "الانسحاب متاح في دور اللاعب الحقيقي." : "الانسحاب يعيد أملاكك للسوق. الإنهاء يعلن الفائز بأعلى ثروة الآن.";
+  confirmExit = false;
+  $("#mExit").textContent = "الخروج من اللعبة";
+  $("#gmenuNote").textContent = isGuest()
+    ? "ستخرج من الغرفة وتعود أملاكك إلى السوق، ويكمل باقي اللاعبين."
+    : isHost() ? "ستنتهي اللعبة عند جميع اللاعبين، ويفوز صاحب أعلى ثروة." : "ستنتهي اللعبة الآن، ويفوز صاحب أعلى ثروة.";
   $("#gmenu").hidden = false;
 }
 $("#menu").addEventListener("click", openMenu);
 $("#mCancel").onclick = () => { $("#gmenu").hidden = true; };
-$("#mResign").onclick = () => {
-  if (confirmAct !== "resign") { confirmAct = "resign"; $("#mResign").textContent = "اضغط مرة ثانية للتأكيد"; return; }
-  $("#gmenu").hidden = true; const seat = myResignSeat(); if (seat == null) return;
-  if (isGuest()) { NET.link.send({ t: "resign" }); return; }
-  doResign(seat);
-};
-$("#mEnd").onclick = () => {
-  if (confirmAct !== "end") { confirmAct = "end"; $("#mEnd").textContent = "اضغط مرة ثانية للتأكيد"; return; }
-  $("#gmenu").hidden = true; if (isGuest()) return;
+$("#mExit").onclick = () => {
+  if (!confirmExit) { confirmExit = true; $("#mExit").textContent = "اضغط مرة ثانية للتأكيد"; return; }
+  $("#gmenu").hidden = true;
+  if (isGuest()) {
+    NET.link.send({ t: "resign" });
+    setTimeout(() => { try { NET.link.close(); } catch (_) {} location.href = location.pathname; }, 400);
+    return;
+  }
   endGameNow();
 };
 // end immediately, even mid-turn: close any open auction / pending answers first
@@ -549,6 +546,7 @@ function doResign(seat) {
 function addLog(msg) {
   const li = document.createElement("li"); li.textContent = msg;
   $("#log ul").prepend(li); while ($("#log ul").children.length > 60) $("#log ul").lastChild.remove();
+  if (!$("#draw").hidden) return;            // no toast on top of the draw box
   $("#toast").textContent = msg; $("#toast").classList.add("show");
   clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 2600);
 }
@@ -875,8 +873,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=19")).json();
-  try { data.net = await (await fetch("map/roads.json?v=19")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=20")).json();
+  try { data.net = await (await fetch("map/roads.json?v=20")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

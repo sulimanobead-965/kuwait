@@ -7,8 +7,8 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=19">
-<link rel="stylesheet" href="game/themes.css?v=19">
+<link rel="stylesheet" href="game/style.css?v=20">
+<link rel="stylesheet" href="game/themes.css?v=20">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -67,7 +67,7 @@
         <li><b>الصفقات:</b> من لوحة منطقة يملكها غيرك اعرض عليه مالاً أو منطقة من أملاكك مقابلها.</li>
         <li><b>الاستحواذ:</b> إذا نزلت في أرض خصم بلا مبانٍ يمكنك شراؤها منه بـ 150% من سعرها.</li>
         <li><b>أونلاين:</b> «أنشئ غرفة» ثم أرسل الرمز لأصدقائك، وكل واحد يختار «انضم لغرفة» من جهازه. جهاز المضيف يدير اللعبة، فأبقِه مفتوحاً حتى النهاية.</li>
-        <li><b>الانسحاب والإنهاء:</b> من زر الراية في الشريط السفلي يستطيع اللاعب الانسحاب (تعود أملاكه للسوق)، أو إنهاء اللعبة الآن ويفوز صاحب أعلى ثروة. أونلاين: الإنهاء للمضيف فقط.</li>
+        <li><b>الخروج من اللعبة:</b> زر الراية في الشريط السفلي. على جهاز واحد أو للمضيف: تنتهي اللعبة ويفوز صاحب أعلى ثروة. للضيف أونلاين: يخرج وحده، وتعود أملاكه للسوق، ويكمل الباقون.</li>
         <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
     </details>
@@ -85,9 +85,8 @@
     <div class="turn"><b id="turnname"></b><span id="ap" aria-label="النقاط المتبقية"></span></div>
     <div class="btns">
       <button id="home" class="sq" title="انتقل إلى سيارتي" aria-label="انتقل إلى سيارتي"><span data-ic="pin"></span></button>
-      <button id="follow" class="sq on" title="تتبع الكاميرا" aria-label="تتبع الكاميرا"><span data-ic="camera"></span></button>
       <button id="logbtn" class="sq" title="السجل" aria-label="السجل"><span data-ic="scroll"></span></button>
-      <button id="menu" class="sq" title="انسحاب أو إنهاء اللعبة" aria-label="خيارات اللعبة"><span data-ic="flag"></span></button>
+      <button id="menu" class="sq" title="الخروج من اللعبة" aria-label="الخروج من اللعبة"><span data-ic="flag"></span></button>
       <button id="roll" class="btn-play"><span data-ic="card" data-s="26"></span>اسحب القرعة</button>
       <button id="endturn" class="btn-play end" hidden><span data-ic="play" data-s="24"></span>إنهاء الدور</button>
     </div>
@@ -112,10 +111,9 @@
 <section id="netlost" class="modal" hidden><div class="card"><div class="body"><h2>انقطع الاتصال</h2><p id="netlostMsg">انقطع الاتصال بالمضيف.</p></div><button class="btn-play" onclick="location.href=location.pathname">العودة للبداية</button></div></section>
 
 <section id="gmenu" class="modal" hidden>
-  <div class="card"><div class="body"><span data-ic="flag" data-s="56"></span><h2>خيارات اللعبة</h2><p class="sub" id="gmenuNote"></p></div>
+  <div class="card"><div class="body"><span data-ic="flag" data-s="56"></span><h2>الخروج من اللعبة</h2><p class="sub" id="gmenuNote"></p></div>
     <div class="menubtns">
-      <button id="mResign" class="btn-play">انسحب من اللعبة</button>
-      <button id="mEnd" class="btn-play end">أنهِ اللعبة الآن</button>
+      <button id="mExit" class="btn-play">الخروج من اللعبة</button>
       <button id="mCancel" class="ghost">رجوع</button>
     </div>
   </div>
@@ -129,7 +127,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "19";
+  window.DIRA_BUILD = "20";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -144,6 +142,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=19"></script>
+<script type="module" src="game/main.js?v=20"></script>
 </body>
 </html>
