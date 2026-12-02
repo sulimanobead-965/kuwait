@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=30";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=30";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=30";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=30";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=30";
-import { icon } from "./icons.js?v=30";
-import { hostRoom, joinRoom } from "./net.js?v=30";
+import * as THREE from "./vendor/three.module.min.js?v=31";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=31";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=31";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=31";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=31";
+import { icon } from "./icons.js?v=31";
+import { hostRoom, joinRoom } from "./net.js?v=31";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=30";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=31";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -284,8 +284,8 @@ function renderHUD() {
   $("#players").innerHTML = game.players.map((p, i) => `
     <div class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" style="--c:${PLAYER_COLORS[i]}">
       <span class="av">${icon(p.token, 30)}</span><span class="nm">${p.name}${p.ai ? " 🤖" : ""}${NET && isMine(i) ? " (أنت)" : ""}${p.skip ? " ⛔" : ""}</span>
-      <span class="res">${icon("coin", 22)}<span class="num">${fmt(p.cash)}</span></span>
-      <span class="res w">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
+      <span class="res" title="الثروة: النقد + قيمة الأراضي والمباني">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
+      <span class="res w" title="النقد">${icon("coin", 18)}<span class="num">${fmt(p.cash)}</span></span>
     </div>`).join("");
   const pl = game.cur();
   $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
@@ -619,7 +619,7 @@ function startGame(players, rounds) {
 function showWin(w) {
   const r = game.ranking();
   $("#win").hidden = false;
-  $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}<b class="num">${x.p.resigned ? "انسحب" : x.w < 0 ? "مفلس" : fmt(x.w)}</b></li>`).join("")}</ol>`;
+  $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><p class="sub">الترتيب حسب الثروة = النقد + قيمة الأراضي والمباني</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}${x.p.resigned || x.w < 0 ? `<b>${x.p.resigned ? "انسحب" : "مفلس"}</b>` : `<span class="brk"><span class="num">${fmt(x.p.cash)}</span> نقد + <span class="num">${fmt(x.w - x.p.cash)}</span> أصول</span><b class="num">${fmt(x.w)}</b>`}</li>`).join("")}</ol>`;
 }
 $("#again").onclick = () => { if (NET) { location.href = location.pathname; return; } $("#win").hidden = true; $("#setup").hidden = false; $("#hud").hidden = true; };
 
@@ -873,8 +873,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=30")).json();
-  try { data.net = await (await fetch("map/roads.json?v=30")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=31")).json();
+  try { data.net = await (await fetch("map/roads.json?v=31")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

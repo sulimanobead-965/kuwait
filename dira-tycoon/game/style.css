@@ -203,7 +203,7 @@ button{font:inherit;cursor:pointer}
 @media (max-width:640px){
   .badge{height:34px;font-size:13px}
   .badge .ic{width:26px;height:26px}
-  .pl .res.w{display:none}
+  .pl .res.w{font-size:11px}
   #panel{top:auto;bottom:104px;inset-inline:12px;width:auto;max-height:48%}
   #panel dl{grid-template-columns:auto 1fr;font-size:13px;gap:3px 10px}
   #panel dt .ic{width:18px;height:18px}
@@ -254,3 +254,6 @@ button{font:inherit;cursor:pointer}
 #spGo:active{transform:translateY(2px)}
 #spGo:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #splash.hide{opacity:0;transition:opacity .35s;pointer-events:none}
+
+#win li .brk{font-size:12px;opacity:.8;margin-inline-start:auto}
+#win li b{margin-inline-start:10px}
