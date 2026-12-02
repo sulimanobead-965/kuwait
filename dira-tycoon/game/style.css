@@ -243,12 +243,14 @@ button{font:inherit;cursor:pointer}
 #draw,#draw[hidden]{top:50%;transform:translate(-50%,-50%)}
 @media (max-width:640px){ #draw{top:50%} }
 
-/* ---------- full-screen 3D splash (supplied art; the start button is a hotspot over the art) ---------- */
-#splash{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow:hidden;background:radial-gradient(120% 70% at 50% 50%,#3f8fd0 0%,#0a64b0 55%,#03569f 100%)}
-#splash .sp-bg{display:none}
-#splash .sp-art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(100svh,calc(100vw * 1678 / 944));aspect-ratio:944/1678;max-width:100vw}
-#splash img{display:block;width:100%;height:100%;object-fit:contain}
-#spGo{position:absolute;left:13.5%;width:71.5%;top:77.3%;height:10.6%;border:0;background:transparent;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#spGo:active{background:rgba(255,255,255,.18)}
-#spGo:focus-visible{outline:3px solid #fff}
+/* ---------- full-screen splash: flat scene (towers + sailboats), green title, one button ---------- */
+#splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:linear-gradient(#fff6d6 0%,#ffe7a8 45.9%,#7fd8c8 46%,#16968a 100%)}
+#splash .sp-scene{position:absolute;inset:0;width:100%;height:100%}
+#splash .sp-ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(16vh,90px) 9% max(9vh,calc(env(safe-area-inset-bottom) + 40px))}
+.sp-title{font:900 clamp(56px,17vw,120px)/.95 Poppins,Cairo,sans-serif;color:#0e7c66;letter-spacing:-.02em;text-shadow:5px 5px 0 #ffd23f;white-space:nowrap}
+#spGo{width:min(340px,100%);border:0;border-radius:999px;padding:16px 0;font:800 20px Cairo,Tajawal,sans-serif;color:#fff;background:#0e7c66;box-shadow:0 6px 0 #0a5a4a,0 14px 24px rgba(0,60,50,.3);cursor:pointer}
+#spGo:active{transform:translateY(3px);box-shadow:0 3px 0 #0a5a4a}
+#spGo:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #splash.hide{opacity:0;transition:opacity .35s;pointer-events:none}
+
+@media (min-aspect-ratio:3/4){ #splash .sp-scene{left:50%;right:auto;width:calc(100vh * 390 / 844);width:calc(100dvh * 390 / 844);transform:translateX(-50%)} }
