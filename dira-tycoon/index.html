@@ -21,8 +21,8 @@
 <link rel="apple-touch-icon" href="game/assets/icon.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&family=Poppins:wght@900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=38">
-<link rel="stylesheet" href="game/themes.css?v=38">
+<link rel="stylesheet" href="game/style.css?v=39">
+<link rel="stylesheet" href="game/themes.css?v=39">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -49,14 +49,14 @@
 
 <section id="splash" aria-label="شاشة البداية">
   <div class="sp-box">
-    <img class="sp-img" src="game/assets/cover.jpg?v=38" alt="Tycoon" width="940" height="1673" decoding="async" fetchpriority="high">
+    <img class="sp-img" src="game/assets/cover.jpg?v=39" alt="Tycoon" width="940" height="1673" decoding="async" fetchpriority="high">
     <button id="spGo" type="button">ابدأ اللعب</button>
   </div>
 </section>
 
 <section id="setup" class="modal" hidden>
   <div class="card">
-    <div class="title"><span data-ic="trophy" data-s="46"></span><h1 dir="ltr">Tycoon</h1><span data-ic="city" data-s="46"></span></div>
+    <div class="title"><h1 class="logo" dir="ltr">Tycoon</h1></div>
     <div class="tabs" role="tablist">
       <button data-mode="local" class="on" role="tab">على جهاز واحد</button>
       <button data-mode="host" role="tab">دعوة لاعب</button>
@@ -69,7 +69,7 @@
     </div>
     <div id="m-host" hidden>
       <p class="hint">العب مع أصدقائك كل واحد من جهازه: أرسل لهم الرمز أو رابط الدعوة.</p>
-      <div class="me-row"><span class="tokic"></span><input class="nm" value="المضيف" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
+      <div class="me-row"><span class="tokic"></span><input class="nm" value="" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
       <button id="hCreate" class="btn-play end">دعوة لاعب</button>
       <div id="hRoom" hidden>
         <div class="roomcode">رمز الدعوة <b id="hCode" class="num"></b></div>
@@ -81,7 +81,7 @@
       <p class="hint st" id="hStatus"></p>
     </div>
     <div id="m-join" hidden>
-      <div class="me-row"><span class="tokic"></span><input class="nm" value="لاعب" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
+      <div class="me-row"><span class="tokic"></span><input class="nm" value="" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
       <input id="jCode" class="codein num" placeholder="رمز الدعوة" maxlength="4" autocomplete="off" aria-label="رمز الدعوة">
       <button id="jGo" class="btn-play end">انضم</button>
       <p class="hint st" id="jStatus"></p>
@@ -124,10 +124,10 @@
     <div class="turn"><b id="turnname"></b><span id="ap" aria-label="النقاط المتبقية"></span></div>
     <div class="btns">
       <button id="home" class="sq" title="انتقل إلى سيارتي" aria-label="انتقل إلى سيارتي"><span data-ic="pin"></span></button>
-      <button id="logbtn" class="sq" title="السجل" aria-label="السجل"><span data-ic="scroll"></span></button>
+      <button id="chatbtn" class="sq" title="المحادثة" aria-label="المحادثة" hidden><span data-ic="chat"></span><span class="unread" id="chatUnread" hidden></span></button>
       <button id="menu" class="sq" title="الخروج من اللعبة" aria-label="الخروج من اللعبة"><span data-ic="flag"></span></button>
-      <button id="roll" class="btn-play"><span data-ic="card" data-s="26"></span>اسحب القرعة</button>
-      <button id="endturn" class="btn-play end" hidden><span data-ic="play" data-s="24"></span>إنهاء الدور</button>
+      <button id="roll" class="btn-round" aria-label="العب">العب</button>
+      <button id="endturn" class="btn-play end" hidden><span data-ic="play" data-s="24"></span>إنهاء الجولة<span class="cd" id="endCd" hidden></span></button>
     </div>
   </footer>
   <div id="draw" hidden>
@@ -137,6 +137,11 @@
   </div>
   <div id="log"><ul></ul></div>
   <div id="toast"></div>
+  <section id="chat" hidden aria-label="المحادثة">
+    <div class="ch-head"><b>المحادثة</b><button type="button" class="x" id="chatClose" aria-label="إغلاق"><span data-ic="close" data-s="16"></span></button></div>
+    <ul id="chatList"><li class="empty">اكتب رسالة للاعبين…</li></ul>
+    <form id="chatForm" autocomplete="off"><input id="chatIn" maxlength="200" placeholder="اكتب رسالة…" aria-label="رسالة"><button type="submit" aria-label="إرسال"><span data-ic="send" data-s="20"></span></button></form>
+  </section>
 </div>
 
 <section id="cardm" class="modal" hidden>
@@ -166,7 +171,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "38";
+  window.DIRA_BUILD = "39";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -181,6 +186,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=38"></script>
+<script type="module" src="game/main.js?v=39"></script>
 </body>
 </html>

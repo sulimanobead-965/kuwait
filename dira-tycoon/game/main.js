@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=38";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=38";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=38";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=38";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=38";
-import { icon } from "./icons.js?v=38";
-import { hostRoom, joinRoom } from "./net.js?v=38";
+import * as THREE from "./vendor/three.module.min.js?v=39";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=39";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=39";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=39";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=39";
+import { icon } from "./icons.js?v=39";
+import { hostRoom, joinRoom } from "./net.js?v=39";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=38";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=39";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -526,10 +526,51 @@ async function doRoll(fast) {
 }
 const fx = (msg) => { if (isHost()) NET.link.broadcast({ t: "fx", ...msg }); };
 $("#home").addEventListener("click", () => flyTo(game.P(game.players[isGuest() ? NET.seat : game.turn].pos).world, 45));
-$("#logbtn").addEventListener("click", () => {
-  const open = $("#log").classList.toggle("open");
-  if (open && selected) { selected = null; renderPanel(); highlight(); }   // never stack the log on the panel
+// ---------------------------------------------------------------- live chat (online games)
+const chat = { unread: 0 };
+function chatOpen() { return !$("#chat").hidden; }
+function setUnread(n) { chat.unread = n; const b = $("#chatUnread"); b.hidden = !n; b.textContent = n > 9 ? "9+" : n; }
+function showChat(seat, text) {
+  const p = game && game.players[seat]; if (!p || typeof text !== "string") return;
+  text = text.trim().slice(0, 200); if (!text) return;
+  const list = $("#chatList"), e = list.querySelector(".empty"); if (e) e.remove();
+  const li = document.createElement("li"); li.className = isMine(seat) || (isGuest() && seat === NET.seat) ? "me" : "";
+  li.style.setProperty("--c", PLAYER_COLORS[seat]);
+  const who = document.createElement("b"); who.textContent = p.name; const t = document.createElement("span"); t.textContent = text;
+  li.append(who, t); list.append(li); while (list.children.length > 80) list.firstChild.remove();
+  list.scrollTop = list.scrollHeight;
+  if (!chatOpen() && !li.className) {
+    setUnread(chat.unread + 1);
+    const btn = $("#chatbtn"); btn.classList.remove("ping"); void btn.offsetWidth; btn.classList.add("ping");
+    $("#toast").textContent = `💬 ${p.name}: ${text}`; $("#toast").classList.add("show");
+    clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 3200);
+  }
+}
+function mySeat() { return isGuest() ? NET.seat : game.players.findIndex((p, i) => isMine(i)); }
+$("#chatbtn").addEventListener("click", () => {
+  const open = $("#chat").hidden; $("#chat").hidden = !open;
+  if (open) { setUnread(0); if (selected) { selected = null; renderPanel(); highlight(); } const l = $("#chatList"); l.scrollTop = l.scrollHeight; setTimeout(() => $("#chatIn").focus(), 50); }
 });
+$("#chatClose").addEventListener("click", () => { $("#chat").hidden = true; });
+$("#chatForm").addEventListener("submit", (e) => {
+  e.preventDefault(); const text = $("#chatIn").value.trim().slice(0, 200); if (!text || !NET || !game) return;
+  $("#chatIn").value = "";
+  if (isGuest()) { NET.link.send({ t: "chat", text }); return; }
+  const seat = mySeat(); showChat(seat, text); NET.link.broadcast({ t: "chat", seat, text });
+});
+
+// ---------------------------------------------------------------- end-of-turn timer: 30 s idle after playing ends the turn
+const TURN_IDLE = 30; let idle = 0;
+["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, () => { idle = 0; }, { capture: true, passive: true }));
+setInterval(() => {
+  const btn = $("#endturn"), cd = $("#endCd");
+  const waiting = game && !game.winner && isHuman() && game.cur().rolled && !btn.hidden && !btn.disabled
+    && $("#cardm").hidden && $("#auction").hidden && $("#ask").hidden && $("#trade").hidden && $("#gmenu").hidden;
+  if (!waiting) { idle = 0; cd.hidden = true; return; }
+  idle++; const left = Math.max(0, TURN_IDLE - idle);
+  cd.hidden = false; cd.textContent = left; btn.classList.toggle("hurry", left <= 10);
+  if (left === 0) { idle = 0; cd.hidden = true; btn.click(); }
+}, 1000);
 
 // ---------------------------------------------------------------- withdraw / end the game
 // one "exit" button: a guest leaves alone (withdraws); the host or a single device ends the game for everyone
@@ -615,20 +656,22 @@ function addRow(name, ai) {
     <select class="typ" aria-label="نوع اللاعب"><option value="h" ${ai ? "" : "selected"}>لاعب حقيقي</option><option value="ai" ${ai ? "selected" : ""}>كمبيوتر</option></select>
     <button class="rm" aria-label="حذف">✕</button>`;
   row.querySelector(".rm").onclick = () => { if (setupRows.children.length > 2) { row.remove(); recolor(); } };
-  row.querySelector(".tok").onchange = (e) => { row.querySelector(".tokic").innerHTML = icon(e.target.value, 34); };
+  const inp = row.querySelector("input"); inp.placeholder = TOKENS[tk];
+  row.querySelector(".tok").onchange = (e) => { row.querySelector(".tokic").innerHTML = icon(e.target.value, 34); inp.placeholder = TOKENS[e.target.value]; };
   setupRows.appendChild(row);
 }
 function recolor() { [...setupRows.children].forEach((r, i) => r.style.setProperty("--c", PLAYER_COLORS[i])); }
-addRow("أنت", false); addRow("بو فهد", true); addRow("أم سالم", true); addRow("التاجر", true);
+addRow("", false); addRow("بو فهد", true); addRow("أم سالم", true); addRow("التاجر", true);
 $("#addp").onclick = () => addRow(`لاعب ${setupRows.children.length + 1}`, true);
 $("#start").onclick = () => {
   if (mode === "host") { startOnline(); return; }
-  const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || "لاعب", ai: r.querySelector("select.typ").value === "ai", token: r.querySelector(".tok").value }));
+  const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || TOKENS[r.querySelector(".tok").value], ai: r.querySelector("select.typ").value === "ai", token: r.querySelector(".tok").value }));
   startGame(players, +$("#rounds").value);
 };
 
 function startGame(players, rounds) {
   game = new Game(data, players, { rounds });
+  $("#chatbtn").hidden = !NET;
   for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
   game.on((type, d) => {
     if (type === "log") { addLog(d); if (isHost()) NET.link.broadcast({ t: "log", msg: d }); }
@@ -668,6 +711,7 @@ const hostQueue = [], ACTS = new Set(["buy", "build", "takeover", "mortgage", "u
 function onGuestMsg(peer, m) {
   if (!game) { lobbyMsg(peer, m); return; }
   const seat = game.players.findIndex((p) => p.remote === peer); if (seat < 0) return;
+  if (m.t === "chat") { const text = String(m.text || "").slice(0, 200); showChat(seat, text); NET.link.broadcast({ t: "chat", seat, text }); return; }
   if (m.t === "bid" || m.t === "tradeReply") {
     const w = pending[m.t === "bid" ? "bid" : "ask"];
     if (w && w.seat === seat) w.done(m.t === "bid" ? m.a : !!m.yes);
@@ -769,12 +813,14 @@ function onHostMsg(m) {
   else if (m.t === "start") startGuest(m);
   else if (m.t === "state") { if (game && NET.seat != null) applyState(m); }
   else if (m.t === "log") addLog(m.msg);
+  else if (m.t === "chat") showChat(m.seat, m.text);
   else if (m.t === "fx") fxChain = fxChain.then(() => playFx(m)).catch(() => {});
   else if (m.t === "ask") showAsk(m.o, (yes) => NET.link.send({ t: "tradeReply", yes }));
 }
 function startGuest(m) {
   NET.seat = m.seat;
   game = new Game(data, m.players.map((p) => ({ ...p })), { rounds: m.rounds });
+  $("#chatbtn").hidden = false;
   for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
   $("#log ul").innerHTML = ""; lastRoll = null; fxChain = Promise.resolve(); fxRunning = 0;
   placeTokens();
@@ -823,11 +869,11 @@ function syncTokens() {
 
 // ---------------------------------------------------------------- setup screen: modes
 let mode = "local";
-function meRow(sel) { const r = $(sel + " .me-row"); return { name: r.querySelector(".nm").value.trim() || "لاعب", token: r.querySelector(".tok").value }; }
+function meRow(sel) { const r = $(sel + " .me-row"), token = r.querySelector(".tok").value; return { name: r.querySelector(".nm").value.trim() || TOKENS[token], token }; }
 function fillMeRow(sel, tk) {
   const r = $(sel + " .me-row"), s = r.querySelector(".tok");
   s.innerHTML = Object.keys(TOKENS).map((k) => `<option value="${k}" ${k === tk ? "selected" : ""}>${TOKENS[k]}</option>`).join("");
-  const ic = () => { r.querySelector(".tokic").innerHTML = icon(s.value, 36); }; s.onchange = ic; ic();
+  const ic = () => { r.querySelector(".tokic").innerHTML = icon(s.value, 36); r.querySelector(".nm").placeholder = TOKENS[s.value]; }; s.onchange = ic; ic();
 }
 fillMeRow("#m-host", "falcon"); fillMeRow("#m-join", "dhow");
 function setMode(m) {
@@ -913,8 +959,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=38")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=38")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=39")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=39")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
