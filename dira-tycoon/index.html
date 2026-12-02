@@ -7,7 +7,7 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=9">
+<link rel="stylesheet" href="game/style.css?v=10">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -17,7 +17,7 @@
 <section id="setup" class="modal" hidden>
   <div class="card">
     <div class="title"><span data-ic="trophy" data-s="46"></span><h1>ديرة تايكون</h1><span data-ic="city" data-s="46"></span></div>
-    <p class="sub">تنقّل بحرية بين مناطق الكويت، اشترِ الأراضي، ابنِ الأبراج والمولات، وسيطر على المحافظات.</p>
+    <p class="sub">اسحب القرعة الإلكترونية وانتقل بين مناطق الكويت، اشترِ الأراضي، ابنِ الأبراج والمولات، وسيطر على المحافظات.</p>
     <h3>اللاعبون</h3>
     <div id="setup-rows"></div>
     <button id="addp" class="ghost">+ إضافة لاعب</button>
@@ -27,12 +27,14 @@
     <details class="rules">
       <summary>كيف تلعب؟</summary>
       <ul>
-        <li>لكل لاعب <b>4 نقاط</b> في الدور. الانتقال لمنطقة مجاورة = نقطة (العبّارة = نقطتان).</li>
-        <li><b>الشراء:</b> المنطقة التي تقف عليها، أو أي منطقة مجاورة لأملاكك (نقطة واحدة).</li>
+        <li>اختر قطعتك الكويتية: الصقّار، النوخذة، الغوّاص، القهوجي، راعي البل، أو الحدّاق.</li>
+        <li><b>القرعة الإلكترونية:</b> اضغط «اسحب القرعة» فيُرمى نردان، ثم يختار النظام عشوائياً منطقة تبعد عنك نصف المجموع خطوات، وتنتقل إليها.</li>
+        <li><b>الشراء:</b> تستطيع شراء المنطقة التي تنزل فيها إن كانت متاحة. وإن نزلت في أرض غيرك تدفع له الإيجار.</li>
+        <li><b>بطاقات الديوانية:</b> أحياناً تسحب بطاقة: جائزة، منحة، مخالفة، حجز في المخفر، أو انتقال مفاجئ.</li>
         <li><b>البناء:</b> بيوت ← عمارة ← برج ← مول. البرج يحتاج 3 قطع في المحافظة، والمول يحتاج نصفها (حتى 5).</li>
-        <li>من يدخل أرضك يدفع لك <b>رسوم مرور</b>، وتحصّل <b>دخلاً</b> من أملاكك في نهاية كل جولة.</li>
+        <li>تحصّل <b>دخلاً</b> من أملاكك في نهاية كل جولة.</li>
         <li>امتلاك محافظة كاملة يضاعف الدخل والرسوم فيها.</li>
-        <li><b>الاستحواذ:</b> قف على أرض خصم بلا مبانٍ وادفع 150% من سعرها (نقطتان).</li>
+        <li><b>الاستحواذ:</b> إذا نزلت في أرض خصم بلا مبانٍ يمكنك شراؤها منه بـ 150% من سعرها.</li>
         <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
     </details>
@@ -52,12 +54,18 @@
       <button id="home" class="sq" title="انتقل إلى سيارتي" aria-label="انتقل إلى سيارتي"><span data-ic="pin"></span></button>
       <button id="follow" class="sq on" title="تتبع الكاميرا" aria-label="تتبع الكاميرا"><span data-ic="camera"></span></button>
       <button id="logbtn" class="sq" title="السجل" aria-label="السجل"><span data-ic="scroll"></span></button>
-      <button id="endturn" class="btn-play"><span data-ic="play" data-s="24"></span>إنهاء الدور</button>
+      <button id="roll" class="btn-play"><span data-ic="dice" data-s="26"></span>اسحب القرعة</button>
+      <button id="endturn" class="btn-play end" hidden><span data-ic="play" data-s="24"></span>إنهاء الدور</button>
     </div>
   </footer>
+  <div id="dice" hidden><div class="dice-row"><div class="die" id="d1"></div><div class="die" id="d2"></div></div><div class="dice-sum" id="dsum"></div></div>
   <div id="log"><ul></ul></div>
   <div id="toast"></div>
 </div>
+
+<section id="cardm" class="modal" hidden>
+  <div class="card"><div class="body"></div><button id="cardok" class="btn-play"><span data-ic="play" data-s="24"></span>تمام</button></div>
+</section>
 
 <section id="win" class="modal" hidden>
   <div class="card"><div class="body"></div><button id="again" class="btn-play"><span data-ic="play" data-s="26"></span>لعبة جديدة</button></div>
@@ -70,6 +78,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=9"></script>
+<script type="module" src="game/main.js?v=10"></script>
 </body>
 </html>

@@ -113,6 +113,30 @@ button{font:inherit;cursor:pointer}
 #toast{position:fixed;left:50%;bottom:110px;transform:translate(-50%,20px);opacity:0;background:linear-gradient(180deg,#1fb7b3,var(--teal2));color:#fff;font-weight:700;padding:9px 16px;border-radius:16px;font-size:14px;max-width:min(520px,90%);text-align:center;transition:.25s;pointer-events:none;z-index:9;box-shadow:0 0 0 2px var(--gold),0 8px 18px rgba(0,0,0,.3)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 
+/* ---------- electronic dice ---------- */
+#dice{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;z-index:15;background:radial-gradient(circle,rgba(8,40,50,.35),rgba(8,40,50,0) 60%);pointer-events:none}
+.dice-row{display:flex;gap:34px;perspective:700px}
+.die{position:relative;width:86px;height:86px;transform-style:preserve-3d}
+.die .face{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:12px;border-radius:18px;
+  background:radial-gradient(circle at 30% 25%,#ffffff,#e9eef3 60%,#c9d3dc);box-shadow:inset 0 -6px 10px rgba(0,0,0,.12),0 0 0 3px var(--gold);backface-visibility:hidden}
+.die .face i{place-self:center;width:15px;height:15px;border-radius:50%}
+.die .face i.p{background:radial-gradient(circle at 35% 30%,#ff8a7a,#c81f2c);box-shadow:inset 0 2px 2px rgba(0,0,0,.3)}
+.die .f1{transform:translateZ(43px)} .die .f6{transform:rotateY(180deg) translateZ(43px)}
+.die .f2{transform:rotateY(90deg) translateZ(43px)} .die .f5{transform:rotateY(-90deg) translateZ(43px)}
+.die .f3{transform:rotateX(90deg) translateZ(43px)} .die .f4{transform:rotateX(-90deg) translateZ(43px)}
+.dice-sum{min-height:44px;padding:8px 18px;border-radius:999px;color:#fff;font-size:20px;font-weight:900;background:linear-gradient(180deg,#1fb7b3,var(--teal2));box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--gold2),0 8px 18px rgba(0,0,0,.35)}
+.dice-sum:empty{visibility:hidden}
+.btn-play.end{background:linear-gradient(180deg,#6fe08f 0%,var(--green) 40%,var(--green2) 100%);box-shadow:0 0 0 3px var(--gold),0 0 0 5px var(--gold2),0 5px 0 5px #11552a,0 12px 18px rgba(0,0,0,.35)}
+#ap{align-items:center;gap:4px;font-weight:900}
+.srow{display:grid;grid-template-columns:auto 1fr 1fr auto;grid-template-areas:"ic nm nm rm" "ic tk ty rm";gap:6px 8px}
+.srow .tokic{grid-area:ic;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff,#d5dde2);box-shadow:0 0 0 3px var(--c),0 0 0 5px #fff}
+.srow input{grid-area:nm} .srow .tok{grid-area:tk} .srow .typ{grid-area:ty} .srow .rm{grid-area:rm;align-self:center}
+#cardm .body{text-align:center}
+#cardm .body .ic{margin:0 auto}
+#cardm h2{margin:6px 0 2px;color:var(--tealDark)}
+#cardm h3{margin:4px 0;font-size:22px}
+#cardm .btn-play{width:100%;margin-top:10px}
+
 /* ---------- win ---------- */
 #win .body{text-align:center}
 #win .body .ic{margin:0 auto}
@@ -137,4 +161,9 @@ button{font:inherit;cursor:pointer}
   .btns .sq .ic{width:26px;height:26px}
   .bar .btn-play{font-size:15px;padding:8px 12px 10px;gap:4px}
   .bar .btn-play .ic{width:18px;height:18px}
+  .die{width:70px;height:70px} .die .face{padding:9px;border-radius:15px} .die .face i{width:12px;height:12px}
+  .die .f1{transform:translateZ(35px)} .die .f6{transform:rotateY(180deg) translateZ(35px)}
+  .die .f2{transform:rotateY(90deg) translateZ(35px)} .die .f5{transform:rotateY(-90deg) translateZ(35px)}
+  .die .f3{transform:rotateX(90deg) translateZ(35px)} .die .f4{transform:rotateX(-90deg) translateZ(35px)}
+
 }

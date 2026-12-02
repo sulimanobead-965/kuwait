@@ -8,7 +8,23 @@ export const GOV = {
   jahra:     { name: "الجهراء",     color: "#b39a5b" },
 };
 export const LEVELS = ["أرض فضاء", "بيوت", "عمارة", "برج", "مول"];
-export const CFG = { startCash: 1500, ap: 4, rounds: 20, reserveAI: 120, ferryAP: 2, takeoverAP: 2 };
+export const CFG = { startCash: 1500, rounds: 20, reserveAI: 120, cardChance: 0.2 };
+// Kuwaiti playing pieces
+export const TOKENS = {
+  falcon: "الصقّار", dhow: "النوخذة", pearl: "الغوّاص", dallah: "القهوجي", camel: "راعي البل", qarqoor: "الحدّاق",
+};
+// diwaniya cards (drawn on some landings)
+export const CARDS = [
+  { id: "prize",  title: "ربحت مسابقة رمضانية", text: "تحصل على 120.", cash: 120 },
+  { id: "grant",  title: "منحة حكومية",          text: "تحصل على 150.", cash: 150 },
+  { id: "inherit",title: "ورث من الأهل",          text: "تحصل على 200.", cash: 200 },
+  { id: "fine",   title: "مخالفة مرورية",         text: "تدفع 50.", cash: -50 },
+  { id: "repair", title: "صيانة العقارات",        text: "تدفع 25 عن كل مستوى بناء تملكه.", perLevel: -25 },
+  { id: "jail",   title: "حجز في المخفر",         text: "تفقد دورك القادم.", skip: 1 },
+  { id: "ferry",  title: "تذكرة عبّارة",           text: "تنتقل فوراً إلى جزيرة فيلكا.", goto: "C29" },
+  { id: "souq",   title: "يوم في سوق المباركية",  text: "تنتقل فوراً إلى القبلة.", goto: "C03" },
+  { id: "dewan",  title: "عزيمة ديوانية",          text: "كل لاعب يعطيك 30.", fromEach: 30 },
+];
 const FERRIES = new Set(["H03|C29", "X18|X20"]);
 const BRIDGES = new Set(["C14|X02", "C27|X02", "X04|X19"]);
 const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
@@ -35,7 +51,7 @@ export class Game {
     this.govPlots = {};
     for (const p of Object.values(this.plots)) (this.govPlots[p.gov] ||= []).push(p.id);
     const starts = ["C02", "J01", "A12", "F08", "H03", "M02"];
-    this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], ap: CFG.ap, out: false }));
+    this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], rolled: false, skip: 0, out: false }));
     this.turn = 0; this.round = 1; this.log = []; this.winner = null;
     this.event = EVENTS[0]; this.listeners = [];
     this.say(`بدأت اللعبة: ${this.rounds} جولة. الدور على ${this.cur().name}.`);
@@ -72,51 +88,76 @@ export class Game {
   }
   owned(pi) { return Object.values(this.plots).filter((p) => p.owner === pi); }
 
-  // ---------- movement ----------
-  moveCost(a, b) {
-    const k = key(a, b);
-    if (this.event.id === "bridge" && BRIDGES.has(k)) return Infinity;
-    return FERRIES.has(k) ? CFG.ferryAP : 1;
+  // ---------- electronic draw (replaces free movement) ----------
+  open(a, b) { return !(this.event.id === "bridge" && BRIDGES.has(key(a, b))); }
+  bfs(src) {
+    const d = { [src]: 0 }, par = {}, q = [src];
+    while (q.length) { const u = q.shift(); for (const v of this.P(u).n) if (d[v] == null && this.open(u, v)) { d[v] = d[u] + 1; par[v] = u; q.push(v); } }
+    return { d, par };
   }
-  canMove(to) {
-    const pl = this.cur(); const from = this.P(pl.pos);
-    return !this.winner && from.n.includes(to) && pl.ap >= this.moveCost(pl.pos, to);
+  // Two electronic dice; the system then picks, at random, one area that many steps away.
+  roll() {
+    const pl = this.cur(); if (this.winner || pl.rolled) return null;
+    const d1 = 1 + rnd(6), d2 = 1 + rnd(6), steps = Math.ceil((d1 + d2) / 2);
+    const { d, par } = this.bfs(pl.pos);
+    let cands = this.ids.filter((id) => d[id] === steps);
+    if (!cands.length) { const max = Math.max(...Object.values(d).filter((x) => x <= steps)); cands = this.ids.filter((id) => d[id] === max && id !== pl.pos); }
+    if (!cands.length) cands = [pl.pos];
+    const target = cands[rnd(cands.length)];
+    const path = [target]; while (path[0] !== pl.pos && par[path[0]]) path.unshift(par[path[0]]);
+    if (path[0] !== pl.pos) path.unshift(pl.pos);
+    pl.rolled = true;
+    this.say(`🎲 ${pl.name} سحب ${d1} + ${d2} ← ${steps} خطوات إلى ${this.P(target).name}.`);
+    this.emit("change");
+    return { d1, d2, steps, cands, target, path };
   }
-  move(to) {
-    if (!this.canMove(to)) return false;
-    const pl = this.cur(); const cost = this.moveCost(pl.pos, to);
-    const from = pl.pos; pl.ap -= cost; pl.pos = to;
-    const p = this.P(to);
-    this.emit("move", { player: pl.idx, from, to });
+  // Arrive on the drawn area: pay rent, maybe draw a diwaniya card. Returns the card (if any).
+  land(id) {
+    const pl = this.cur(), from = pl.pos; pl.pos = id;
+    this.emit("move", { player: pl.idx, from, to: id });
+    const p = this.P(id);
     if (p.owner != null && p.owner !== pl.idx) {
       const t = this.toll(p);
-      this.say(`${pl.name} دخل ${p.name} ودفع رسوم مرور ${t} لـ ${this.players[p.owner].name}.`);
+      this.say(`${pl.name} نزل في ${p.name} ودفع إيجاراً ${t} لـ ${this.players[p.owner].name}.`);
       this.pay(pl.idx, p.owner, t);
     }
+    let card = null;
+    if (!pl.out && Math.random() < CFG.cardChance) card = this.applyCard(CARDS[rnd(CARDS.length)]);
     this.emit("change");
-    return true;
+    return card;
+  }
+  applyCard(c) {
+    const pl = this.cur();
+    this.say(`🃏 بطاقة ديوانية لـ ${pl.name}: ${c.title} — ${c.text}`);
+    if (c.cash > 0) pl.cash += c.cash;
+    if (c.cash < 0) this.pay(pl.idx, null, -c.cash);
+    if (c.perLevel) { const lv = this.owned(pl.idx).reduce((s, p) => s + p.level, 0); if (lv) this.pay(pl.idx, null, -c.perLevel * lv); }
+    if (c.skip) pl.skip += c.skip;
+    if (c.fromEach) for (const o of this.players) if (!o.out && o !== pl) { this.pay(o.idx, pl.idx, c.fromEach); }
+    if (c.goto) { const from = pl.pos; pl.pos = c.goto; this.emit("move", { player: pl.idx, from, to: c.goto, jump: true }); }
+    return c;
   }
 
   // ---------- actions ----------
   adjacentToOwned(pi, id) { return this.P(id).n.some((n) => this.plots[n].owner === pi); }
   canBuy(id) {
     const pl = this.cur(), p = this.P(id);
-    if (this.winner || !p.buyable || p.owner != null || pl.ap < 1 || pl.cash < p.price) return false;
-    return pl.pos === id || this.adjacentToOwned(pl.idx, id);
+    if (this.winner || !p.buyable || p.owner != null || !pl.rolled || pl.cash < p.price) return false;
+    return pl.pos === id;
   }
   buyReason(id) {
     const pl = this.cur(), p = this.P(id);
     if (!p.buyable) return "منطقة حكومية لا تُباع";
     if (p.owner != null) return "مملوكة";
-    if (!(pl.pos === id || this.adjacentToOwned(pl.idx, id))) return "قف عليها أو تملّك أرضاً مجاورة";
+    if (!pl.rolled) return "اسحب القرعة أولاً";
+    if (pl.pos !== id) return "تشتري المنطقة التي تنزل فيها فقط";
     if (pl.cash < p.price) return "المال لا يكفي";
-    if (pl.ap < 1) return "لا توجد نقاط";
     return "";
   }
   buy(id) {
     if (!this.canBuy(id)) return false;
     const pl = this.cur(), p = this.P(id);
-    pl.cash -= p.price; pl.ap -= 1; p.owner = pl.idx;
+    pl.cash -= p.price; p.owner = pl.idx;
     this.say(`${pl.name} اشترى ${p.name} بـ ${p.price}.`);
     if (this.ownsGov(pl.idx, p.gov)) this.say(`🎉 ${pl.name} يملك محافظة ${GOV[p.gov].name} كاملة! الدخل والرسوم فيها مضاعفة.`);
     this.emit("own", { id }); this.emit("change"); this.checkWin();
@@ -129,7 +170,7 @@ export class Game {
   }
   canBuild(id) {
     const pl = this.cur(), p = this.P(id);
-    if (this.winner || p.owner !== pl.idx || p.level >= 4 || pl.ap < 1 || pl.cash < this.buildCost(p)) return false;
+    if (this.winner || p.owner !== pl.idx || p.level >= 4 || !pl.rolled || pl.cash < this.buildCost(p)) return false;
     return this.govShare(pl.idx, p.gov) >= this.needForLevel(pl.idx, p, p.level + 1);
   }
   buildReason(id) {
@@ -139,13 +180,13 @@ export class Game {
     const need = this.needForLevel(pl.idx, p, p.level + 1);
     if (this.govShare(pl.idx, p.gov) < need) return `يحتاج ${need} قطع في ${GOV[p.gov].name}`;
     if (pl.cash < this.buildCost(p)) return "المال لا يكفي";
-    if (pl.ap < 1) return "لا توجد نقاط";
+    if (!pl.rolled) return "اسحب القرعة أولاً";
     return "";
   }
   build(id) {
     if (!this.canBuild(id)) return false;
     const pl = this.cur(), p = this.P(id), c = this.buildCost(p);
-    pl.cash -= c; pl.ap -= 1; p.level += 1;
+    pl.cash -= c; p.level += 1;
     this.say(`${pl.name} بنى ${LEVELS[p.level]} في ${p.name} بـ ${c}.`);
     this.emit("build", { id }); this.emit("change");
     return true;
@@ -154,12 +195,12 @@ export class Game {
   canTakeover(id) {
     const pl = this.cur(), p = this.P(id);
     return !this.winner && p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === id &&
-      pl.ap >= CFG.takeoverAP && pl.cash >= this.takeoverPrice(p);
+      pl.rolled && pl.cash >= this.takeoverPrice(p);
   }
   takeover(id) {
     if (!this.canTakeover(id)) return false;
     const pl = this.cur(), p = this.P(id), c = this.takeoverPrice(p), prev = p.owner;
-    pl.ap -= CFG.takeoverAP; this.pay(pl.idx, prev, c); p.owner = pl.idx;
+    this.pay(pl.idx, prev, c); p.owner = pl.idx;
     this.say(`${pl.name} استحوذ على ${p.name} من ${this.players[prev].name} بـ ${c}.`);
     this.emit("own", { id }); this.emit("change"); this.checkWin();
     return true;
@@ -199,8 +240,11 @@ export class Game {
     do {
       i = (i + 1) % this.players.length;
       if (i === 0) { this.endRound(); if (this.winner) return; }
-    } while (this.players[i].out);
-    this.turn = i; this.cur().ap = CFG.ap;
+      const q = this.players[i];
+      if (!q.out && q.skip > 0) { q.skip -= 1; this.say(`${q.name} محجوز ويفقد هذا الدور.`); continue; }
+      if (!q.out) break;
+    } while (true);
+    this.turn = i; this.cur().rolled = false;
     this.say(`الدور على ${this.cur().name}.`);
     this.emit("turn"); this.emit("change");
   }
@@ -251,32 +295,13 @@ export class Game {
   // Returns the next action for the current AI player, or null to end the turn.
   aiStep() {
     const pl = this.cur(), pi = pl.idx;
-    if (pl.ap <= 0 || this.winner) return null;
+    if (this.winner) return null;
+    if (!pl.rolled) return { type: "roll" };
     const reserve = CFG.reserveAI + this.round * 10;
-    const score = (p) => {
-      const share = this.govShare(pi, p.gov) / this.govPlots[p.gov].length;
-      return (p.price * 0.05 * (1 + (p.type === "نفط" ? 0.6 : 0))) / p.price * 100 + share * 6 + (p.landmark ? 1 : 0);
-    };
-    // 1) buy the best affordable plot within reach
-    const buyable = this.ids.filter((id) => this.canBuy(id) && this.cur().cash - this.P(id).price >= reserve);
-    if (buyable.length) {
-      buyable.sort((a, b) => score(this.P(b)) - score(this.P(a)));
-      return { type: "buy", id: buyable[0] };
-    }
-    // 2) build where it pays back fastest
-    const builds = this.owned(pi).filter((p) => this.canBuild(p.id) && pl.cash - this.buildCost(p) >= reserve * 1.5);
-    if (builds.length && Math.random() < 0.8) {
-      builds.sort((a, b) => b.price - a.price);
-      return { type: "build", id: builds[0].id };
-    }
-    // 3) hostile takeover if standing on a cheap enemy plot
+    if (this.canBuy(pl.pos) && pl.cash - this.P(pl.pos).price >= reserve) return { type: "buy", id: pl.pos };
     if (this.canTakeover(pl.pos) && pl.cash - this.takeoverPrice(this.P(pl.pos)) >= reserve * 2) return { type: "takeover", id: pl.pos };
-    // 4) move toward the best affordable free plot, avoiding tolls
-    const target = this.aiTarget(pi, reserve);
-    if (target) {
-      const step = this.path(pl.pos, target, pi)[1];
-      if (step && this.canMove(step)) return { type: "move", id: step };
-    }
+    const builds = this.owned(pi).filter((p) => this.canBuild(p.id) && pl.cash - this.buildCost(p) >= reserve * 1.5);
+    if (builds.length && Math.random() < 0.8) { builds.sort((a, b) => b.price - a.price); return { type: "build", id: builds[0].id }; }
     return null;
   }
   aiTarget(pi, reserve) {

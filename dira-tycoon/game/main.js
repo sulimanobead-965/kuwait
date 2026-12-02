@@ -1,9 +1,11 @@
-import * as THREE from "./vendor/three.module.min.js?v=8";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=8";
-import { Game, GOV, LEVELS, CFG } from "./logic.js?v=8";
-import { icon } from "./icons.js?v=8";
+import * as THREE from "./vendor/three.module.min.js?v=10";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=10";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=10";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=10";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=10";
+import { icon } from "./icons.js?v=10";
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=8";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=10";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -16,6 +18,8 @@ const canvas = $("#scene");
 const MOBILE = Math.min(innerWidth, innerHeight) < 700 || /iPhone|iPad|Android/i.test(navigator.userAgent);
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MOBILE ? 1.5 : 2));
+const pmrem = new THREE.PMREMGenerator(renderer);
+initTokenMaterials(pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
 canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); window.diraFail && diraFail("نفدت ذاكرة الرسومات في الجهاز. أعد تحميل الصفحة."); });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -194,7 +198,7 @@ function tokenSpot(pi, id) {
 function placeTokens() {
   tokenGroup.clear(); tokens = [];
   game.players.forEach((pl, i) => {
-    const t = carModel(PLAYER_COLORS[i]); t.position.copy(tokenSpot(i, pl.pos));
+    const t = makeToken(pl.token, PLAYER_COLORS[i]); t.position.copy(tokenSpot(i, pl.pos));
     const sc = Math.min(1, Math.max(0.8, game.P(pl.pos).size / 3)); t.scale.setScalar(sc);
     tokenGroup.add(t); tokens.push(t);
   });
@@ -204,7 +208,7 @@ function animateMove(pi, from, to) {
     const t = tokens[pi]; const a = t.position.clone(), b = tokenSpot(pi, to);
     const sc0 = t.scale.x, sc1 = Math.min(1, Math.max(0.8, game.P(to).size / 3));
     t.lookAt(b.x, t.position.y, b.z); t.rotateY(-Math.PI / 2);
-    const dur = 650, t0 = performance.now();
+    const dur = animateMove.fast ? 260 : 420, t0 = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       t.position.lerpVectors(a, b, e); t.position.y = TOP + Math.sin(k * Math.PI) * 1.2;
@@ -212,9 +216,10 @@ function animateMove(pi, from, to) {
       if (k < 1) requestAnimationFrame(step); else { t.position.y = TOP; res(); }
     };
     requestAnimationFrame(step);
-    if (follow) flyTo(b, null, 650);
+    if (follow) flyTo(b, null, dur);
   });
 }
+async function animatePath(pi, path) { for (let k = 1; k < path.length; k++) await animateMove(pi, path[k - 1], path[k]); }
 
 // ---------------------------------------------------------------- camera
 let follow = true, fly = null;
@@ -248,12 +253,14 @@ canvas.addEventListener("pointerup", (e) => {
 function select(id) {
   selected = id; renderPanel(); highlight();
 }
+let flash = null, cands = new Set();
 function highlight() {
-  const pl = game.cur(); const reach = new Set(isHuman() ? game.P(pl.pos).n.filter((n) => game.canMove(n)) : []);
+  const pl = game.cur();
   for (const [id, m] of Object.entries(meshes)) {
-    const e = id === selected ? 0.35 : reach.has(id) ? 0.18 : 0;
-    m.material[0].emissive.set(id === selected ? "#ffffff" : PLAYER_COLORS[pl.idx]); m.material[0].emissiveIntensity = e;
-    outlines[id].children.forEach((l) => { l.material.color.set(reach.has(id) ? PLAYER_COLORS[pl.idx] : id === selected ? "#ffd166" : "#ffffff"); l.material.opacity = reach.has(id) || id === selected ? 1 : 0; });
+    const on = id === flash, c = cands.has(id);
+    const e = on ? 0.75 : id === selected ? 0.35 : c ? 0.12 : 0;
+    m.material[0].emissive.set(on ? "#ffc61a" : id === selected ? "#ffffff" : PLAYER_COLORS[pl.idx]); m.material[0].emissiveIntensity = e;
+    outlines[id].children.forEach((l) => { l.material.color.set(on ? "#ffc61a" : c ? PLAYER_COLORS[pl.idx] : "#ffd166"); l.material.opacity = on || c || id === selected ? 1 : 0; });
   }
   tokens.forEach((t, i) => { t.userData.ring.material.opacity = i === game.turn ? 0.9 : 0; });
 }
@@ -267,14 +274,16 @@ function renderHUD() {
   $("#event").textContent = `${game.event.title}${game.event.text ? " — " + game.event.text : ""}`;
   $("#players").innerHTML = game.players.map((p, i) => `
     <div class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" style="--c:${PLAYER_COLORS[i]}">
-      <span class="av">${icon(p.ai ? "robot" : "user", 28)}</span><span class="nm">${p.name}</span>
+      <span class="av">${icon(p.token, 30)}</span><span class="nm">${p.name}${p.ai ? " 🤖" : ""}${p.skip ? " ⛔" : ""}</span>
       <span class="res">${icon("coin", 22)}<span class="num">${fmt(p.cash)}</span></span>
       <span class="res w">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
     </div>`).join("");
   const pl = game.cur();
-  $("#ap").innerHTML = Array.from({ length: CFG.ap }, (_, i) => `<span class="${i < pl.ap ? "" : "off"}">${icon("bolt", 24)}</span>`).join("");
+  $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("dice", 22)}<span class="num">${lastRoll.d1} + ${lastRoll.d2}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
-  $("#endturn").disabled = !isHuman();
+  const canRoll = isHuman() && !pl.rolled && !busy;
+  $("#roll").hidden = !(isHuman() && !pl.rolled); $("#roll").disabled = !canRoll;
+  $("#endturn").hidden = !$("#roll").hidden; $("#endturn").disabled = !isHuman() || busy;
 }
 function renderPanel() {
   const el = $("#panel");
@@ -285,11 +294,9 @@ function renderPanel() {
   const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok ? "" : "disabled"} title="${why || ""}">${icon(ICON[act], 32)}<span>${label}${!ok && why ? `<small>${why}</small>` : ""}</span></button>`;
   let actions = "";
   if (isHuman()) {
-    const near = game.P(pl.pos).n.includes(p.id);
-    if (near) { const c = game.moveCost(pl.pos, p.id); actions += btn("move", `انتقل هنا (${isFinite(c) ? c : "—"} نقطة)`, game.canMove(p.id), !isFinite(c) ? "الجسر مغلق" : "لا توجد نقاط"); }
     if (p.owner == null && p.buyable) actions += btn("buy", `اشترِ بـ ${fmt(p.price)}`, game.canBuy(p.id), game.buyReason(p.id));
     if (p.owner === pl.idx && p.level < 4) actions += btn("build", `ابنِ ${LEVELS[p.level + 1]} بـ ${fmt(game.buildCost(p))}`, game.canBuild(p.id), game.buildReason(p.id));
-    if (p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === p.id) actions += btn("takeover", `استحواذ بـ ${fmt(game.takeoverPrice(p))} (2 نقطة)`, game.canTakeover(p.id), "تحتاج نقطتين ومالاً كافياً");
+    if (p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === p.id) actions += btn("takeover", `استحواذ بـ ${fmt(game.takeoverPrice(p))}`, game.canTakeover(p.id), "المال لا يكفي");
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div><button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button></div>
@@ -312,11 +319,65 @@ $("#panel").addEventListener("click", (e) => {
 });
 async function doAction(type, id) {
   busy = true;
-  if (type === "move") { const from = game.cur().pos; if (game.move(id)) await animateMove(game.turn, from, id); }
-  else game[type](id);
+  game[type](id);
   busy = false; refreshAll();
 }
-$("#endturn").addEventListener("click", () => { if (isHuman() && !busy) { game.endTurn(); afterTurn(); } });
+$("#endturn").addEventListener("click", () => { if (isHuman() && !busy && game.cur().rolled) { selected = null; game.endTurn(); afterTurn(); } });
+$("#roll").addEventListener("click", () => { if (isHuman() && !busy && !game.cur().rolled) doRoll(false); });
+
+// ---------------------------------------------------------------- electronic draw: dice → roulette → move
+let lastRoll = null;
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
+function buildDie(el) {
+  el.innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? "p" : ""}"></i>`).join("")}</div>`).join("");
+}
+buildDie($("#d1")); buildDie($("#d2"));
+async function showDice(d1, d2, fast) {
+  const box = $("#dice"); box.hidden = false; $("#dsum").textContent = "";
+  const spin = (el, n, extra) => { const [x, y] = FACE_ROT[n]; el.style.transition = "none"; el.style.transform = "rotateX(0) rotateY(0)"; void el.offsetWidth;
+    el.style.transition = `transform ${fast ? 0.7 : 1.2}s cubic-bezier(.2,.8,.25,1)`; el.style.transform = `rotateX(${x + 720 + extra}deg) rotateY(${y + 720}deg) rotateZ(${extra / 4}deg)`; };
+  spin($("#d1"), d1, 360); spin($("#d2"), d2, 720);
+  await wait(fast ? 750 : 1250);
+  $("#dsum").innerHTML = `<span class="num">${d1} + ${d2}</span> ← <b class="num">${Math.ceil((d1 + d2) / 2)}</b> خطوات`;
+  await wait(fast ? 450 : 900);
+  box.hidden = true;
+}
+async function roulette(list, target, fast) {
+  cands = new Set(list);
+  const seq = []; const n = fast ? 8 : 16;
+  for (let k = 0; k < n; k++) seq.push(list[Math.floor(Math.random() * list.length)]);
+  seq.push(target);
+  const pts = list.map((id) => game.P(id).world); const mid = pts.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
+  if (follow) flyTo(mid, Math.max(45, Math.min(75, 30 + list.length * 3)), 600);
+  for (let k = 0; k < seq.length; k++) {
+    flash = seq[k]; highlight();
+    await wait((fast ? 50 : 70) + (k / seq.length) ** 2 * (fast ? 180 : 330));
+  }
+  for (let k = 0; k < 3; k++) { flash = null; highlight(); await wait(110); flash = target; highlight(); await wait(160); }
+  flash = null; cands = new Set(); highlight();
+}
+function showCard(c, fast) {
+  return new Promise((res) => {
+    $("#cardm .body").innerHTML = `${icon("card", 70)}<h2>بطاقة ديوانية</h2><h3>${c.title}</h3><p>${c.text}</p>`;
+    $("#cardm").hidden = false;
+    const done = () => { $("#cardm").hidden = true; res(); };
+    $("#cardok").onclick = done; if (fast) setTimeout(done, 1800);
+  });
+}
+async function doRoll(fast) {
+  busy = true; selected = null; renderPanel(); renderHUD();
+  const pi = game.turn, r = game.roll(); if (!r) { busy = false; return; }
+  lastRoll = { p: pi, d1: r.d1, d2: r.d2 };
+  await showDice(r.d1, r.d2, fast);
+  await roulette(r.cands, r.target, fast);
+  animateMove.fast = fast; await animatePath(pi, r.path); animateMove.fast = false;
+  const card = game.land(r.target);
+  if (card) { await showCard(card, fast); if (card.goto) await animateMove(pi, r.target, card.goto); }
+  busy = false;
+  refreshAll();
+  if (!game.cur().ai) select(game.cur().pos);
+}
 $("#home").addEventListener("click", () => flyTo(game.P(game.cur().pos).world, 45));
 $("#follow").addEventListener("click", (e) => { follow = !follow; e.currentTarget.classList.toggle("on", follow); });
 $("#logbtn").addEventListener("click", () => $("#log").classList.toggle("open"));
@@ -342,7 +403,7 @@ async function runAI() {
   let guard = 0;
   while (!game.winner && guard++ < 12) {
     const a = game.aiStep(); if (!a) break;
-    if (a.type === "move") { const from = game.cur().pos; game.move(a.id); await animateMove(game.turn, from, a.id); }
+    if (a.type === "roll") { await doRoll(true); busy = true; }
     else { game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
@@ -355,17 +416,21 @@ const setupRows = $("#setup-rows");
 function addRow(name, ai) {
   const i = setupRows.children.length; if (i >= 6) return;
   const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
-  row.innerHTML = `<span class="dot"></span><input value="${name}" maxlength="14" aria-label="اسم اللاعب">
-    <select aria-label="نوع اللاعب"><option value="h" ${ai ? "" : "selected"}>لاعب حقيقي</option><option value="ai" ${ai ? "selected" : ""}>كمبيوتر</option></select>
+  const keys = Object.keys(TOKENS), used = [...setupRows.querySelectorAll(".tok")].map((s) => s.value);
+  const tk = keys.find((k) => !used.includes(k)) || keys[i % keys.length];
+  row.innerHTML = `<span class="tokic">${icon(tk, 40)}</span><input value="${name}" maxlength="14" aria-label="اسم اللاعب">
+    <select class="tok" aria-label="القطعة">${keys.map((k) => `<option value="${k}" ${k === tk ? "selected" : ""}>${TOKENS[k]}</option>`).join("")}</select>
+    <select class="typ" aria-label="نوع اللاعب"><option value="h" ${ai ? "" : "selected"}>لاعب حقيقي</option><option value="ai" ${ai ? "selected" : ""}>كمبيوتر</option></select>
     <button class="rm" aria-label="حذف">✕</button>`;
   row.querySelector(".rm").onclick = () => { if (setupRows.children.length > 2) { row.remove(); recolor(); } };
+  row.querySelector(".tok").onchange = (e) => { row.querySelector(".tokic").innerHTML = icon(e.target.value, 34); };
   setupRows.appendChild(row);
 }
 function recolor() { [...setupRows.children].forEach((r, i) => r.style.setProperty("--c", PLAYER_COLORS[i])); }
 addRow("أنت", false); addRow("بو فهد", true); addRow("أم سالم", true); addRow("التاجر", true);
 $("#addp").onclick = () => addRow(`لاعب ${setupRows.children.length + 1}`, true);
 $("#start").onclick = () => {
-  const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || "لاعب", ai: r.querySelector("select").value === "ai" }));
+  const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || "لاعب", ai: r.querySelector("select.typ").value === "ai", token: r.querySelector(".tok").value }));
   startGame(players, +$("#rounds").value);
 };
 
@@ -378,7 +443,7 @@ function startGame(players, rounds) {
     if (type === "build") refreshBuilding(d.id);
     if (type === "win") showWin(d);
   });
-  $("#log ul").innerHTML = ""; game.log.forEach((l) => addLog(l.msg));
+  $("#log ul").innerHTML = ""; game.log.forEach((l) => addLog(l.msg)); lastRoll = null;
   placeTokens();
   $("#setup").hidden = true; $("#hud").hidden = false;
   selected = null;
@@ -409,7 +474,7 @@ function loop(now) {
     if (show) { const h = Math.max(0.55, d * 0.019); s.scale.set(h * s.userData.aspect, h, 1); s.position.y = 1.2 + h * 0.6; }
   }
   bldGroup.traverse((o) => { if (o.userData.spin) o.rotation.y = now / 700; });
-  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = 3.2 + Math.sin(now / 350 + i) * 0.25; t.userData.pin.rotation.y = now / 600; });
+  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = 2.5 + Math.sin(now / 350 + i) * 0.2; t.userData.pin.rotation.y = now / 600; });
   sun.position.copy(controls.target).add(SUN_OFF); sun.target.position.copy(controls.target); sun.target.updateMatrixWorld();
   const sh = Math.min(150, Math.max(30, dist * 0.55)); const sc = sun.shadow.camera;
   if (Math.abs(sc.right - sh) > 2) { sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh; sc.updateProjectionMatrix(); }
@@ -422,12 +487,12 @@ function loop(now) {
 }
 
 // debugging/test hook
-window.dira = { get game() { return game; }, select, doAction, scene, renderer };
+window.dira = { get game() { return game; }, select, doAction, scene, renderer, camera, controls, get tokens() { return tokens; } };
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=8")).json();
-  try { data.net = await (await fetch("map/roads.json?v=8")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=10")).json();
+  try { data.net = await (await fetch("map/roads.json?v=10")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
