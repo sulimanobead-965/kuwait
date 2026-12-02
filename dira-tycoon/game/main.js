@@ -1,14 +1,14 @@
-import * as THREE from "./vendor/three.module.min.js?v=42";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=42";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=42";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=42";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=42";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=42";
-import { icon } from "./icons.js?v=42";
-import { hostRoom, joinRoom } from "./net.js?v=42";
+import * as THREE from "./vendor/three.module.min.js?v=43";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=43";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=43";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=43";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=43";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=43";
+import { icon } from "./icons.js?v=43";
+import { hostRoom, joinRoom } from "./net.js?v=43";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=42";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=43";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -298,7 +298,7 @@ function renderHUD() {
   $("#players").innerHTML = game.players.map((p, i) => {
     const me = NET ? isMine(i) : !p.ai && game.players.filter((q) => !q.ai).length === 1;
     return `<button type="button" class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" data-i="${i}" style="--c:${PLAYER_COLORS[i]}" aria-label="${p.name}">
-      <span class="tab"><span class="num">${fmt(game.worth(i))}</span></span>
+      <span class="tab"><span class="num">${fmt(game.worth(i))}</span></span>${game.rules.deals && !p.out ? `<span class="hc num">🎴 ${p.hand.length}</span>` : ""}
       <span class="av">${icon(p.token, 30)}${p.ai ? `<span class="tag bot">${icon("robot", 16)}</span>` : me ? `<span class="tag you">أنت</span>` : ""}${p.skip ? `<span class="tag jail">⛔</span>` : ""}</span>
     </button>`;
   }).join("");
@@ -386,11 +386,15 @@ async function doAction(type, id) {
   game[type](id);
   busy = false; refreshAll();
 }
-$("#endturn").addEventListener("click", () => {
+$("#endturn").addEventListener("click", () => endTurnClick(false));
+function endTurnClick(auto) {
   if (!isHuman() || isBusy() || !game.cur().rolled) return;
+  const pi = game.turn, over = game.rules.deals ? game.players[pi].hand.length - game.handMax() : 0;
+  if (over > 0 && !auto) { dealPick = { mode: "discard", need: over, sel: [] }; renderDeals(); $("#deals").hidden = false; return; }
+  $("#deals").hidden = true; dealPick = null;
   if (isGuest()) { NET.link.send({ t: "end" }); return; }
   endTurnFlow();
-});
+}
 async function endTurnFlow() {
   const pend = game.pendingAuction(); if (pend) await runAuction(pend);   // unbought area goes to auction
   selected = null; game.endTurn(); afterTurn();
@@ -586,11 +590,11 @@ const TURN_IDLE = 30; let idle = 0;
 setInterval(() => {
   const btn = $("#endturn"), cd = $("#endCd");
   const waiting = game && !game.winner && isHuman() && game.cur().rolled && !btn.hidden && !btn.disabled
-    && $("#cardm").hidden && $("#auction").hidden && $("#ask").hidden && $("#trade").hidden && $("#gmenu").hidden;
+    && $("#cardm").hidden && $("#auction").hidden && $("#ask").hidden && $("#trade").hidden && $("#gmenu").hidden && !(dealPick && dealPick.mode !== "discard" && !$("#deals").hidden);
   if (!waiting) { idle = 0; cd.hidden = true; return; }
   idle++; const left = Math.max(0, TURN_IDLE - idle);
   cd.hidden = false; cd.textContent = left; btn.classList.toggle("hurry", left <= 10); if (left && left <= 5) sfx("hurry");
-  if (left === 0) { idle = 0; cd.hidden = true; btn.click(); }
+  if (left === 0) { idle = 0; cd.hidden = true; endTurnClick(true); }
 }, 1000);
 
 // ---------------------------------------------------------------- withdraw / end the game
@@ -612,7 +616,7 @@ function renderControls() {
   $("#ruleSum").innerHTML = `<b>قوانين هذه اللعبة</b><ul>
     <li>المحافظات: ${govs}</li><li>راتب الجولة: ${r.salary ? fmt(r.salary) : "بدون"}</li>
     <li>أملاك المفلس: ${r.toCreditor ? "تذهب للدائن" : "تعود للسوق"}</li>
-    <li>بطاقات الصفقات: ${r.deals ? "مفعّلة" : "موقوفة"}</li><li>الأفعال في كل دور: ${r.actionLimit ? r.actionLimit : "بلا حد"}</li></ul>`;
+    <li>بطاقات الصفقات: ${r.deals ? (r.draw2 ? "مفعّلة، بطاقتان كل دور" : "مفعّلة، بالصدفة") : "موقوفة"}</li><li>الأفعال في كل دور: ${r.actionLimit ? r.actionLimit : "بلا حد"}</li></ul>`;
 }
 $("#tMusic").onclick = () => { setMusic(!audio.music); renderControls(); };
 $("#tSfx").onclick = () => { setSfx(!audio.sfx); renderControls(); sfx("click"); };
@@ -623,7 +627,7 @@ const RULE_KEY = "tycoon.rules";
 function loadRules() { try { return { ...RULES, ...JSON.parse(localStorage.getItem(RULE_KEY) || "{}") }; } catch (_) { return { ...RULES }; } }
 function readRules() {
   const govs = [...document.querySelectorAll("#govChips .gv.on")].map((b) => b.dataset.g).filter((g) => g !== "all");
-  const r = { govs: govs.length ? govs : [...RULES.govs], salary: +$("#rSalary").value, toCreditor: $("#rCreditor").value === "1", deals: $("#rDeals").value === "1", actionLimit: +$("#rActs").value };
+  const r = { govs: govs.length ? govs : [...RULES.govs], salary: +$("#rSalary").value, toCreditor: $("#rCreditor").value === "1", deals: $("#rDeals").value === "1", draw2: $("#rDraw").value === "1", actionLimit: +$("#rActs").value };
   try { localStorage.setItem(RULE_KEY, JSON.stringify(r)); } catch (_) {}
   return r;
 }
@@ -640,8 +644,8 @@ function readRules() {
     syncAll(); readRules(); sfx("click");
   });
   syncAll();
-  $("#rSalary").value = String(r.salary); $("#rCreditor").value = r.toCreditor ? "1" : "0"; $("#rDeals").value = r.deals ? "1" : "0"; $("#rActs").value = String(r.actionLimit);
-  ["#rSalary", "#rCreditor", "#rDeals", "#rActs"].forEach((q) => $(q).addEventListener("change", readRules));
+  $("#rSalary").value = String(r.salary); $("#rCreditor").value = r.toCreditor ? "1" : "0"; $("#rDeals").value = r.deals ? "1" : "0"; $("#rDraw").value = r.draw2 ? "1" : "0"; $("#rActs").value = String(r.actionLimit);
+  ["#rSalary", "#rCreditor", "#rDeals", "#rDraw", "#rActs"].forEach((q) => $(q).addEventListener("change", readRules));
 }
 
 // ---------------------------------------------------------------- deal cards in hand
@@ -651,11 +655,34 @@ function handOwner() {   // whose hand this device shows
   if (isMine(game.turn)) return game.turn;
   const i = game.players.findIndex((p, k) => isMine(k)); return i < 0 ? null : i;
 }
-let dealPick = null;   // { card, step, args }
+let dealPick = null;   // { card, step, args } | { mode: "rent", ... } | { mode: "discard", need, sel }
+const val = (c) => `<span class="val num">${fmt(DEALS[c].v)}</span>`;
 function renderDeals() {
   const pi = handOwner(); if (pi == null) { $("#deals").hidden = true; return; }
   const pl = game.players[pi], myTurn = game.turn === pi && !isBusy() && !game.winner;
   const body = $("#dealsBody"), nm = (id) => game.P(id).name, who = (i) => game.players[i].name;
+  if (dealPick && dealPick.mode === "discard") {
+    const n = dealPick.need, sel = dealPick.sel;
+    body.innerHTML = `<h2>تخلّص من ${n} ${n === 1 ? "بطاقة" : "بطاقات"}</h2><p class="sub">الحد الأقصى ${game.handMax()} بطاقات في نهاية الدور. اختر ما تتخلص منه.</p>
+      <div class="hand">${pl.hand.map((c, k) => `<button type="button" class="dcard pick d-${c} ${sel.includes(k) ? "on" : ""}" data-sel="${k}">${val(c)}<b>${DEALS[c].title}</b><p>${DEALS[c].text}</p><i class="ck">${sel.includes(k) ? "✓" : ""}</i></button>`).join("")}</div>
+      <div class="menubtns"><button class="btn-play end" data-discard ${sel.length === n ? "" : "disabled"}>تخلّص وأنهِ الدور</button><button class="ghost" data-close>رجوع</button></div>`;
+    return;
+  }
+  if (dealPick && dealPick.mode === "rent") {
+    const r = dealPick, govs = game.rentGovs(pi), canDouble = pl.hand.includes("double") && game.actsLeft(pi) >= 2;
+    if (!govs.includes(r.gov)) r.gov = govs[0];
+    const others = game.players.filter((q) => !q.out && q.idx !== pi);
+    if (r.to !== "all" && !others.some((q) => q.idx === r.to)) r.to = "all";
+    const amt = game.rentAmount(pi, r.gov) * (r.double && canDouble ? 2 : 1), payers = r.to === "all" ? others.length : 1;
+    body.innerHTML = `<h2>${DEALS.rent.title}</h2><p class="sub">من أي محافظة تحصّل الإيجار؟</p>
+      <div class="opts">${govs.map((g) => `<button class="opt ${g === r.gov ? "on" : ""}" data-gov="${g}" style="--c:${GOV[g].color}"><span class="dot"></span>${GOV[g].name}<small>${game.owned(pi).filter((p) => p.gov === g).length} مناطق · ${fmt(game.rentAmount(pi, g))}</small></button>`).join("")}</div>
+      <p class="sub">من يدفع؟</p>
+      <div class="seg"><button class="${r.to === "all" ? "on" : ""}" data-to="all">كل اللاعبين</button>${others.map((q) => `<button class="${r.to === q.idx ? "on" : ""}" data-to="${q.idx}">${q.name}</button>`).join("")}</div>
+      ${pl.hand.includes("double") ? `<button class="chk ${r.double && canDouble ? "on" : ""}" data-double ${canDouble ? "" : "disabled"}><i>${r.double && canDouble ? "✓" : ""}</i>أضف «ضاعف الإيجار» ×2<small>${canDouble ? "فعل إضافي" : "يحتاج فعلين"}</small></button>` : ""}
+      <div class="total num">${fmt(amt)} × ${payers} ${payers === 1 ? "لاعب" : "لاعبين"}<small>كل لاعب يدفع ${fmt(amt)}${r.double && canDouble ? " · يُحسب فعلين" : ""}</small></div>
+      <div class="menubtns"><button class="btn-play" data-rent>حصّل الإيجار</button><button class="ghost" data-back>رجوع</button></div>`;
+    return;
+  }
   if (dealPick) {
     const { card } = dealPick, D = DEALS[card]; let opts = "";
     if (card === "debt") opts = game.players.filter((q) => !q.out && q.idx !== pi).map((q) => `<button class="opt" data-k="to" data-v="${q.idx}" style="--c:${PLAYER_COLORS[q.idx]}"><span class="dot"></span>${q.name}<small>${fmt(q.cash)}</small></button>`).join("");
@@ -666,33 +693,69 @@ function renderDeals() {
     body.innerHTML = `<h2>${D.title}</h2><p class="sub">${q}</p><div class="opts">${opts || "<p class='sub'>لا يوجد خيار متاح</p>"}</div><div class="menubtns"><button class="ghost" data-back>رجوع</button></div>`;
     return;
   }
-  const L = game.rules.actionLimit;
-  body.innerHTML = `<h2>بطاقات الصفقات</h2><p class="sub">${myTurn ? (L ? `تُلعب في دورك، وكل بطاقة تُحسب فعلاً (${game.actsLeft(pi) === Infinity ? "" : `باقي ${game.actsLeft(pi)}`}).` : "تُلعب في دورك.") : "تستطيع لعبها في دورك فقط."} تحمل 3 بطاقات كحد أقصى.</p>
-    <div class="hand">${pl.hand.length ? pl.hand.map((c, k) => { const ok = myTurn && game.canPlay(pi, c); return `<div class="dcard d-${c}"><b>${DEALS[c].title}</b><p>${DEALS[c].text}</p>${c === "no" ? `<small>تلقائية</small>` : `<button class="btn-play ${ok ? "end" : ""}" data-play="${c}" ${ok ? "" : "disabled"}>العب</button>`}</div>`; }).join("") : `<p class="sub">لا تملك بطاقات الآن. تحصل عليها أحياناً عند نزولك في منطقة.</p>`}</div>
+  const L = game.rules.actionLimit, left = game.actsLeft(pi);
+  body.innerHTML = `<h2>بطاقاتي <small class="num">(${pl.hand.length} من ${game.handMax()})</small></h2>
+    <p class="sub">${myTurn ? `العب البطاقة، أو أودِعها لتأخذ قيمتها نقداً.${L ? ` كل بطاقة تُحسب فعلاً (باقي ${left}).` : ""}` : "تستطيع اللعب والإيداع في دورك فقط."}</p>
+    <div class="hand">${pl.hand.length ? pl.hand.map((c) => { const ok = myTurn && game.canPlay(pi, c), bk = myTurn && game.canBank(pi, c); return `<div class="dcard d-${c}">${val(c)}<b>${DEALS[c].title}</b><p>${DEALS[c].text}</p><span class="btns">${c !== "no" && c !== "double" ? `<button class="bp" data-play="${c}" ${ok ? "" : "disabled"}>العب</button>` : ""}<button class="bk" data-bank="${c}" ${bk ? "" : "disabled"}>أودِع <span class="num">${fmt(DEALS[c].v)}</span></button></span></div>`; }).join("") : `<p class="sub">لا تملك بطاقات الآن.</p>`}</div>
     <div class="menubtns"><button class="ghost" data-close>إغلاق</button></div>`;
 }
-function playDeal(card, args) {
+function sendDeal(msg) {
   const pi = handOwner(); dealPick = null; $("#deals").hidden = true;
-  if (isGuest()) { NET.link.send({ t: "card", card, args }); return; }
-  game.playCard(pi, card, args); refreshAll();
+  if (isGuest()) { NET.link.send(msg); return; }
+  if (msg.t === "card") game.playCard(pi, msg.card, msg.args);
+  if (msg.t === "bank") game.bankCard(pi, msg.card);
+  refreshAll();
 }
+const playDeal = (card, args) => sendDeal({ t: "card", card, args });
 $("#cardsbtn").addEventListener("click", () => { dealPick = null; renderDeals(); $("#deals").hidden = false; sfx("click"); });
 $("#deals").addEventListener("click", (e) => {
-  if (e.target === $("#deals") || e.target.closest("[data-close]")) { $("#deals").hidden = true; dealPick = null; return; }
-  if (e.target.closest("[data-back]")) { dealPick = null; renderDeals(); return; }
-  const pb = e.target.closest("[data-play]");
+  const T = (q) => e.target.closest(q);
+  if (e.target === $("#deals") || T("[data-close]")) { $("#deals").hidden = true; dealPick = null; return; }
+  if (T("[data-back]")) { dealPick = null; renderDeals(); return; }
+  if (dealPick && dealPick.mode === "discard") {
+    const b = T("[data-sel]");
+    if (b) { const k = +b.dataset.sel, s = dealPick.sel, at = s.indexOf(k); if (at >= 0) s.splice(at, 1); else { s.push(k); if (s.length > dealPick.need) s.shift(); } renderDeals(); return; }
+    if (T("[data-discard]") && dealPick.sel.length === dealPick.need) {
+      const pi = handOwner(), cards = dealPick.sel.map((k) => game.players[pi].hand[k]);
+      dealPick = null; $("#deals").hidden = true;
+      if (isGuest()) NET.link.send({ t: "discard", cards }); else game.discard(pi, cards);
+      endTurnClick(true);
+    }
+    return;
+  }
+  if (dealPick && dealPick.mode === "rent") {
+    const g = T("[data-gov]"), to = T("[data-to]");
+    if (g) { dealPick.gov = g.dataset.gov; renderDeals(); return; }
+    if (to) { dealPick.to = to.dataset.to === "all" ? "all" : +to.dataset.to; renderDeals(); return; }
+    if (T("[data-double]") && !T("[data-double]").disabled) { dealPick.double = !dealPick.double; renderDeals(); return; }
+    if (T("[data-rent]")) playDeal("rent", { gov: dealPick.gov, to: dealPick.to, double: !!dealPick.double });
+    return;
+  }
+  const bk = T("[data-bank]"); if (bk && !bk.disabled) { sendDeal({ t: "bank", card: bk.dataset.bank }); return; }
+  const pb = T("[data-play]");
   if (pb && !pb.disabled) {
     const card = pb.dataset.play;
     if (card === "birthday") { playDeal(card, {}); return; }
+    if (card === "rent") { dealPick = { mode: "rent", card, gov: null, to: "all", double: false }; renderDeals(); return; }
     dealPick = { card, step: 0, args: {} }; renderDeals(); return;
   }
-  const o = e.target.closest(".opt");
+  const o = T(".opt");
   if (o && dealPick) {
     const v = o.dataset.k === "to" ? +o.dataset.v : o.dataset.v; dealPick.args[o.dataset.k] = v;
     if (dealPick.card === "forced" && dealPick.step === 0) { dealPick.step = 1; renderDeals(); return; }
     playDeal(dealPick.card, dealPick.args);
   }
 });
+// the two cards drawn at the start of a turn
+function showDrawn(d) {
+  sfx("deal");
+  const box = $("#drawn"), mine = handOwner() === d.pi;
+  if (!mine) return;
+  box.innerHTML = d.cards.map((c, k) => `<div class="fc d-${c} r${k}">${val(c)}<b>${DEALS[c].title}</b><span>${DEALS[c].text}</span></div>`).join("") +
+    `<div class="fmsg">🎴 سحبت بطاقتين — عندك الآن ${game.players[d.pi].hand.length} بطاقات</div>`;
+  box.hidden = false; box.classList.remove("go"); void box.offsetWidth; box.classList.add("go");
+  clearTimeout(showDrawn.t); showDrawn.t = setTimeout(() => { box.hidden = true; }, 2600);
+}
 $("#mCancel").onclick = () => { $("#gmenu").hidden = true; };
 $("#mExit").onclick = () => {
   if (!confirmExit) { confirmExit = true; $("#mExit").textContent = "اضغط مرة ثانية للتأكيد"; return; }
@@ -745,6 +808,7 @@ async function runAI() {
     const a = game.aiStep(); if (!a) break;
     if (a.type === "roll") { await doRoll(true); busy = true; }
     else if (a.type === "card") { game.playCard(game.turn, a.card, a.args); await wait(900); }
+    else if (a.type === "bank") { game.bankCard(game.turn, a.card); await wait(500); }
     else { game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
@@ -789,6 +853,10 @@ function startGame(players, rounds, rules = readRules()) {
     if (type === "build") refreshBuilding(d.id);
     if (type === "win") showWin(d);
     if (type === "deal") sfx("deal");
+    if (type === "bank") sfx("coin");
+    if (type === "draw") showDrawn(d);
+    if (isHost() && type === "draw") NET.link.broadcast({ t: "drawn", pi: d.pi, cards: d.cards });
+    if (isHost() && type === "bank") NET.link.broadcast({ t: "sfx", name: "coin" });
     if (type === "dealBlock") sfx("block");
     if (isHost() && (type === "deal" || type === "dealBlock" || type === "dealPlay")) NET.link.broadcast({ t: "sfx", name: type === "deal" ? "deal" : type === "dealBlock" ? "block" : "card" });
     if (type === "dealPlay") sfx("card");
@@ -844,6 +912,8 @@ function drainQueue() {
     else if (m.t === "act" && ACTS.has(m.type) && (m.type !== "auction" || m.id === pl.landed)) doAction(m.type, m.id);
     else if (m.t === "trade" && m.o && m.o.from === seat) processTrade(m.o);
     else if (m.t === "card" && typeof m.card === "string") { game.playCard(seat, m.card, m.args || {}); refreshAll(); }
+    else if (m.t === "bank" && typeof m.card === "string") { game.bankCard(seat, m.card); refreshAll(); }
+    else if (m.t === "discard" && Array.isArray(m.cards)) { game.discard(seat, m.cards.filter((c) => typeof c === "string").slice(0, 20)); refreshAll(); }
   }
 }
 setInterval(() => {
@@ -929,6 +999,7 @@ function onHostMsg(m) {
   else if (m.t === "log") addLog(m.msg);
   else if (m.t === "chat") showChat(m.seat, m.text);
   else if (m.t === "sfx") sfx(m.name);
+  else if (m.t === "drawn") showDrawn(m);
   else if (m.t === "fx") fxChain = fxChain.then(() => playFx(m)).catch(() => {});
   else if (m.t === "ask") showAsk(m.o, (yes) => NET.link.send({ t: "tradeReply", yes }));
 }
@@ -1074,8 +1145,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=42")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=42")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=43")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=43")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();

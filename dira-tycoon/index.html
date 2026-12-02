@@ -21,8 +21,8 @@
 <link rel="apple-touch-icon" href="game/assets/icon.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&family=Poppins:wght@900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=42">
-<link rel="stylesheet" href="game/themes.css?v=42">
+<link rel="stylesheet" href="game/style.css?v=43">
+<link rel="stylesheet" href="game/themes.css?v=43">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -49,7 +49,7 @@
 
 <section id="splash" aria-label="شاشة البداية">
   <div class="sp-box">
-    <img class="sp-img" src="game/assets/cover.jpg?v=42" alt="Tycoon" width="940" height="1673" decoding="async" fetchpriority="high">
+    <img class="sp-img" src="game/assets/cover.jpg?v=43" alt="Tycoon" width="940" height="1673" decoding="async" fetchpriority="high">
     <button id="spGo" type="button">ابدأ اللعب</button>
   </div>
 </section>
@@ -100,6 +100,8 @@
         <select id="rCreditor"><option value="1" selected>تذهب للدائن</option><option value="0">تعود للسوق</option></select></label>
       <label class="rl-row">بطاقات الصفقات
         <select id="rDeals"><option value="1" selected>مفعّلة</option><option value="0">موقوفة</option></select></label>
+      <label class="rl-row">سحب بطاقتين كل دور
+        <select id="rDraw"><option value="1" selected>نعم (اليد حتى 7)</option><option value="0">لا (بالصدفة، حتى 3)</option></select></label>
       <label class="rl-row">الأفعال في كل دور
         <select id="rActs"><option value="3" selected>3 أفعال</option><option value="0">بلا حد</option></select></label>
     </details>
@@ -151,6 +153,7 @@
   </div>
   <div id="log"><ul></ul></div>
   <div id="toast"></div>
+  <div id="drawn" hidden></div>
   <section id="chat" hidden aria-label="المحادثة">
     <div class="ch-head"><b>المحادثة</b><button type="button" class="x" id="chatClose" aria-label="إغلاق"><span data-ic="close" data-s="16"></span></button></div>
     <ul id="chatList"><li class="empty">اكتب رسالة للاعبين…</li></ul>
@@ -195,7 +198,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "42";
+  window.DIRA_BUILD = "43";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -210,6 +213,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=42"></script>
+<script type="module" src="game/main.js?v=43"></script>
 </body>
 </html>

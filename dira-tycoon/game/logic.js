@@ -26,18 +26,20 @@ export const CARDS = [
   { id: "dewan",  title: "عزيمة ديوانية",          text: "كل لاعب يعطيك 30.", fromEach: 30 },
 ];
 // game rules the host chooses on the setup screen
-export const RULES = { govs: ["capital", "hawalli", "farwaniya", "mubarak", "ahmadi", "jahra"], salary: 200, toCreditor: true, deals: true, actionLimit: 3 };
+export const RULES = { govs: ["capital", "hawalli", "farwaniya", "mubarak", "ahmadi", "jahra"], salary: 200, toCreditor: true, deals: true, draw2: true, actionLimit: 3 };
 // deal cards (kept in hand, played on your own turn)
 export const DEALS = {
-  sly:      { title: "صفقة ماكرة",    text: "خذ منطقة واحدة (بلا مبانٍ) من لاعب آخر، ما لم تكن ضمن محافظة يملكها كاملة.", w: 4 },
-  forced:   { title: "تبديل إجباري",  text: "بادل منطقة لك بمنطقة لاعب آخر (بلا مبانٍ، ليست ضمن محافظة كاملة له).", w: 3 },
-  debt:     { title: "محصّل ديون",    text: "خذ 100 من لاعب تختاره.", w: 4 },
-  birthday: { title: "اليوم عيدي",     text: "كل لاعب يدفع لك 50.", w: 3 },
-  breaker:  { title: "خطف الصفقة",    text: "خذ محافظة كاملة من لاعب يملكها بكل مبانيها.", w: 1 },
-  no:       { title: "لا شكراً",       text: "تُستعمل تلقائياً لتلغي أي بطاقة تُلعب ضدك.", w: 3 },
+  rent:     { title: "إيجار المحافظة", text: "اختر محافظة تملك فيها مناطق، ويدفع لك إيجارها كل اللاعبين أو لاعب واحد.", w: 5, v: 200 },
+  double:   { title: "ضاعف الإيجار",  text: "تُلعب مع بطاقة الإيجار فيصبح ×2 (فعل إضافي).", w: 2, v: 100 },
+  sly:      { title: "صفقة ماكرة",    text: "خذ منطقة واحدة (بلا مبانٍ) من لاعب آخر، ما لم تكن ضمن محافظة يملكها كاملة.", w: 4, v: 300 },
+  forced:   { title: "تبديل إجباري",  text: "بادل منطقة لك بمنطقة لاعب آخر (بلا مبانٍ، ليست ضمن محافظة كاملة له).", w: 3, v: 300 },
+  debt:     { title: "محصّل ديون",    text: "خذ 100 من لاعب تختاره.", w: 4, v: 300 },
+  birthday: { title: "اليوم عيدي",     text: "كل لاعب يدفع لك 50.", w: 3, v: 200 },
+  breaker:  { title: "خطف الصفقة",    text: "خذ محافظة كاملة من لاعب يملكها بكل مبانيها.", w: 1, v: 500 },
+  no:       { title: "لا شكراً",       text: "تُستعمل تلقائياً لتلغي أي بطاقة تُلعب ضدك.", w: 3, v: 400 },
 };
 const DEAL_BAG = Object.entries(DEALS).flatMap(([k, d]) => Array(d.w).fill(k));
-const HAND_MAX = 3;
+
 const FERRIES = new Set(["H03|C29", "X18|X20"]);
 const BRIDGES = new Set(["C14|X02", "C27|X02", "X04|X19"]);
 const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
@@ -72,10 +74,11 @@ export class Game {
     const pool = this.ids.filter((id) => !this.plots[id].inactive && !starts.includes(id));
     while (starts.length < players.length && pool.length) starts.push(pool.splice(rnd(pool.length), 1)[0]);
     this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], rolled: false, skip: 0, out: false, acts: 0,
-      hand: this.rules.deals ? [this.dealCard()] : [] }));
+      hand: this.rules.deals ? Array.from({ length: this.rules.draw2 ? 3 : 1 }, () => this.dealCard()) : [] }));
     this.turn = 0; this.round = 1; this.log = []; this.winner = null;
     this.event = EVENTS[0]; this.listeners = [];
     this.say(`بدأت اللعبة: ${this.rounds} جولة. الدور على ${this.cur().name}.`);
+    this.turnDraw();
   }
   on(fn) { this.listeners.push(fn); }
   emit(type, data) { for (const f of this.listeners) f(type, data); }
@@ -85,6 +88,36 @@ export class Game {
 
   // ---------- economy ----------
   dealCard() { return DEAL_BAG[rnd(DEAL_BAG.length)]; }
+  handMax() { return this.rules.draw2 ? 7 : 3; }
+  // draw two deal cards at the start of a turn (when the rule is on)
+  turnDraw() {
+    if (!this.rules.deals || !this.rules.draw2) return;
+    const pl = this.cur(); if (pl.out) return;
+    const got = [this.dealCard(), this.dealCard()]; pl.hand.push(...got);
+    this.say(`🎴 ${pl.name} سحب بطاقتين.`); this.emit("draw", { pi: pl.idx, cards: got });
+  }
+  // put a card in the bank for its cash value (counts as an action)
+  canBank(pi, card) { return !this.winner && this.turn === pi && this.rules.deals && this.players[pi].hand.includes(card) && this.actsLeft(pi) > 0; }
+  bankCard(pi, card) {
+    if (!this.canBank(pi, card)) return false;
+    const pl = this.players[pi], v = DEALS[card].v; pl.hand.splice(pl.hand.indexOf(card), 1); pl.cash += v; this.spendAct();
+    this.say(`🏦 ${pl.name} أودع بطاقة «${DEALS[card].title}» وحصل على ${v}.`); this.emit("bank", { pi, card }); this.emit("change"); return true;
+  }
+  discard(pi, cards) {
+    const pl = this.players[pi]; if (!pl || this.turn !== pi) return false;
+    for (const c of cards) { const k = pl.hand.indexOf(c); if (k >= 0) pl.hand.splice(k, 1); }
+    if (cards.length) this.say(`${pl.name} تخلّص من ${cards.length} ${cards.length === 1 ? "بطاقة" : "بطاقات"}.`);
+    this.emit("change"); return true;
+  }
+  autoDiscard(pi) {   // keep the most valuable cards
+    const pl = this.players[pi], over = pl.hand.length - this.handMax(); if (over <= 0) return;
+    const drop = [...pl.hand].sort((a, b) => DEALS[a].v - DEALS[b].v).slice(0, over); this.discard(pi, drop);
+  }
+  rentAmount(pi, gov) {
+    if (!this.govPlots[gov]) return 0;
+    return this.govPlots[gov].reduce((s, id) => { const p = this.plots[id]; return s + (p.owner === pi ? this.toll(p) : 0); }, 0);
+  }
+  rentGovs(pi) { return this.rules.govs.filter((g) => this.rentAmount(pi, g) > 0); }
   active(id) { return !this.plots[id].inactive; }
   ownsGov(pi, gov) {
     const ids = this.govPlots[gov]; if (!ids || !this.rules.govs.includes(gov)) return false;
@@ -162,7 +195,7 @@ export class Game {
       const ok = CARDS.filter((c) => !c.goto || (this.plots[c.goto] && this.active(c.goto)));
       card = this.applyCard(ok[rnd(ok.length)]);
     }
-    if (!pl.out && this.rules.deals && pl.hand.length < HAND_MAX && Math.random() < 0.3) {
+    if (!pl.out && this.rules.deals && !this.rules.draw2 && pl.hand.length < this.handMax() && Math.random() < 0.3) {
       const k = this.dealCard(); pl.hand.push(k);
       this.say(`🎴 ${pl.name} حصل على بطاقة صفقة.`); this.emit("deal", { pi: pl.idx, card: k });
     }
@@ -401,7 +434,8 @@ export class Game {
   canPlay(pi, card) {
     const pl = this.players[pi];
     if (this.winner || this.turn !== pi || pl.out || !this.rules.deals || !pl.hand.includes(card) || !this.actsLeft(pi)) return false;
-    if (card === "no") return false;
+    if (card === "no" || card === "double") return false;
+    if (card === "rent") return this.rentGovs(pi).length > 0;
     if (card === "sly") return this.stealable(pi).length > 0;
     if (card === "forced") return this.stealable(pi).length > 0 && this.owned(pi).some((p) => p.level === 0);
     if (card === "breaker") return this.fullGovsOfOthers(pi).length > 0;
@@ -415,9 +449,20 @@ export class Game {
     if (card === "sly" || card === "forced") { if (!this.stealable(pi).includes(args.id)) return false; }
     if (card === "forced") { const m = this.plots[args.mine]; if (!m || m.owner !== pi || m.level) return false; }
     if (card === "breaker") { if (!this.fullGovsOfOthers(pi).some((x) => x.gov === args.gov)) return false; }
+    if (card === "rent") {
+      if (!this.rentGovs(pi).includes(args.gov)) return false;
+      if (args.to !== "all") { const t = this.players[args.to]; if (!t || t.out || t.idx === pi) return false; }
+      if (args.double && (!pl.hand.includes("double") || this.actsLeft(pi) < 2)) args.double = false;
+    }
     pl.hand.splice(pl.hand.indexOf(card), 1); this.spendAct();
+    if (card === "rent" && args.double) { pl.hand.splice(pl.hand.indexOf("double"), 1); this.spendAct(); }
     this.say(`🎴 ${pl.name} لعب بطاقة «${D.title}».`); this.emit("dealPlay", { pi, card });
     if (card === "debt") { if (!this.blocked(args.to, pi)) { this.pay(args.to, pi, 100); this.say(`${this.players[args.to].name} دفع 100 لـ ${pl.name}.`); } }
+    if (card === "rent") {
+      const amt = this.rentAmount(pi, args.gov) * (args.double ? 2 : 1);
+      this.say(`💰 ${pl.name} يحصّل إيجار ${GOV[args.gov].name}: ${amt}${args.double ? " (مضاعف)" : ""} من ${args.to === "all" ? "كل لاعب" : this.players[args.to].name}.`);
+      for (const q of this.players) if (!q.out && q.idx !== pi && (args.to === "all" || q.idx === args.to) && !this.blocked(q.idx, pi)) this.pay(q.idx, pi, amt);
+    }
     if (card === "birthday") for (const q of this.players) if (!q.out && q.idx !== pi && !this.blocked(q.idx, pi)) { this.pay(q.idx, pi, 50); }
     if (card === "sly") {
       const p = this.plots[args.id], from = p.owner;
@@ -440,8 +485,13 @@ export class Game {
     const pl = this.players[pi];
     const others = this.players.filter((q) => !q.out && q.idx !== pi).sort((a, b) => b.cash - a.cash);
     const score = (id) => { const p = this.plots[id]; return p.price * (1 + this.govShare(pi, p.gov) * 0.5); };
+    if (pl.hand.includes("rent") && this.canPlay(pi, "rent")) {
+      const g = this.rentGovs(pi).sort((a, b) => this.rentAmount(pi, b) - this.rentAmount(pi, a))[0];
+      const amt = this.rentAmount(pi, g), payers = this.players.filter((q) => !q.out && q.idx !== pi).length;
+      if (amt * payers >= 40) return { card: "rent", args: { gov: g, to: "all", double: pl.hand.includes("double") && this.actsLeft(pi) >= 2 && amt * payers >= 80 } };
+    }
     for (const card of pl.hand) {
-      if (!this.canPlay(pi, card)) continue;
+      if (card === "rent" || !this.canPlay(pi, card)) continue;
       if (card === "breaker") { const x = this.fullGovsOfOthers(pi)[0]; return { card, args: { gov: x.gov } }; }
       if (card === "sly") { const id = this.stealable(pi).sort((a, b) => score(b) - score(a))[0]; return { card, args: { id } }; }
       if (card === "debt") return { card, args: { to: others[0].idx } };
@@ -471,6 +521,7 @@ export class Game {
   // ---------- turns ----------
   endTurn() {
     if (this.winner) return;
+    if (this.rules.deals) this.autoDiscard(this.turn);
     let i = this.turn;
     do {
       i = (i + 1) % this.players.length;
@@ -481,6 +532,7 @@ export class Game {
     } while (true);
     this.turn = i; this.cur().rolled = false; this.cur().landed = null; this.cur().acts = 0;
     this.say(`الدور على ${this.cur().name}.`);
+    this.turnDraw();
     this.emit("turn"); this.emit("change");
   }
   endRound() {
@@ -536,10 +588,14 @@ export class Game {
     if (this.winner) return null;
     if (!pl.rolled) return { type: "roll" };
     if (this.rules.deals && Math.random() < 0.7) { const d = this.aiDeal(pi); if (d) return { type: "card", ...d }; }
+    if (this.rules.deals && this.actsLeft(pi) > 0 && pl.hand.length && (pl.cash < CFG.reserveAI + 80 || pl.hand.length > this.handMax())) {
+      const c = [...pl.hand].filter((k) => k !== "no").sort((a, b) => DEALS[b].v - DEALS[a].v)[0];
+      if (c) return { type: "bank", card: c };
+    }
     const reserve = CFG.reserveAI + this.round * 10;
     if (this.canBuy(pl.pos) && pl.cash - this.P(pl.pos).price >= reserve) return { type: "buy", id: pl.pos };
     if (this.canTakeover(pl.pos) && pl.cash - this.takeoverPrice(this.P(pl.pos)) >= reserve * 2) return { type: "takeover", id: pl.pos };
-    const mort = this.owned(pi).find((p) => p.mortgaged && pl.cash - this.unmortgageCost(p) >= reserve * 2);
+    const mort = this.owned(pi).find((p) => this.canUnmortgage(p.id) && pl.cash - this.unmortgageCost(p) >= reserve * 2);
     if (mort) return { type: "unmortgage", id: mort.id };
     const builds = this.owned(pi).filter((p) => this.canBuild(p.id) && pl.cash - this.buildCost(p) >= reserve * 1.5);
     if (builds.length && Math.random() < 0.8) { builds.sort((a, b) => b.price - a.price); return { type: "build", id: builds[0].id }; }
