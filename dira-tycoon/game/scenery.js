@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=35";
+import * as THREE from "./vendor/three.module.min.js?v=36";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -52,15 +52,25 @@ function mosaicTexture() {
   return tex(c);
 }
 
+// download with byte progress (0..1); falls back to a plain read when streaming is unavailable
+async function fetchBytes(url, onProgress) {
+  const r = await fetch(url);
+  const total = +r.headers.get("content-length") || 0;
+  if (!r.body || !r.body.getReader || !total) { const b = await r.arrayBuffer(); onProgress(1); return b; }
+  const reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(Math.min(1, got / total)); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  onProgress(1); return out.buffer;
+}
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
-export async function loadModels(base) {
-  const meta = await (await fetch(base + "models.json?v=35")).json();
-  const bin = await (await fetch(base + "models.bin?v=35")).arrayBuffer();
+export async function loadModels(base, onProgress = () => {}) {
+  const meta = await (await fetch(base + "models.json?v=36")).json();
+  const bin = await fetchBytes(base + "models.bin?v=36", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=35"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=36"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};

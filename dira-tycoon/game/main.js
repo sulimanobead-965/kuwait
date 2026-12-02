@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=35";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=35";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=35";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=35";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=35";
-import { icon } from "./icons.js?v=35";
-import { hostRoom, joinRoom } from "./net.js?v=35";
+import * as THREE from "./vendor/three.module.min.js?v=36";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=36";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=36";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=36";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=36";
+import { icon } from "./icons.js?v=36";
+import { hostRoom, joinRoom } from "./net.js?v=36";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=35";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=36";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -909,26 +909,33 @@ function loop(now) {
 window.dira = { get game() { return game; }, get net() { return NET; }, select, doAction, scene, renderer, camera, controls, get tokens() { return tokens; } };
 
 // ---------------------------------------------------------------- boot
+const progress = (p) => window.diraProgress && window.diraProgress(p);
+const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
-  data = await (await fetch("map/plots.json?v=35")).json();
-  try { data.net = await (await fetch("map/roads.json?v=35")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  progress(14);
+  data = await (await fetch("map/plots.json?v=36")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=36")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
-  initMaterials();
-  try { await loadModels("game/assets/kenney/"); } catch (e) { console.warn("models not loaded, using simple shapes", e); }
+  progress(24); initMaterials();
+  try { await loadModels("game/assets/kenney/", (f) => progress(24 + f * 52)); } catch (e) { console.warn("models not loaded, using simple shapes", e); }
   sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
   sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
+  progress(78); await nextFrame();
   const mask = new Mask(img, W, H);
   const gt = groundTexture(mask);
   const groundMat = new THREE.MeshStandardMaterial({ map: gt.map, roughness: 0.9, metalness: 0.05 });
   waterU = applyWater(groundMat, gt.water);
   const base = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), groundMat);
   base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
-  buildPlots();
+  progress(84); await nextFrame();
+  buildPlots(); progress(90); await nextFrame();
   scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1));
   boats = makeBoats(mask, toWorld); scene.add(boats.group);
   scene.add(makeMarinas(data, mask, toWorld));
+  progress(97); await nextFrame();
   resize(); requestAnimationFrame(loop);
+  progress(100); await new Promise((r) => setTimeout(r, 350));
   $("#loading").hidden = true; $("#setup").hidden = false; window.diraReady = true;
 })().catch((e) => { $("#loading").textContent = "تعذر تحميل اللعبة: " + e.message; });
 

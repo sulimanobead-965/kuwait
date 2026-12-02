@@ -11,7 +11,7 @@ function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (peerLib) return peerLib;
   peerLib = new Promise((res, rej) => {
-    const s = document.createElement("script"); s.src = "game/vendor/peerjs.min.js?v=35";
+    const s = document.createElement("script"); s.src = "game/vendor/peerjs.min.js?v=36";
     s.onload = () => res(window.Peer); s.onerror = () => rej(new Error("تعذر تحميل مكتبة الاتصال"));
     document.head.appendChild(s);
   });
