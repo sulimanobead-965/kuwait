@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ديرة تايكون</title>
+<title>Tycoon</title>
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=21">
-<link rel="stylesheet" href="game/themes.css?v=21">
+<link rel="stylesheet" href="game/style.css?v=22">
+<link rel="stylesheet" href="game/themes.css?v=22">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -17,7 +17,7 @@
 
 <section id="setup" class="modal" hidden>
   <div class="card">
-    <div class="title"><span data-ic="trophy" data-s="46"></span><h1>ديرة تايكون</h1><span data-ic="city" data-s="46"></span></div>
+    <div class="title"><span data-ic="trophy" data-s="46"></span><h1 dir="ltr">Tycoon</h1><span data-ic="city" data-s="46"></span></div>
     <div class="tabs" role="tablist">
       <button data-mode="local" class="on" role="tab">على جهاز واحد</button>
       <button data-mode="host" role="tab">دعوة لاعب</button>
@@ -126,7 +126,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "21";
+  window.DIRA_BUILD = "22";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -141,6 +141,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=21"></script>
+<script type="module" src="game/main.js?v=22"></script>
 </body>
 </html>
