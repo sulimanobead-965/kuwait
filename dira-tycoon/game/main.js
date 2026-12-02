@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=28";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=28";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=28";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=28";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=28";
-import { icon } from "./icons.js?v=28";
-import { hostRoom, joinRoom } from "./net.js?v=28";
+import * as THREE from "./vendor/three.module.min.js?v=29";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=29";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=29";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=29";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=29";
+import { icon } from "./icons.js?v=29";
+import { hostRoom, joinRoom } from "./net.js?v=29";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=28";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=29";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -512,7 +512,7 @@ function openMenu() {
   confirmExit = false;
   $("#mExit").textContent = "الخروج من اللعبة";
   $("#gmenuNote").textContent = isGuest()
-    ? "ستخرج من الغرفة وتعود أملاكك إلى السوق، ويكمل باقي اللاعبين."
+    ? "ستخرج من اللعبة وتعود أملاكك إلى السوق، ويكمل باقي اللاعبين."
     : isHost() ? "ستنتهي اللعبة عند جميع اللاعبين، ويفوز صاحب أعلى ثروة." : "ستنتهي اللعبة الآن، ويفوز صاحب أعلى ثروة.";
   $("#gmenu").hidden = false;
 }
@@ -701,7 +701,7 @@ function renderSeats() {
   NET.seats.forEach((s, i) => { if (s.remote) NET.link.send(s.remote, { t: "lobby", seats: NET.seats.map((q) => ({ name: q.name, token: q.token, ai: q.ai })), you: i }); });
 }
 async function createRoom() {
-  const st = $("#hStatus"); st.classList.remove("err"); st.textContent = "جاري إنشاء الغرفة…"; $("#hCreate").disabled = true;
+  const st = $("#hStatus"); st.classList.remove("err"); st.textContent = "جاري إنشاء رمز الدعوة…"; $("#hCreate").disabled = true;
   try {
     const link = await hostRoom({ onJoin: () => {}, onMsg: onGuestMsg, onLeave: onGuestLeave });
     const me = meRow("#m-host");
@@ -724,21 +724,21 @@ function startOnline() {
 async function joinGame() {
   const code = $("#jCode").value.trim().toUpperCase(), st = $("#jStatus");
   st.classList.remove("err");
-  if (code.length !== 4) { st.classList.add("err"); st.textContent = "أدخل رمز الغرفة المكوّن من 4 خانات."; return; }
-  st.textContent = "جاري الاتصال بالغرفة…"; $("#jGo").disabled = true;
+  if (code.length !== 4) { st.classList.add("err"); st.textContent = "أدخل رمز الدعوة المكوّن من 4 خانات."; return; }
+  st.textContent = "جاري الاتصال باللعبة…"; $("#jGo").disabled = true;
   try {
     const link = await joinRoom(code, { onMsg: onHostMsg, onClose: () => { $("#netlostMsg").textContent = "انقطع الاتصال بالمضيف."; $("#netlost").hidden = false; } });
     NET = { role: "guest", link, seat: null };
     const me = meRow("#m-join"); link.send({ t: "hello", name: me.name, token: me.token });
-    st.textContent = `✅ دخلت الغرفة ${code} — بانتظار المضيف ليبدأ اللعب…`;
+    st.textContent = `✅ انضممت للعبة ${code} — بانتظار المضيف ليبدأ اللعب…`;
     $("#jGo").hidden = true; $("#jCode").hidden = true; $("#m-join .me-row").hidden = true;
     document.querySelectorAll(".tabs button").forEach((b) => b.disabled = b.dataset.mode !== "join");
   } catch (e) { st.classList.add("err"); st.textContent = e.message || String(e); $("#jGo").disabled = false; }
 }
 function onHostMsg(m) {
   if (m.t === "lobby") { $("#jSeats").innerHTML = seatsHTML(m.seats, m.you, false); }
-  else if (m.t === "full") { $("#jStatus").classList.add("err"); $("#jStatus").textContent = "الغرفة ممتلئة (6 لاعبين)."; }
-  else if (m.t === "kick") { $("#netlostMsg").textContent = "أخرجك المضيف من الغرفة."; $("#netlost").hidden = false; }
+  else if (m.t === "full") { $("#jStatus").classList.add("err"); $("#jStatus").textContent = "اللعبة ممتلئة (6 لاعبين)."; }
+  else if (m.t === "kick") { $("#netlostMsg").textContent = "أخرجك المضيف من اللعبة."; $("#netlost").hidden = false; }
   else if (m.t === "start") startGuest(m);
   else if (m.t === "state") { if (game && NET.seat != null) applyState(m); }
   else if (m.t === "log") addLog(m.msg);
@@ -820,7 +820,7 @@ $("#hAddAI").onclick = () => {
 $("#hShare").onclick = async () => {
   const th = document.body.classList.contains("t-clay") ? "&theme=clay" : document.body.classList.contains("t-glass") ? "" : "&theme=classic";
   const url = `${location.origin}${location.pathname}?room=${NET.link.code}&v=${window.DIRA_BUILD || ""}${th}`;
-  try { if (navigator.share) await navigator.share({ title: "Tycoon", text: `انضم لغرفتي في Tycoon: ${NET.link.code}`, url }); else { await navigator.clipboard.writeText(url); $("#hShare").textContent = "✅ نُسخ الرابط"; } }
+  try { if (navigator.share) await navigator.share({ title: "Tycoon", text: `انضم للعبتي في Tycoon برمز الدعوة: ${NET.link.code}`, url }); else { await navigator.clipboard.writeText(url); $("#hShare").textContent = "✅ نُسخ الرابط"; } }
   catch (_) { prompt("انسخ رابط الدعوة:", url); }
 };
 $("#jGo").onclick = joinGame;
@@ -873,8 +873,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=28")).json();
-  try { data.net = await (await fetch("map/roads.json?v=28")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=29")).json();
+  try { data.net = await (await fetch("map/roads.json?v=29")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

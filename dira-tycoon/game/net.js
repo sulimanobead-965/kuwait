@@ -11,7 +11,7 @@ function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (peerLib) return peerLib;
   peerLib = new Promise((res, rej) => {
-    const s = document.createElement("script"); s.src = "game/vendor/peerjs.min.js?v=28";
+    const s = document.createElement("script"); s.src = "game/vendor/peerjs.min.js?v=29";
     s.onload = () => res(window.Peer); s.onerror = () => rej(new Error("تعذر تحميل مكتبة الاتصال"));
     document.head.appendChild(s);
   });
@@ -28,7 +28,7 @@ export async function hostRoom(h) {
     const code = newCode();
     try { return await new Promise((res, rej) => {
       const peer = new Peer(peerId(code), PEER_OPTS), conns = new Map();
-      const t = setTimeout(() => rej(new Error("انتهت مهلة الاتصال بخادم الغرف")), 15000);
+      const t = setTimeout(() => rej(new Error("انتهت مهلة الاتصال بالخادم")), 15000);
       peer.on("open", () => { clearTimeout(t); res({
         code,
         send: (id, m) => { const c = conns.get(id); if (c && c.open) c.send(m); },
@@ -45,7 +45,7 @@ export async function hostRoom(h) {
       peer.on("disconnected", () => { try { peer.reconnect(); } catch (_) {} });
     }); } catch (e) { if (!(e && e.retry)) throw e; }
   }
-  throw new Error("تعذر إنشاء رمز غرفة، حاول مرة أخرى");
+  throw new Error("تعذر إنشاء رمز الدعوة، حاول مرة أخرى");
 }
 
 // ---------------------------------------------------------------- guest
@@ -55,7 +55,7 @@ export async function joinRoom(code, h) {
   const Peer = await loadPeer();
   return new Promise((res, rej) => {
     const peer = new Peer(PEER_OPTS); let opened = false;
-    const t = setTimeout(() => { peer.destroy(); rej(new Error("لم يتم العثور على الغرفة أو انتهت المهلة")); }, 20000);
+    const t = setTimeout(() => { peer.destroy(); rej(new Error("لم يتم العثور على اللعبة أو انتهت المهلة")); }, 20000);
     peer.on("open", () => {
       const c = peer.connect(peerId(code), { reliable: true });
       c.on("open", () => { opened = true; clearTimeout(t); res({ send: (m) => c.open && c.send(m), close: () => peer.destroy() }); });
@@ -67,7 +67,7 @@ export async function joinRoom(code, h) {
   });
 }
 function peerError(e) {
-  return ({ "peer-unavailable": "لا توجد غرفة بهذا الرمز", network: "مشكلة في الشبكة", "server-error": "خادم الغرف لا يستجيب", "browser-incompatible": "المتصفح لا يدعم اللعب أونلاين", "socket-error": "تعذر الاتصال بخادم الغرف" })[e.type] || ("خطأ في الاتصال: " + (e.type || e.message));
+  return ({ "peer-unavailable": "لا توجد لعبة بهذا الرمز", network: "مشكلة في الشبكة", "server-error": "الخادم لا يستجيب", "browser-incompatible": "المتصفح لا يدعم اللعب أونلاين", "socket-error": "تعذر الاتصال بالخادم" })[e.type] || ("خطأ في الاتصال: " + (e.type || e.message));
 }
 
 // ---------------------------------------------------------------- local test transport (BroadcastChannel)
@@ -84,7 +84,7 @@ function hostLocal(h) {
 function joinLocal(code, h) {
   const me = "g" + Math.random().toString(36).slice(2, 8), ch = new BroadcastChannel(peerId(code));
   return new Promise((res, rej) => {
-    const t = setTimeout(() => rej(new Error("لا توجد غرفة بهذا الرمز")), 3000);
+    const t = setTimeout(() => rej(new Error("لا توجد لعبة بهذا الرمز")), 3000);
     ch.onmessage = ({ data: d }) => {
       if (d.to !== me) return;
       if (d.welcome) { clearTimeout(t); res({ send: (m) => ch.postMessage({ to: "host", from: me, m }), close: () => { ch.postMessage({ to: "host", from: me, bye: true }); ch.close(); } }); return; }
