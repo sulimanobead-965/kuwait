@@ -132,8 +132,8 @@ body.t-glass{--ink:#fff;--muted:rgba(255,255,255,.78);--line:rgba(255,255,255,.3
 @media (max-width:640px){.pl{height:44px}.pl .av,.t-glass .pl .av,.t-clay .pl .av{width:44px;height:44px}.pl .av .ic{width:26px;height:26px}.pl .tab{height:28px;font-size:12.5px;padding:0 10px 0 20px}}
 
 /* setup title: same look as the cover (green letters on a gold 3D edge) */
-.card h1.logo,.t-glass .card h1.logo,.t-clay .card h1.logo{font:900 54px/1.05 Poppins,"Baloo Bhaijaan 2",sans-serif;letter-spacing:-.01em;color:#0e7a52;background:none;-webkit-text-stroke:1.5px #ffe27a;filter:none;
-  text-shadow:0 1px 0 #ffe27a,0 2px 0 #f6c93a,0 3px 0 #e9b324,0 4px 0 #d89e18,0 5px 0 #c48a12,0 6px 0 #a8730c,0 9px 14px rgba(0,30,40,.45);margin:0 0 22px;padding-top:4px;line-height:1.15}
+.card h1.logo,.t-glass .card h1.logo,.t-clay .card h1.logo{font:900 54px/1.05 Poppins,"Baloo Bhaijaan 2",sans-serif;letter-spacing:-.01em;color:#eef1f3;background:none;-webkit-text-stroke:1.5px #fff;filter:none;
+  text-shadow:0 1px 0 #d3d9dd,0 2px 0 #c2c9ce,0 3px 0 #b0b8be,0 4px 0 #9ea7ae,0 5px 0 #8c959c,0 6px 0 #79838a,0 9px 14px rgba(0,30,40,.4);margin:0 0 22px;padding-top:4px;line-height:1.15}
 @media (max-width:640px){.card h1.logo{font-size:46px}}
 
 /* round play button */

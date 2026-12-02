@@ -1,6 +1,6 @@
 // قطع اللعب الكويتية: صقر، بوم (نوخذة)، محارة ولؤلؤة (غوّاص)، دلّة (قهوجي)، جمل (راعي بل)، قرقور وسمكة (حدّاق)
 // مجسّمات معدنية فضية على قاعدة بلون اللاعب — كلها مبنية بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=40";
+import * as THREE from "./vendor/three.module.min.js?v=41";
 
 let silver, pearlMat, sailMat;
 export function initTokenMaterials(envMap) {
