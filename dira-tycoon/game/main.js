@@ -1,11 +1,12 @@
-import * as THREE from "./vendor/three.module.min.js?v=12";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=12";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=12";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=12";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=12";
-import { icon } from "./icons.js?v=12";
+import * as THREE from "./vendor/three.module.min.js?v=13";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=13";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=13";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=13";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=13";
+import { icon } from "./icons.js?v=13";
+import { hostRoom, joinRoom } from "./net.js?v=13";
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=12";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=13";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -266,7 +267,14 @@ function highlight() {
 }
 
 // ---------------------------------------------------------------- UI
-const isHuman = () => game && !game.cur().ai && !game.winner;
+// ---------------------------------------------------------------- online
+let NET = null;                 // { role: "host"|"guest", link, seat?, seats? }
+let hostBusy = false, fxRunning = 0, fxChain = Promise.resolve();
+const isGuest = () => NET && NET.role === "guest";
+const isHost = () => NET && NET.role === "host";
+const isMine = (pi) => { const p = game.players[pi]; if (!p || p.out) return false; if (!NET) return !p.ai; if (isGuest()) return pi === NET.seat; return !p.ai && !p.remote; };
+const isHuman = () => game && !game.winner && isMine(game.turn);
+const isBusy = () => busy || (isGuest() && (hostBusy || fxRunning > 0));
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
@@ -274,16 +282,16 @@ function renderHUD() {
   $("#event").textContent = `${game.event.title}${game.event.text ? " — " + game.event.text : ""}`;
   $("#players").innerHTML = game.players.map((p, i) => `
     <div class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" style="--c:${PLAYER_COLORS[i]}">
-      <span class="av">${icon(p.token, 30)}</span><span class="nm">${p.name}${p.ai ? " 🤖" : ""}${p.skip ? " ⛔" : ""}</span>
+      <span class="av">${icon(p.token, 30)}</span><span class="nm">${p.name}${p.ai ? " 🤖" : ""}${NET && isMine(i) ? " (أنت)" : ""}${p.skip ? " ⛔" : ""}</span>
       <span class="res">${icon("coin", 22)}<span class="num">${fmt(p.cash)}</span></span>
       <span class="res w">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
     </div>`).join("");
   const pl = game.cur();
   $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("dice", 22)}<span class="num">${lastRoll.d1} + ${lastRoll.d2}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
-  const canRoll = isHuman() && !pl.rolled && !busy;
+  const canRoll = isHuman() && !pl.rolled && !isBusy();
   $("#roll").hidden = !(isHuman() && !pl.rolled); $("#roll").disabled = !canRoll;
-  $("#endturn").hidden = !$("#roll").hidden; $("#endturn").disabled = !isHuman() || busy;
+  $("#endturn").hidden = !$("#roll").hidden; $("#endturn").disabled = !isHuman() || isBusy();
 }
 function renderPanel() {
   const el = $("#panel");
@@ -319,7 +327,9 @@ $("#panel").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const act = b.dataset.act;
   if (act === "close") { selected = null; renderPanel(); highlight(); return; }
-  if (!isHuman() || busy) return;
+  if (!isHuman() || isBusy()) return;
+  if (act === "tradeAsk") { openTrade(selected); return; }
+  if (isGuest()) { NET.link.send({ t: "act", type: act, id: selected }); return; }
   doAction(act, selected);
 });
 async function doAction(type, id) {
@@ -329,18 +339,22 @@ async function doAction(type, id) {
   game[type](id);
   busy = false; refreshAll();
 }
-$("#endturn").addEventListener("click", async () => {
-  if (!isHuman() || busy || !game.cur().rolled) return;
+$("#endturn").addEventListener("click", () => {
+  if (!isHuman() || isBusy() || !game.cur().rolled) return;
+  if (isGuest()) { NET.link.send({ t: "end" }); return; }
+  endTurnFlow();
+});
+async function endTurnFlow() {
   const pend = game.pendingAuction(); if (pend) await runAuction(pend);   // unbought area goes to auction
   selected = null; game.endTurn(); afterTurn();
-});
+}
 
 // ---------------------------------------------------------------- open auction
 let auctionHuman = null;
 function renderAuction() {
   const a = game.auction; if (!a) return;
   const p = game.P(a.id), who = game.auctionBidder(), wp = game.players[who];
-  const human = !wp.ai;
+  const human = isMine(who);
   $("#auction .body").innerHTML = `${icon("bell", 56)}<h2>مزاد على ${p.name}</h2>
     <p class="sub">السعر الأصلي <b class="num">${fmt(p.price)}</b> — أعلى عرض <b class="num">${fmt(a.bid)}</b>${a.leader != null ? ` من <b style="color:${PLAYER_COLORS[a.leader]}">${game.players[a.leader].name}</b>` : ""}</p>
     <div class="bidders">${game.players.filter((q) => !q.out).map((q) => `<span class="bd ${q.idx === who ? "on" : ""} ${a.active.includes(q.idx) ? "" : "gone"}" style="--c:${PLAYER_COLORS[q.idx]}">${icon(q.token, 26)}${q.name}</span>`).join("")}</div>
@@ -348,10 +362,21 @@ function renderAuction() {
     ${human ? `<div class="bidbtns">${[1, 2, 5].map((k) => `<button class="btn-play end" data-raise="${a.step * k}" ${a.bid + a.step * k > wp.cash ? "disabled" : ""}>+<span class="num">${fmt(a.step * k)}</span></button>`).join("")}<button class="btn-play" data-pass="1">انسحب</button></div>` : ""}`;
 }
 $("#auction").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b || !auctionHuman) return;
-  const r = auctionHuman; auctionHuman = null;
-  r(b.dataset.raise ? { type: "raise", amount: +b.dataset.raise } : { type: "pass" });
+  const b = e.target.closest("button"); if (!b) return;
+  const a = b.dataset.raise ? { type: "raise", amount: +b.dataset.raise } : { type: "pass" };
+  if (isGuest()) { NET.link.send({ t: "bid", a }); const bb = $("#auction .bidbtns"); if (bb) bb.remove(); return; }
+  if (!auctionHuman) return;
+  const r = auctionHuman; auctionHuman = null; r(a);
 });
+// host: wait for a remote player's answer (bid / trade reply)
+const pending = {};
+function waitRemote(kind, seat, ms, fallback) {
+  return new Promise((res) => {
+    const done = (v) => { clearTimeout(t); if (pending[kind] && pending[kind].seat === seat) delete pending[kind]; res(v); };
+    const t = setTimeout(() => done(fallback), ms);
+    pending[kind] = { seat, done, fallback };
+  });
+}
 async function runAuction(id) {
   busy = true; refreshAll();
   if (!game.startAuction(id)) { busy = false; return; }
@@ -359,7 +384,7 @@ async function runAuction(id) {
   while (game.auction) {
     renderAuction();
     const who = game.players[game.auctionBidder()];
-    const act = who.ai ? (await wait(650), game.aiAuction()) : await new Promise((r) => { auctionHuman = r; });
+    const act = who.ai ? (await wait(650), game.aiAuction()) : who.remote ? await waitRemote("bid", who.idx, 45000, { type: "pass" }) : await new Promise((r) => { auctionHuman = r; });
     if (act.type === "raise") { if (!game.auctionRaise(act.amount)) game.auctionPass(); } else game.auctionPass();
     renderHUD();
   }
@@ -384,17 +409,38 @@ function openTrade(getPlot) {
     const o = { ...tradeCtx, giveCash: Math.max(0, Math.round(+$("#tgCash").value || 0)), givePlot: $("#tgPlot").value || null, getCash: Math.max(0, Math.round(+$("#ttCash").value || 0)) };
     if (!game.tradeOk(o)) { addLog("العرض غير صالح: تأكد من المبالغ والمناطق."); return; }
     $("#trade").hidden = true;
-    const B = game.players[o.to];
-    if (B.ai) { if (game.aiAcceptTrade(o)) game.trade(o); else { const gap = game.tradeGap(o); addLog(`❌ ${B.name} رفض العرض${gap ? ` — يريد نحو ${fmt(gap)} إضافية` : ""}.`); } refreshAll(); return; }
-    // the other player is a human on the same device: ask them
-    const part = (c, id) => [c ? fmt(c) : "", id ? game.P(id).name : ""].filter(Boolean).join(" + ") || "لا شيء";
-    $("#ask .body").innerHTML = `${icon("move", 52)}<h2>${B.name}، عندك عرض</h2><p><b>${game.players[o.from].name}</b> يعطيك ${part(o.giveCash, o.givePlot)} مقابل ${part(o.getCash, o.getPlot)}.</p>`;
-    $("#ask").hidden = false;
-    $("#askyes").onclick = () => { $("#ask").hidden = true; game.trade(o); refreshAll(); };
-    $("#askno").onclick = () => { $("#ask").hidden = true; addLog(`❌ ${B.name} رفض العرض.`); };
+    if (isGuest()) { NET.link.send({ t: "trade", o }); addLog("📨 أُرسل العرض…"); return; }
+    processTrade(o);
   };
 }
-$("#roll").addEventListener("click", () => { if (isHuman() && !busy && !game.cur().rolled) doRoll(false); });
+function tradeText(o) {
+  const part = (c, id) => [c ? fmt(c) : "", id ? game.P(id).name : ""].filter(Boolean).join(" + ") || "لا شيء";
+  return `<b>${game.players[o.from].name}</b> يعطيك ${part(o.giveCash, o.givePlot)} مقابل ${part(o.getCash, o.getPlot)}.`;
+}
+function showAsk(o, cb) {
+  $("#ask .body").innerHTML = `${icon("move", 52)}<h2>${game.players[o.to].name}، عندك عرض</h2><p>${tradeText(o)}</p>`;
+  $("#ask").hidden = false;
+  $("#askyes").onclick = () => { $("#ask").hidden = true; cb(true); };
+  $("#askno").onclick = () => { $("#ask").hidden = true; cb(false); };
+}
+async function processTrade(o) {
+  if (!game.tradeOk(o)) return;
+  const B = game.players[o.to];
+  if (B.ai) {
+    if (game.aiAcceptTrade(o)) game.trade(o);
+    else { const gap = game.tradeGap(o); game.say(`❌ ${B.name} رفض العرض${gap ? ` — يريد نحو ${fmt(gap)} إضافية` : ""}.`); }
+    refreshAll(); return;
+  }
+  busy = true; refreshAll();
+  const yes = B.remote ? (NET.link.send(B.remote, { t: "ask", o }), await waitRemote("ask", B.idx, 60000, false)) : await new Promise((r) => showAsk(o, r));
+  busy = false;
+  if (yes && game.tradeOk(o)) game.trade(o); else game.say(`❌ ${B.name} رفض العرض.`);
+  refreshAll();
+}
+$("#roll").addEventListener("click", () => {
+  if (!isHuman() || isBusy() || game.cur().rolled) return;
+  if (isGuest()) NET.link.send({ t: "roll" }); else doRoll(false);
+});
 
 // ---------------------------------------------------------------- electronic draw: dice → roulette → move
 let lastRoll = null;
@@ -440,16 +486,22 @@ async function doRoll(fast) {
   busy = true; selected = null; renderPanel(); renderHUD();
   const pi = game.turn, r = game.roll(); if (!r) { busy = false; return; }
   lastRoll = { p: pi, d1: r.d1, d2: r.d2 };
+  fx({ fx: "roll", pi, d1: r.d1, d2: r.d2, cands: r.cands, target: r.target, path: r.path, fast });
   await showDice(r.d1, r.d2, fast);
   await roulette(r.cands, r.target, fast);
   animateMove.fast = fast; await animatePath(pi, r.path); animateMove.fast = false;
   const card = game.land(r.target);
-  if (card) { await showCard(card, fast); if (card.goto) await animateMove(pi, r.target, card.goto); }
+  if (card) {
+    fx({ fx: "card", pi, card });
+    await showCard(card, fast || !isMine(pi));
+    if (card.goto) { fx({ fx: "move", pi, from: r.target, to: card.goto }); await animateMove(pi, r.target, card.goto); }
+  }
   busy = false;
   refreshAll();
-  if (!game.cur().ai) select(game.cur().pos);
+  if (isMine(game.turn)) select(game.cur().pos);
 }
-$("#home").addEventListener("click", () => flyTo(game.P(game.cur().pos).world, 45));
+const fx = (msg) => { if (isHost()) NET.link.broadcast({ t: "fx", ...msg }); };
+$("#home").addEventListener("click", () => flyTo(game.P(game.players[isGuest() ? NET.seat : game.turn].pos).world, 45));
 $("#follow").addEventListener("click", (e) => { follow = !follow; e.currentTarget.classList.toggle("on", follow); });
 $("#logbtn").addEventListener("click", () => $("#log").classList.toggle("open"));
 
@@ -459,7 +511,7 @@ function addLog(msg) {
   $("#toast").textContent = msg; $("#toast").classList.add("show");
   clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 2600);
 }
-function refreshAll() { renderHUD(); renderPanel(); highlight(); }
+function refreshAll() { renderHUD(); renderPanel(); highlight(); scheduleSync(); }
 
 async function afterTurn() {
   refreshAll();
@@ -468,7 +520,9 @@ async function afterTurn() {
   if (pl.ai && !game.winner) runAI();
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let aiRunning = false;
 async function runAI() {
+  if (aiRunning) return; aiRunning = true;
   busy = true;
   await wait(700);
   let guard = 0;
@@ -479,7 +533,7 @@ async function runAI() {
     refreshAll();
   }
   const pend = !game.winner && game.pendingAuction(); if (pend) await runAuction(pend);
-  busy = false;
+  busy = false; aiRunning = false;
   if (!game.winner) { game.endTurn(); afterTurn(); }
 }
 
@@ -502,6 +556,7 @@ function recolor() { [...setupRows.children].forEach((r, i) => r.style.setProper
 addRow("أنت", false); addRow("بو فهد", true); addRow("أم سالم", true); addRow("التاجر", true);
 $("#addp").onclick = () => addRow(`لاعب ${setupRows.children.length + 1}`, true);
 $("#start").onclick = () => {
+  if (mode === "host") { startOnline(); return; }
   const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || "لاعب", ai: r.querySelector("select.typ").value === "ai", token: r.querySelector(".tok").value }));
   startGame(players, +$("#rounds").value);
 };
@@ -510,7 +565,8 @@ function startGame(players, rounds) {
   game = new Game(data, players, { rounds });
   for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
   game.on((type, d) => {
-    if (type === "log") addLog(d);
+    if (type === "log") { addLog(d); if (isHost()) NET.link.broadcast({ t: "log", msg: d }); }
+    scheduleSync();
     if (type === "own") refreshOwner(d.id);
     if (type === "build") refreshBuilding(d.id);
     if (type === "win") showWin(d);
@@ -526,7 +582,208 @@ function showWin(w) {
   $("#win").hidden = false;
   $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}<b class="num">${x.w < 0 ? "مفلس" : fmt(x.w)}</b></li>`).join("")}</ol>`;
 }
-$("#again").onclick = () => { $("#win").hidden = true; $("#setup").hidden = false; $("#hud").hidden = true; };
+$("#again").onclick = () => { if (NET) { location.href = location.pathname; return; } $("#win").hidden = true; $("#setup").hidden = false; $("#hud").hidden = true; };
+
+
+// ---------------------------------------------------------------- online: host side
+function snapshot() {
+  return { t: "state", busy, turn: game.turn, round: game.round, rounds: game.rounds, event: game.event,
+    auction: game.auction ? { ...game.auction, active: [...game.auction.active] } : null,
+    winner: game.winner ? { p: game.winner.player.idx, reason: game.winner.reason } : null,
+    players: game.players.map((p) => ({ name: p.name, token: p.token, ai: p.ai, remote: !!p.remote, cash: p.cash, pos: p.pos, rolled: p.rolled, skip: p.skip, out: p.out, landed: p.landed })),
+    plots: game.ids.map((id) => { const p = game.plots[id]; return [id, p.owner, p.level, p.mortgaged ? 1 : 0, p.price]; }) };
+}
+let syncT = null;
+function scheduleSync() {
+  if (!isHost() || !game || syncT) return;
+  syncT = setTimeout(() => { syncT = null; NET.link.broadcast(snapshot()); }, 40);
+}
+const hostQueue = [], ACTS = new Set(["buy", "build", "takeover", "mortgage", "unmortgage", "sellBuilding", "auction"]);
+function onGuestMsg(peer, m) {
+  if (!game) { lobbyMsg(peer, m); return; }
+  const seat = game.players.findIndex((p) => p.remote === peer); if (seat < 0) return;
+  if (m.t === "bid" || m.t === "tradeReply") {
+    const w = pending[m.t === "bid" ? "bid" : "ask"];
+    if (w && w.seat === seat) w.done(m.t === "bid" ? m.a : !!m.yes);
+    return;
+  }
+  hostQueue.push([seat, m]); drainQueue();
+}
+function drainQueue() {
+  while (!busy && hostQueue.length) {
+    const [seat, m] = hostQueue.shift();
+    if (game.winner || game.turn !== seat) continue;
+    const pl = game.cur();
+    if (m.t === "roll" && !pl.rolled) doRoll(false);
+    else if (m.t === "end" && pl.rolled) endTurnFlow();
+    else if (m.t === "act" && ACTS.has(m.type) && (m.type !== "auction" || m.id === pl.landed)) doAction(m.type, m.id);
+    else if (m.t === "trade" && m.o && m.o.from === seat) processTrade(m.o);
+  }
+}
+setInterval(() => {
+  if (!isHost() || !game || game.winner) return;
+  drainQueue();
+  if (!busy && !aiRunning && game.cur().ai) runAI();            // e.g. a player who dropped mid-turn
+}, 200);
+function onGuestLeave(peer) {
+  if (!game) { const i = NET.seats.findIndex((s) => s.remote === peer); if (i > 0) NET.seats.splice(i, 1); renderSeats(); return; }
+  const p = game.players.find((q) => q.remote === peer); if (!p) return;
+  p.remote = null; p.ai = true;
+  game.say(`📴 انقطع اتصال ${p.name} — الكمبيوتر يكمل عنه.`);
+  for (const k of Object.keys(pending)) if (pending[k].seat === p.idx) pending[k].done(pending[k].fallback);
+  refreshAll();
+}
+
+// lobby (host)
+function freeToken(want) {
+  const used = NET.seats.map((s) => s.token), keys = Object.keys(TOKENS);
+  return !used.includes(want) && keys.includes(want) ? want : keys.find((k) => !used.includes(k)) || keys[0];
+}
+function lobbyMsg(peer, m) {
+  if (m.t !== "hello") return;
+  if (NET.seats.length >= 6) { NET.link.send(peer, { t: "full" }); return; }
+  NET.seats.push({ name: String(m.name || "لاعب").slice(0, 14), token: freeToken(m.token), ai: false, remote: peer });
+  renderSeats();
+}
+function seatsHTML(seats, me, removable) {
+  return seats.map((s, i) => `<div class="seat" style="--c:${PLAYER_COLORS[i]}">${icon(s.token, 30)}<span class="dot"></span>${s.name}${i === me ? " (أنت)" : ""}
+    <small>${i === 0 ? "المضيف" : s.ai ? "🤖 كمبيوتر" : "📶 متصل"}</small>${removable && i > 0 ? `<button class="rm" data-i="${i}" aria-label="حذف">✕</button>` : ""}</div>`).join("");
+}
+function renderSeats() {
+  $("#hSeats").innerHTML = seatsHTML(NET.seats, 0, true);
+  $("#hSeats").querySelectorAll(".rm").forEach((b) => b.onclick = () => {
+    const s = NET.seats[+b.dataset.i]; if (s.remote) NET.link.send(s.remote, { t: "kick" });
+    NET.seats.splice(+b.dataset.i, 1); renderSeats();
+  });
+  $("#start").disabled = NET.seats.length < 2;
+  $("#hStatus").textContent = NET.seats.length < 2 ? "بانتظار انضمام لاعب واحد على الأقل…" : `${NET.seats.length} لاعبين جاهزين — اضغط «ابدأ اللعب».`;
+  NET.seats.forEach((s, i) => { if (s.remote) NET.link.send(s.remote, { t: "lobby", seats: NET.seats.map((q) => ({ name: q.name, token: q.token, ai: q.ai })), you: i }); });
+}
+async function createRoom() {
+  const st = $("#hStatus"); st.classList.remove("err"); st.textContent = "جاري إنشاء الغرفة…"; $("#hCreate").disabled = true;
+  try {
+    const link = await hostRoom({ onJoin: () => {}, onMsg: onGuestMsg, onLeave: onGuestLeave });
+    const me = meRow("#m-host");
+    NET = { role: "host", link, seats: [{ name: me.name, token: me.token, ai: false, remote: null }] };
+    $("#hCreate").hidden = true; $("#m-host .me-row").hidden = true; $("#hRoom").hidden = false;
+    $("#hCode").textContent = link.code;
+    document.querySelectorAll(".tabs button").forEach((b) => b.disabled = b.dataset.mode !== "host");
+    renderSeats();
+  } catch (e) { st.classList.add("err"); st.textContent = e.message || String(e); $("#hCreate").disabled = false; }
+}
+function startOnline() {
+  if (!NET || NET.seats.length < 2) return;
+  const seats = NET.seats.map((s) => ({ ...s }));
+  startGame(seats.map((s) => ({ name: s.name, token: s.token, ai: s.ai, remote: s.remote })), +$("#rounds").value);
+  const pub = seats.map((s) => ({ name: s.name, token: s.token, ai: s.ai }));
+  seats.forEach((s, i) => { if (s.remote) NET.link.send(s.remote, { t: "start", seat: i, rounds: game.rounds, players: pub, state: snapshot() }); });
+}
+
+// ---------------------------------------------------------------- online: guest side
+async function joinGame() {
+  const code = $("#jCode").value.trim().toUpperCase(), st = $("#jStatus");
+  st.classList.remove("err");
+  if (code.length !== 4) { st.classList.add("err"); st.textContent = "أدخل رمز الغرفة المكوّن من 4 خانات."; return; }
+  st.textContent = "جاري الاتصال بالغرفة…"; $("#jGo").disabled = true;
+  try {
+    const link = await joinRoom(code, { onMsg: onHostMsg, onClose: () => { $("#netlostMsg").textContent = "انقطع الاتصال بالمضيف."; $("#netlost").hidden = false; } });
+    NET = { role: "guest", link, seat: null };
+    const me = meRow("#m-join"); link.send({ t: "hello", name: me.name, token: me.token });
+    st.textContent = `✅ دخلت الغرفة ${code} — بانتظار المضيف ليبدأ اللعب…`;
+    $("#jGo").hidden = true; $("#jCode").hidden = true; $("#m-join .me-row").hidden = true;
+    document.querySelectorAll(".tabs button").forEach((b) => b.disabled = b.dataset.mode !== "join");
+  } catch (e) { st.classList.add("err"); st.textContent = e.message || String(e); $("#jGo").disabled = false; }
+}
+function onHostMsg(m) {
+  if (m.t === "lobby") { $("#jSeats").innerHTML = seatsHTML(m.seats, m.you, false); }
+  else if (m.t === "full") { $("#jStatus").classList.add("err"); $("#jStatus").textContent = "الغرفة ممتلئة (6 لاعبين)."; }
+  else if (m.t === "kick") { $("#netlostMsg").textContent = "أخرجك المضيف من الغرفة."; $("#netlost").hidden = false; }
+  else if (m.t === "start") startGuest(m);
+  else if (m.t === "state") { if (game && NET.seat != null) applyState(m); }
+  else if (m.t === "log") addLog(m.msg);
+  else if (m.t === "fx") fxChain = fxChain.then(() => playFx(m)).catch(() => {});
+  else if (m.t === "ask") showAsk(m.o, (yes) => NET.link.send({ t: "tradeReply", yes }));
+}
+function startGuest(m) {
+  NET.seat = m.seat;
+  game = new Game(data, m.players.map((p) => ({ ...p })), { rounds: m.rounds });
+  for (const id of Object.keys(meshes)) { refreshOwner(id); refreshBuilding(id); }
+  $("#log ul").innerHTML = ""; lastRoll = null; fxChain = Promise.resolve(); fxRunning = 0;
+  placeTokens();
+  $("#setup").hidden = true; $("#hud").hidden = false; selected = null;
+  applyState(m.state);
+  flyTo(game.P(game.players[NET.seat].pos).world, 45);
+  addLog(`🎮 بدأت اللعبة — أنت ${game.players[NET.seat].name}.`);
+}
+function applyState(s) {
+  const prevTurn = game.turn;
+  hostBusy = s.busy;
+  game.turn = s.turn; game.round = s.round; game.rounds = s.rounds; game.event = s.event; game.auction = s.auction;
+  s.players.forEach((q, i) => Object.assign(game.players[i], q));
+  for (const [id, owner, level, mort, price] of s.plots) {
+    const p = game.P(id), oc = p.owner !== owner || !!p.mortgaged !== !!mort, bc = oc || p.level !== level;
+    p.owner = owner; p.level = level; p.mortgaged = !!mort; p.price = price;
+    if (oc) refreshOwner(id); if (bc) refreshBuilding(id);
+  }
+  if (s.auction) { $("#auction").hidden = false; renderAuction(); } else $("#auction").hidden = true;
+  if (s.winner && !game.winner) { game.winner = { player: game.players[s.winner.p], reason: s.winner.reason }; showWin(game.winner); }
+  if (prevTurn !== s.turn) { selected = null; if (follow) flyTo(game.P(game.cur().pos).world, isHuman() ? 45 : null); }
+  syncTokens(); refreshAll();
+}
+async function playFx(f) {
+  fxRunning++; renderHUD();
+  try {
+    if (f.fx === "roll") {
+      lastRoll = { p: f.pi, d1: f.d1, d2: f.d2 }; selected = null; renderPanel();
+      await showDice(f.d1, f.d2, f.fast); await roulette(f.cands, f.target, f.fast);
+      animateMove.fast = f.fast; await animatePath(f.pi, f.path); animateMove.fast = false;
+    } else if (f.fx === "card") await showCard(f.card, f.pi !== NET.seat);
+    else if (f.fx === "move") await animateMove(f.pi, f.from, f.to);
+  } finally {
+    fxRunning--; syncTokens(); refreshAll();
+    if (f.fx === "roll" && f.pi === NET.seat) select(f.target);
+  }
+}
+function syncTokens() {
+  if (fxRunning || !tokens.length) return;
+  game.players.forEach((pl, i) => {
+    const t = tokens[i]; if (!t) return;
+    const want = tokenSpot(i, pl.pos);
+    if (t.position.distanceTo(want) > 0.05) { t.position.copy(want); t.scale.setScalar(Math.min(1, Math.max(0.8, game.P(pl.pos).size / 3))); }
+  });
+}
+
+// ---------------------------------------------------------------- setup screen: modes
+let mode = "local";
+function meRow(sel) { const r = $(sel + " .me-row"); return { name: r.querySelector(".nm").value.trim() || "لاعب", token: r.querySelector(".tok").value }; }
+function fillMeRow(sel, tk) {
+  const r = $(sel + " .me-row"), s = r.querySelector(".tok");
+  s.innerHTML = Object.keys(TOKENS).map((k) => `<option value="${k}" ${k === tk ? "selected" : ""}>${TOKENS[k]}</option>`).join("");
+  const ic = () => { r.querySelector(".tokic").innerHTML = icon(s.value, 36); }; s.onchange = ic; ic();
+}
+fillMeRow("#m-host", "falcon"); fillMeRow("#m-join", "dhow");
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+  $("#m-local").hidden = m !== "local"; $("#m-host").hidden = m !== "host"; $("#m-join").hidden = m !== "join";
+  $("#start").hidden = m === "join"; $("#rounds").closest("label").hidden = m === "join";
+  $("#start").disabled = m === "host" && !(NET && NET.seats && NET.seats.length >= 2);
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
+$("#hCreate").onclick = createRoom;
+$("#hAddAI").onclick = () => {
+  if (NET.seats.length >= 6) return;
+  const names = ["بو فهد", "أم سالم", "التاجر", "بو ناصر", "أم خالد"], used = NET.seats.map((s) => s.name);
+  NET.seats.push({ name: names.find((n) => !used.includes(n)) || "كمبيوتر", token: freeToken(""), ai: true, remote: null }); renderSeats();
+};
+$("#hShare").onclick = async () => {
+  const url = `${location.origin}${location.pathname}?room=${NET.link.code}`;
+  try { if (navigator.share) await navigator.share({ title: "ديرة تايكون", text: `انضم لغرفتي في ديرة تايكون: ${NET.link.code}`, url }); else { await navigator.clipboard.writeText(url); $("#hShare").textContent = "✅ نُسخ الرابط"; } }
+  catch (_) { prompt("انسخ رابط الدعوة:", url); }
+};
+$("#jGo").onclick = joinGame;
+$("#jCode").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+{ const q = new URLSearchParams(location.search).get("room"); if (q) { $("#jCode").value = q.toUpperCase().slice(0, 4); setMode("join"); } }
 
 // ---------------------------------------------------------------- loop
 function resize() {
@@ -559,12 +816,12 @@ function loop(now) {
 }
 
 // debugging/test hook
-window.dira = { get game() { return game; }, select, doAction, scene, renderer, camera, controls, get tokens() { return tokens; } };
+window.dira = { get game() { return game; }, get net() { return NET; }, select, doAction, scene, renderer, camera, controls, get tokens() { return tokens; } };
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=12")).json();
-  try { data.net = await (await fetch("map/roads.json?v=12")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=13")).json();
+  try { data.net = await (await fetch("map/roads.json?v=13")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
