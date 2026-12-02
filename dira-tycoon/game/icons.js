@@ -2,16 +2,43 @@
 let n = 0;
 const id = (s) => `${s}${++n}`;
 
-// glass theme: turn the glossy icon into a white line drawing
-function lineArt(svg) {
-  return svg.replace(/<(ellipse|rect|circle|path)[^>]*opacity="\.[0-9]+"[^>]*\/>/g, "")
-    .replace(/ (fill|stroke|stroke-width)="[^"]*"/g, "")
-    .replace(/(<svg[^>]*>)<defs>[\s\S]*?<\/defs>/, '$1')
-    .replace(/(<svg[^>]*>)([\s\S]*)(<\/svg>)/, '$1<g fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">$2</g>$3');
+// glass theme: hand-drawn white line icons (24×24 grid, round strokes)
+const LINE = {
+  coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><path d="M12 9.5v5M10.2 11h3.6"/>',
+  cash: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+  city: '<path d="M3 21h18M5 21V11h5v10M10 21V4h6v17M16 21V9h4v12M12.5 8h1M12.5 11h1M12.5 14h1"/>',
+  pin: '<path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  camera: '<path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+  scroll: '<path d="M7 4h11a2 2 0 0 1 2 2v1h-3M7 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7M7 4a2 2 0 0 1 2 2v14M11 9h5M11 12.5h5M11 16h3"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z" fill="#fff"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  trophy: '<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5a3 3 0 0 0 3 4M16.5 6h3a3 3 0 0 1-3 4M12 13.5V17M8.5 20.5h7M9.5 17h5v3.5h-5z"/>',
+  house: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5M10 20v-5h4v5"/>',
+  crane: '<path d="M6 21V4M4 4h16M6 7l4-3M18 4v6M16 10h4v3h-4zM9 21h9v-6H9zM3 21h18"/>',
+  move: '<path d="M4 12h15M14 7l5 5-5 5"/>',
+  bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+  user: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6"/>',
+  robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V5M9.5 13h.01M14.5 13h.01M9.5 16h5"/><circle cx="12" cy="4" r="1"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  flag: '<path d="M6 21V4M6 4.5c3-1.5 5 1.5 8 0s4-1 4-1v9s-1-.5-4 1-5-1.5-8 0"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/>',
+  card: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9.8 9.6a2.3 2.3 0 1 1 3.2 2.1c-.7.3-1 .8-1 1.5v.5M12 16.5h.01"/>',
+  falcon: '<path d="M9 20c-4-2.5-4-9 0-12 1.5-2.2 5-2.8 6.5-.6l3 .9-2.3 1.4c.6 3.8-1 7.8-4 10.3z"/><path d="M10 11c-1.5 2.4-1.2 5 .6 7M15 8h.01M7 21h10"/>',
+  dhow: '<path d="M3 16h18l-3 4H6zM12 4v12M12 5l-6.5 9H12M12 6l5 8h-5"/>',
+  pearl: '<path d="M3.5 14c3 5 14 5 17 0"/><path d="M4 13c1-6 15-6 16 0-5-2-11-2-16 0zM12 7.5V11M8 8.5l1.5 3M16 8.5l-1.5 3"/><circle cx="12" cy="15" r="2.2"/>',
+  dallah: '<path d="M8 21h8l1-1.5-1.5-5c0-2.5-2-3.6-2.5-5V7h-2v2.5c-.5 1.4-2.5 2.5-2.5 5L7 19.5zM11 7q1-2.5 2 0M15.5 15.5c2.5-1 2.5-3.5 4.5-5M8.5 11c-3 .5-3 4.5-.5 5"/>',
+  camel: '<path d="M3 14c0-3 2-4 3.8-2.8.6-3 3.4-3.6 4.6-.6 1.4.6 2.4-.4 2.8-2.2l.6-3.2c.6-1.2 2.4-1.2 3 0l-.5 1.4h-1.2l-.6 5c0 2.4-1.2 3.6-2.5 3.6H5z"/><path d="M5 14.5v6M7 15v5.5M12 15v5.5M14 15v5.5"/>',
+  qarqoor: '<path d="M4 20c0-8 3.5-12 8-12s8 4 8 12M8.5 20c0-6 1.5-10 3.5-12M15.5 20c0-6-1.5-10-3.5-12M4.5 15h15M3 20h18M7 5c2-2 5-2 7 0-2 1.6-5 1.6-7 0zM14 5l3-2v4z"/>',
+};
+function lineIcon(name, size) {
+  const d = LINE[name]; if (!d) return null;
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 }
+const GLASS = () => typeof document !== "undefined" && document.body.classList.contains("t-glass");
 export function icon(name, size = 32) {
-  const out = iconRaw(name, size);
-  return typeof document !== "undefined" && document.body.classList.contains("t-glass") ? lineArt(out) : out;
+  return (GLASS() && lineIcon(name, size)) || iconRaw(name, size);
 }
 function iconRaw(name, size = 32) {
   const g = (k) => id(k);
@@ -66,6 +93,8 @@ function iconRaw(name, size = 32) {
       `<path d="M12 40 C12 30 18 26 24 30 C26 20 34 18 38 28 C42 30 44 28 46 22 L48 12 C50 8 56 8 58 12 L56 16 L52 16 L50 30 C50 38 46 42 42 42Z" fill="url(#${a})" stroke="#7a5a2b" stroke-width="2"/><g stroke="#7a5a2b" stroke-width="4" stroke-linecap="round"><path d="M18 40 L16 58M24 41 L24 58M38 42 L38 58M44 41 L46 58"/></g><circle cx="54" cy="12" r="1.5" fill="#2b2620"/>`); }
     case "qarqoor": { const a = g("q"), b = g("q"); return wrap(lin(a, "#ffffff", "#9aa3ad", 1, 1) + lin(b, "#7fe3ff", "#1d8cf8"),
       `<path d="M10 54 Q10 18 32 16 Q54 18 54 54Z" fill="none" stroke="url(#${a})" stroke-width="3"/><path d="M10 54 Q10 18 32 16 Q54 18 54 54Z" fill="#9aa3ad" opacity=".15"/><g stroke="#9aa3ad" stroke-width="1.5" fill="none"><path d="M20 54 Q20 22 32 16 M44 54 Q44 22 32 16 M32 16 V54 M12 42 H52 M14 30 H50"/></g><ellipse cx="32" cy="54" rx="22" ry="4" fill="none" stroke="#5d6670" stroke-width="3"/><path d="M20 10 Q30 2 40 10 Q30 16 20 10Z" fill="url(#${b})" stroke="#0d4f8f" stroke-width="1.5"/><path d="M40 10 L48 5 L48 15Z" fill="#1d8cf8"/>`); }
+    case "flag": { const a = g("fl"); return wrap(lin(a, "#ffffff", "#dfe5ea"),
+      `<rect x="14" y="6" width="5" height="52" rx="2.5" fill="#8a6a45"/><path d="M19 10c10-6 16 6 30 0v24c-14 6-20-6-30 0z" fill="url(#${a})" stroke="#9aa5b1" stroke-width="2"/><circle cx="16.5" cy="6" r="4" fill="#f5c84c"/>`); }
     case "dice": { const a = g("i"); return wrap(lin(a, "#ffffff", "#dfe5ea", 1, 1),
       `<rect x="8" y="8" width="48" height="48" rx="12" fill="url(#${a})" stroke="#9aa5b1" stroke-width="2"/><g fill="#ef4b3f"><circle cx="20" cy="20" r="5"/><circle cx="44" cy="20" r="5"/><circle cx="32" cy="32" r="5"/><circle cx="20" cy="44" r="5"/><circle cx="44" cy="44" r="5"/></g><ellipse cx="24" cy="14" rx="12" ry="3" fill="#fff" opacity=".8"/>`); }
     case "card": { const a = g("x"); return wrap(lin(a, "#ffe48a", "#e3a019", 1, 1),

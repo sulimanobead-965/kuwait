@@ -335,6 +335,19 @@ export class Game {
     this.emit("change"); this.checkWin();
   }
 
+  // ---------- withdraw / end the game ----------
+  resign(pi) {
+    const pl = this.players[pi]; if (!pl || pl.out || this.winner) return false;
+    const wasTurn = this.turn === pi;
+    pl.out = true; pl.resigned = true; pl.cash = 0;
+    for (const p of this.owned(pi)) { p.owner = null; p.level = 0; p.mortgaged = false; this.emit("own", { id: p.id }); this.emit("build", { id: p.id }); }
+    this.say(`🏳️ انسحب ${pl.name} من اللعبة، وعادت أملاكه إلى السوق.`);
+    this.emit("change"); this.checkWin();
+    if (!this.winner && wasTurn) this.endTurn();
+    return true;
+  }
+  endNow() { if (!this.winner) this.finish("أُنهيت اللعبة — الفائز صاحب أعلى ثروة"); }
+
   // ---------- turns ----------
   endTurn() {
     if (this.winner) return;
@@ -381,7 +394,7 @@ export class Game {
   checkWin() {
     if (this.winner) return;
     const alive = this.players.filter((p) => !p.out);
-    if (alive.length === 1) return this.finish("آخر لاعب غير مفلس");
+    if (alive.length === 1) return this.finish("آخر لاعب متبقٍّ في اللعبة");
     for (const pl of alive) {
       const full = Object.keys(GOV).filter((g) => this.ownsGov(pl.idx, g)).length;
       if (full >= 3) return this.finish("السيطرة على 3 محافظات");

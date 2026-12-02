@@ -223,3 +223,18 @@ button{font:inherit;cursor:pointer}
   .die .f3{transform:rotateX(90deg) translateZ(35px)} .die .f4{transform:rotateX(-90deg) translateZ(35px)}
 
 }
+
+/* ---------- layout: boxes never overlap the bars (vars set from JS) ---------- */
+#panel{top:calc(var(--topH,110px) + 10px);max-height:calc(100% - var(--topH,110px) - var(--barH,80px) - 26px)}
+#draw{top:calc(var(--topH,110px) + 10px)}
+#toast{bottom:calc(var(--barH,80px) + 16px)}
+#log{bottom:calc(var(--barH,80px) + 12px);max-height:0}
+#log.open{max-height:calc(100% - var(--topH,110px) - var(--barH,80px) - 30px)}
+.menubtns{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.menubtns .btn-play{width:100%;font-size:17px}
+#gmenu .body{text-align:center}#gmenu .body .ic{margin:0 auto}
+@media (max-width:640px){
+  #panel{top:auto;bottom:calc(var(--barH,80px) + 10px);max-height:calc(100% - var(--topH,110px) - var(--barH,80px) - 22px)}
+  #toast{bottom:auto;top:calc(var(--topH,110px) + 8px)}
+  #draw{top:calc(var(--topH,110px) + 8px)}
+}

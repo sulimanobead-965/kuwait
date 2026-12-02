@@ -40,9 +40,9 @@ body.t-clay{--ink:#4a3b52;--muted:#8a7b8f;--line:#efe2d6;--cream:#fdf6ee;--cream
 .t-clay .lamp{background:#fff;box-shadow:0 0 8px #fff}
 .t-clay .roomcode b{border:0;background:#fff7f0;box-shadow:inset 2px 3px 6px rgba(160,120,90,.25)}
 
-/* ================= GLASS: frosted translucent panels, white type ================= */
+/* ================= GLASS (default): frosted translucent panels, white type ================= */
 body.t-glass{--ink:#fff;--muted:rgba(255,255,255,.78);--line:rgba(255,255,255,.35);font-family:Cairo,Tajawal,system-ui,sans-serif}
-.t-glass{--glass:rgba(255,255,255,.16);--edge:1px solid rgba(255,255,255,.5);--gshadow:0 10px 30px rgba(0,30,50,.25)}
+.t-glass{--glass:rgba(16,58,82,.34);--edge:1px solid rgba(255,255,255,.5);--gshadow:0 10px 30px rgba(0,30,50,.25)}
 .t-glass .ic{filter:drop-shadow(0 1px 2px rgba(0,30,50,.45))}
 .t-glass .modal{background:rgba(10,40,60,.25)}
 .t-glass .card,.t-glass #panel,.t-glass .badge,.t-glass .pl,.t-glass .bar,.t-glass .sq,.t-glass #toast,.t-glass #log,.t-glass .draw-res,.t-glass .draw-who,.t-glass .reel{
@@ -85,4 +85,28 @@ body.t-glass{--ink:#fff;--muted:rgba(255,255,255,.78);--line:rgba(255,255,255,.3
 .t-glass #draw.done .reel-win{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.9),0 0 26px rgba(255,255,255,.8)}
 .t-glass .lamp{background:#fff;box-shadow:0 0 10px #fff}
 .t-glass .roomcode b{background:rgba(255,255,255,.14);border:1px dashed rgba(255,255,255,.7);color:#fff}
-.t-glass #win li,.t-glass #win h2{color:#fff}
+.t-glass #win h2,.t-glass #win p{color:#fff}
+.t-glass #win li{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.45);color:#fff}
+.t-glass .draw-who .ic{background:transparent}
+
+/* glass refinements */
+.t-glass #loading{color:#fff}
+.t-glass .badge.ev{background:rgba(16,58,82,.34)}
+.t-glass .pl .av .ic,.t-glass .srow .tokic .ic,.t-glass .me-row .tokic .ic{filter:drop-shadow(0 1px 2px rgba(0,30,50,.5))}
+.t-glass .pl .res .ic{width:20px;height:20px}
+.t-glass #panel .head .ic,.t-glass .badge .ic{margin-top:0}
+.t-glass .btn-play .ic,.t-glass .sq .ic{width:26px;height:26px}
+.t-glass #panel,.t-glass .card{text-shadow:0 1px 2px rgba(0,30,50,.35)}
+.t-glass #panel .acts button,.t-glass .tabs button.on,.t-glass .reel-win,.t-glass .turn b{text-shadow:none}
+.t-glass #panel .tags span:first-child{border-color:transparent}
+.t-glass .bidbtns .btn-play.end{color:#fff}
+.t-glass #cardm .body .ic,.t-glass #win .body .ic,.t-glass #auction .body>.ic,.t-glass #trade .body>.ic,.t-glass #ask .body>.ic{width:64px;height:64px}
+.t-glass #gmenu .body .ic{width:56px;height:56px}
+.t-glass .menubtns .ghost{color:#fff}
+@media (max-width:640px){
+  .t-glass .btns{gap:7px}
+  .t-glass .sq{width:40px;height:40px;border-radius:13px}
+  .t-glass .btns .sq .ic{width:22px;height:22px}
+  .t-glass #ap span{display:none}
+  .t-glass .bar .btn-play{padding:8px 12px 9px;font-size:14px}
+}
