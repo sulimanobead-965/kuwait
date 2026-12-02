@@ -2,7 +2,18 @@
 let n = 0;
 const id = (s) => `${s}${++n}`;
 
+// glass theme: turn the glossy icon into a white line drawing
+function lineArt(svg) {
+  return svg.replace(/<(ellipse|rect|circle|path)[^>]*opacity="\.[0-9]+"[^>]*\/>/g, "")
+    .replace(/ (fill|stroke|stroke-width)="[^"]*"/g, "")
+    .replace(/(<svg[^>]*>)<defs>[\s\S]*?<\/defs>/, '$1')
+    .replace(/(<svg[^>]*>)([\s\S]*)(<\/svg>)/, '$1<g fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">$2</g>$3');
+}
 export function icon(name, size = 32) {
+  const out = iconRaw(name, size);
+  return typeof document !== "undefined" && document.body.classList.contains("t-glass") ? lineArt(out) : out;
+}
+function iconRaw(name, size = 32) {
   const g = (k) => id(k);
   const wrap = (defs, body) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   const lin = (i, a, b, x2 = 0, y2 = 1) => `<linearGradient id="${i}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
