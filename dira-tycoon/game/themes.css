@@ -111,8 +111,22 @@ body.t-glass{--ink:#fff;--muted:rgba(255,255,255,.78);--line:rgba(255,255,255,.3
   .t-glass .bar .btn-play{padding:8px 12px 9px;font-size:14px}
 }
 
-/* player stack: keep its own look in every theme */
-.t-glass .pl,.t-clay .pl,.t-glass .pl.on,.t-clay .pl.on{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1}
-.t-glass .pl .av,.t-clay .pl .av{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 35%,#fff) 0 55%,var(--c) 56%);box-shadow:0 0 0 3px var(--c),0 0 0 5px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.3)}
-.t-glass .pl.on .av,.t-clay .pl.on .av{box-shadow:0 0 0 3px #ffd84a,0 0 0 6px #b8862b,0 0 18px #ffd84a}
-.t-glass .pl.out,.t-clay .pl.out{opacity:.45}
+/* player stack: glass avatars + glass wealth pill (numbers never hidden under the avatar) */
+#players{right:max(8px,env(safe-area-inset-right));gap:12px}
+.pl,.pl.on,.t-glass .pl,.t-glass .pl.on,.t-clay .pl,.t-clay .pl.on{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1;transform:none;padding:0}
+.pl .tab{order:2;height:32px;margin-left:-14px;padding:0 12px 0 22px;min-width:0;border-radius:0 999px 999px 0;color:#fff;font-weight:900;font-size:14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.14));border:1px solid rgba(255,255,255,.55);border-left:0;
+  backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 0 var(--c),0 4px 12px rgba(0,30,50,.25);text-shadow:0 1px 2px rgba(0,30,50,.55)}
+.pl .tab .num{white-space:nowrap}
+.pl .av,.t-glass .pl .av,.t-clay .pl .av{order:1;width:50px;height:50px;
+  background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.55),rgba(255,255,255,.12) 60%),color-mix(in srgb,var(--c) 30%,transparent);
+  backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);
+  box-shadow:0 0 0 2.5px var(--c),0 0 0 4px rgba(255,255,255,.55),0 6px 14px rgba(0,30,50,.3)}
+.pl .av .ic{width:30px;height:30px;filter:drop-shadow(0 1px 2px rgba(0,30,50,.5))}
+.pl.on .av,.t-glass .pl.on .av,.t-clay .pl.on .av{box-shadow:0 0 0 2.5px var(--c),0 0 0 5px #ffd84a,0 0 16px rgba(255,216,74,.8)}
+.pl.on .tab{border-color:#ffd84a;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -3px 0 var(--c),0 0 0 1.5px #ffd84a,0 4px 12px rgba(0,30,50,.25)}
+.pl .tag.you,.pl .tag.bot,.pl .tag.jail{background:rgba(255,255,255,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#1d3340;box-shadow:0 1px 4px rgba(0,30,50,.35)}
+.pl .tag.you{bottom:-7px;padding:2px 8px;font-size:10.5px}
+.pl.out,.t-glass .pl.out,.t-clay .pl.out{opacity:.45;filter:grayscale(1)}
+@media (max-width:640px){.pl{height:44px}.pl .av,.t-glass .pl .av,.t-clay .pl .av{width:44px;height:44px}.pl .av .ic{width:26px;height:26px}.pl .tab{height:28px;font-size:12.5px;padding:0 10px 0 20px}}

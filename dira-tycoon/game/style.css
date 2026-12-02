@@ -245,7 +245,7 @@ button{font:inherit;cursor:pointer}
 
 /* ---------- full-screen splash: exactly design 6 (scene + title + button scaled together in a 390x844 box) ---------- */
 #splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:#2aa7d8}
-#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/cover.jpg?v=36) center/cover;filter:blur(22px) saturate(1.1);opacity:.9}
+#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/cover.jpg?v=37) center/cover;filter:blur(22px) saturate(1.1);opacity:.9}
 #splash .sp-box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:940/1673;
   width:min(100vw,calc(100vh * 940 / 1673));width:min(100vw,calc(100dvh * 940 / 1673))}
 @media (max-aspect-ratio:940/1673){#splash .sp-box{width:calc(100vh * 940 / 1673);width:calc(100dvh * 940 / 1673)}}
@@ -277,7 +277,7 @@ button{font:inherit;cursor:pointer}
 .pl .tag.jail{background:#fff;width:20px;height:20px;bottom:auto;top:-6px;left:auto;right:-4px;transform:none;font-size:11px}
 .pl .nm,.pl .res{display:none}
 /* details card */
-#pcard{position:fixed;right:118px;left:auto;top:calc(var(--topH,60px) + 4px);width:min(290px,calc(100vw - 140px));max-height:calc(100% - var(--topH,60px) - var(--barH,80px) - 20px);overflow:auto;z-index:8;
+#pcard{position:fixed;right:142px;left:auto;top:calc(var(--topH,60px) + 4px);width:min(290px,calc(100vw - 140px));max-height:calc(100% - var(--topH,60px) - var(--barH,80px) - 20px);overflow:auto;z-index:8;
   border-radius:20px;padding:12px;color:#fff;background:rgba(16,58,82,.55);border:1px solid rgba(255,255,255,.5);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 10px 30px rgba(0,30,50,.3)}
 #pcard .pc-head{display:flex;align-items:center;gap:10px}
 #pcard .pc-head .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(255,255,255,.2);box-shadow:0 0 0 3px var(--c)}
@@ -295,7 +295,7 @@ button{font:inherit;cursor:pointer}
 @media (max-width:640px){
   .pl{height:46px}.pl .av{width:46px;height:46px}.pl .av .ic{width:27px;height:27px}
   .pl .tab{height:30px;font-size:12.5px;min-width:78px;padding:0 9px 0 40px}
-  #pcard{left:12px;right:98px;width:auto}
+  #pcard{left:10px;right:124px;width:auto}
 }
 
 /* loading percentage */
