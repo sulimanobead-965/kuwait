@@ -95,10 +95,11 @@ export class Game {
     while (q.length) { const u = q.shift(); for (const v of this.P(u).n) if (d[v] == null && this.open(u, v)) { d[v] = d[u] + 1; par[v] = u; q.push(v); } }
     return { d, par };
   }
-  // Two electronic dice; the system then picks, at random, one area that many steps away.
+  // Electronic draw by area names: a hidden random reach (1–6 steps, centre-weighted) picks the
+  // destination; `pool` is every area within reach, shown on the name reel.
   roll() {
     const pl = this.cur(); if (this.winner || pl.rolled) return null;
-    const d1 = 1 + rnd(6), d2 = 1 + rnd(6), steps = Math.ceil((d1 + d2) / 2);
+    const steps = Math.ceil((2 + rnd(6) + rnd(6)) / 2);
     const { d, par } = this.bfs(pl.pos);
     let cands = this.ids.filter((id) => d[id] === steps);
     if (!cands.length) { const max = Math.max(...Object.values(d).filter((x) => x <= steps)); cands = this.ids.filter((id) => d[id] === max && id !== pl.pos); }
@@ -107,9 +108,10 @@ export class Game {
     const path = [target]; while (path[0] !== pl.pos && par[path[0]]) path.unshift(par[path[0]]);
     if (path[0] !== pl.pos) path.unshift(pl.pos);
     pl.rolled = true;
-    this.say(`🎲 ${pl.name} سحب ${d1} + ${d2} ← ${steps} خطوات إلى ${this.P(target).name}.`);
+    this.say(`🎯 القرعة: ${pl.name} ينتقل إلى ${this.P(target).name}.`);
     this.emit("change");
-    return { d1, d2, steps, cands, target, path };
+    const pool = this.ids.filter((id) => d[id] >= 1 && d[id] <= 6);
+    return { cands: pool.length ? pool : cands, target, path };
   }
   // Arrive on the drawn area: pay rent, maybe draw a diwaniya card. Returns the card (if any).
   land(id) {

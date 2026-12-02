@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=13";
+import * as THREE from "./vendor/three.module.min.js?v=14";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -55,12 +55,12 @@ function mosaicTexture() {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base) {
-  const meta = await (await fetch(base + "models.json?v=13")).json();
-  const bin = await (await fetch(base + "models.bin?v=13")).arrayBuffer();
+  const meta = await (await fetch(base + "models.json?v=14")).json();
+  const bin = await (await fetch(base + "models.bin?v=14")).arrayBuffer();
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=13"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=14"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};

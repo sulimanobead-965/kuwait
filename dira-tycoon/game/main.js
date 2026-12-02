@@ -1,12 +1,12 @@
-import * as THREE from "./vendor/three.module.min.js?v=13";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=13";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=13";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=13";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=13";
-import { icon } from "./icons.js?v=13";
-import { hostRoom, joinRoom } from "./net.js?v=13";
+import * as THREE from "./vendor/three.module.min.js?v=14";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=14";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=14";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=14";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=14";
+import { icon } from "./icons.js?v=14";
+import { hostRoom, joinRoom } from "./net.js?v=14";
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=13";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=14";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -287,7 +287,7 @@ function renderHUD() {
       <span class="res w">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
     </div>`).join("");
   const pl = game.cur();
-  $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("dice", 22)}<span class="num">${lastRoll.d1} + ${lastRoll.d2}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
+  $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
   const canRoll = isHuman() && !pl.rolled && !isBusy();
   $("#roll").hidden = !(isHuman() && !pl.rolled); $("#roll").disabled = !canRoll;
@@ -444,35 +444,29 @@ $("#roll").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- electronic draw: dice → roulette → move
 let lastRoll = null;
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const FACE_ROT = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
-function buildDie(el) {
-  el.innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<div class="face f${n}">${Array.from({ length: 9 }, (_, k) => `<i class="${PIPS[n].includes(k) ? "p" : ""}"></i>`).join("")}</div>`).join("");
-}
-buildDie($("#d1")); buildDie($("#d2"));
-async function showDice(d1, d2, fast) {
-  const box = $("#dice"); box.hidden = false; $("#dsum").textContent = "";
-  const spin = (el, n, extra) => { const [x, y] = FACE_ROT[n]; el.style.transition = "none"; el.style.transform = "rotateX(0) rotateY(0)"; void el.offsetWidth;
-    el.style.transition = `transform ${fast ? 0.7 : 1.2}s cubic-bezier(.2,.8,.25,1)`; el.style.transform = `rotateX(${x + 720 + extra}deg) rotateY(${y + 720}deg) rotateZ(${extra / 4}deg)`; };
-  spin($("#d1"), d1, 360); spin($("#d2"), d2, 720);
-  await wait(fast ? 750 : 1250);
-  $("#dsum").innerHTML = `<span class="num">${d1} + ${d2}</span> ← <b class="num">${Math.ceil((d1 + d2) / 2)}</b> خطوات`;
-  await wait(fast ? 450 : 900);
-  box.hidden = true;
-}
-async function roulette(list, target, fast) {
+// Name reel: area names roll past like a slot machine (and light up on the map) until one is drawn.
+async function drawNames(list, target, pi, fast) {
+  const box = $("#draw"), cur = $("#reelName"), gov = $("#reelGov"), res = $("#drawRes");
+  $("#drawWho").innerHTML = `${icon(game.players[pi].token, 30)}<span>قرعة ${game.players[pi].name}</span>`;
+  res.textContent = ""; box.classList.remove("done"); box.hidden = false;
   cands = new Set(list);
-  const seq = []; const n = fast ? 8 : 16;
-  for (let k = 0; k < n; k++) seq.push(list[Math.floor(Math.random() * list.length)]);
-  seq.push(target);
   const pts = list.map((id) => game.P(id).world); const mid = pts.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
-  if (follow) flyTo(mid, Math.max(45, Math.min(75, 30 + list.length * 3)), 600);
+  if (follow) flyTo(mid, Math.max(45, Math.min(80, 30 + list.length * 1.2)), 600);
+  const n = fast ? 12 : 24, seq = [];
+  for (let k = 0; k < n; k++) { let id; do id = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && id === seq[seq.length - 1]); seq.push(id); }
+  seq.push(target);
   for (let k = 0; k < seq.length; k++) {
+    const p = game.P(seq[k]);
+    cur.textContent = p.name; gov.textContent = GOV[p.gov].name; gov.style.background = GOV[p.gov].color;
+    cur.classList.remove("tick"); void cur.offsetWidth; cur.classList.add("tick");
     flash = seq[k]; highlight();
-    await wait((fast ? 50 : 70) + (k / seq.length) ** 2 * (fast ? 180 : 330));
+    await wait((fast ? 45 : 60) + (k / seq.length) ** 3 * (fast ? 260 : 480));
   }
-  for (let k = 0; k < 3; k++) { flash = null; highlight(); await wait(110); flash = target; highlight(); await wait(160); }
-  flash = null; cands = new Set(); highlight();
+  box.classList.add("done");
+  res.innerHTML = `إلى: <b>${game.P(target).name}</b>`;
+  for (let k = 0; k < 3; k++) { flash = null; highlight(); await wait(110); flash = target; highlight(); await wait(170); }
+  await wait(fast ? 300 : 700);
+  box.hidden = true; flash = null; cands = new Set(); highlight();
 }
 function showCard(c, fast) {
   return new Promise((res) => {
@@ -485,10 +479,9 @@ function showCard(c, fast) {
 async function doRoll(fast) {
   busy = true; selected = null; renderPanel(); renderHUD();
   const pi = game.turn, r = game.roll(); if (!r) { busy = false; return; }
-  lastRoll = { p: pi, d1: r.d1, d2: r.d2 };
-  fx({ fx: "roll", pi, d1: r.d1, d2: r.d2, cands: r.cands, target: r.target, path: r.path, fast });
-  await showDice(r.d1, r.d2, fast);
-  await roulette(r.cands, r.target, fast);
+  lastRoll = { p: pi, target: r.target };
+  fx({ fx: "roll", pi, cands: r.cands, target: r.target, path: r.path, fast });
+  await drawNames(r.cands, r.target, pi, fast);
   animateMove.fast = fast; await animatePath(pi, r.path); animateMove.fast = false;
   const card = game.land(r.target);
   if (card) {
@@ -734,8 +727,8 @@ async function playFx(f) {
   fxRunning++; renderHUD();
   try {
     if (f.fx === "roll") {
-      lastRoll = { p: f.pi, d1: f.d1, d2: f.d2 }; selected = null; renderPanel();
-      await showDice(f.d1, f.d2, f.fast); await roulette(f.cands, f.target, f.fast);
+      lastRoll = { p: f.pi, target: f.target }; selected = null; renderPanel();
+      await drawNames(f.cands, f.target, f.pi, f.fast);
       animateMove.fast = f.fast; await animatePath(f.pi, f.path); animateMove.fast = false;
     } else if (f.fx === "card") await showCard(f.card, f.pi !== NET.seat);
     else if (f.fx === "move") await animateMove(f.pi, f.from, f.to);
@@ -820,8 +813,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=13")).json();
-  try { data.net = await (await fetch("map/roads.json?v=13")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=14")).json();
+  try { data.net = await (await fetch("map/roads.json?v=14")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

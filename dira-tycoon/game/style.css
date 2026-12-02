@@ -137,6 +137,26 @@ button{font:inherit;cursor:pointer}
 #cardm h3{margin:4px 0;font-size:22px}
 #cardm .btn-play{width:100%;margin-top:10px}
 
+/* ---------- name draw (reel) ---------- */
+#draw{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:15;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:min(420px,calc(100% - 24px))}
+.draw-who{display:flex;align-items:center;gap:6px;padding:4px 14px 4px 6px;border-radius:999px;background:linear-gradient(180deg,#1fb7b3,var(--teal2));color:#fff;font-weight:800;box-shadow:0 0 0 2px var(--gold),0 6px 14px rgba(0,0,0,.3)}
+.draw-who .ic{background:#fff;border-radius:50%}
+.reel{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:22px;background:linear-gradient(180deg,#ff7a6b,#d62a2a 55%,#9e1717);box-shadow:0 0 0 3px var(--gold),0 0 0 6px var(--gold2),0 6px 0 6px #6d1010,0 16px 26px rgba(0,0,0,.4)}
+.lamp{width:14px;height:14px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff7c2,#ffc61a);box-shadow:0 0 10px #ffd84a;animation:lamp .35s infinite alternate}
+.lamp:last-child{animation-delay:.17s}
+@keyframes lamp{to{opacity:.35}}
+.reel-win{flex:1;height:76px;overflow:hidden;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  background:linear-gradient(180deg,#d9dde2 0%,#fff 22%,#fff 78%,#d9dde2 100%);box-shadow:inset 0 4px 8px rgba(0,0,0,.25),inset 0 -4px 8px rgba(0,0,0,.2)}
+#reelName{font-size:30px;font-weight:900;color:var(--ink);white-space:nowrap;line-height:1.1}
+#reelName.tick{animation:reel .12s ease-out}
+@keyframes reel{from{transform:translateY(-70%);opacity:.2;filter:blur(2px)}to{transform:none;opacity:1;filter:none}}
+#reelGov{font-size:12px;font-weight:800;color:#fff;padding:1px 10px;border-radius:999px}
+#draw.done .reel-win{background:linear-gradient(180deg,#fff3b0,#ffe066);box-shadow:inset 0 0 0 3px #ffb800,0 0 24px #ffd84a}
+#draw.done .lamp{animation:none}
+.draw-res{min-height:40px;padding:6px 18px;border-radius:999px;color:#fff;font-size:19px;font-weight:800;background:linear-gradient(180deg,#1fb7b3,var(--teal2));box-shadow:0 0 0 3px var(--gold),0 8px 18px rgba(0,0,0,.35)}
+.draw-res:empty{visibility:hidden}
+@media (max-width:640px){ #draw{top:128px} #reelName{font-size:24px} .reel-win{height:64px} }
+
 /* ---------- auction / trade ---------- */
 #auction .body,#trade .body,#ask .body{text-align:center}
 #auction .ic,#trade .body>.ic,#ask .body>.ic{margin:0 auto}
