@@ -7,10 +7,10 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=18">
-<link rel="stylesheet" href="game/themes.css?v=18">
+<link rel="stylesheet" href="game/style.css?v=19">
+<link rel="stylesheet" href="game/themes.css?v=19">
 </head>
-<body>
+<body class="t-glass">
 <canvas id="scene"></canvas>
 
 <div id="loading" class="center">جاري تحميل خريطة الكويت…</div>
@@ -126,12 +126,24 @@
 </section>
 
 <script>
+  // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
+  (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
+  // stale copy guard: if a newer build is online, reload it once with a fresh URL
+  window.DIRA_BUILD = "19";
+  fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
+    if (v && v.build && v.build !== window.DIRA_BUILD) {
+      var u = new URL(location.href);
+      if (u.searchParams.get("v") !== v.build) { u.searchParams.set("v", v.build); location.replace(u.toString()); }
+    }
+  }).catch(function () {});
+</script>
+<script>
   // show any loading error on screen (helps diagnose phone-specific problems)
   function diraFail(msg) { var el = document.getElementById("loading"); if (el) { el.hidden = false; el.style.padding = "24px"; el.style.textAlign = "center"; el.textContent = "حدث خطأ أثناء تشغيل اللعبة: " + msg; } }
   window.addEventListener("error", function (e) { diraFail((e.message || "") + (e.filename ? " — " + e.filename.split("/").pop() + ":" + e.lineno : "")); });
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=18"></script>
+<script type="module" src="game/main.js?v=19"></script>
 </body>
 </html>
