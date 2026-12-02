@@ -26,7 +26,7 @@ export const CARDS = [
   { id: "dewan",  title: "عزيمة ديوانية",          text: "كل لاعب يعطيك 30.", fromEach: 30 },
 ];
 // game rules the host chooses on the setup screen
-export const RULES = { govs: ["capital", "hawalli", "farwaniya", "mubarak", "ahmadi", "jahra"], salary: 200, toCreditor: true, deals: true, draw2: true, actionLimit: 3 };
+export const RULES = { govs: ["capital", "hawalli", "farwaniya", "mubarak", "ahmadi", "jahra"], salary: 200, toCreditor: true, deals: true, draw2: true, actionLimit: 3, startCards: 3, startPlots: 0 };
 // deal cards (kept in hand, played on your own turn)
 export const DEALS = {
   rent:     { title: "إيجار المحافظة", text: "اختر محافظة تملك فيها مناطق، ويدفع لك إيجارها كل اللاعبين أو لاعب واحد.", w: 5, v: 200 },
@@ -74,10 +74,11 @@ export class Game {
     const pool = this.ids.filter((id) => !this.plots[id].inactive && !starts.includes(id));
     while (starts.length < players.length && pool.length) starts.push(pool.splice(rnd(pool.length), 1)[0]);
     this.players = players.map((pl, i) => ({ ...pl, idx: i, cash: CFG.startCash, pos: starts[i % starts.length], rolled: false, skip: 0, out: false, acts: 0,
-      hand: this.rules.deals ? Array.from({ length: this.rules.draw2 ? 3 : 1 }, () => this.dealCard()) : [] }));
+      hand: this.rules.deals ? Array.from({ length: Math.max(0, Math.min(7, +this.rules.startCards || 0)) }, () => this.dealCard()) : [] }));
     this.turn = 0; this.round = 1; this.log = []; this.winner = null;
     this.event = EVENTS[0]; this.listeners = [];
     this.say(`بدأت اللعبة: ${this.rounds} جولة. الدور على ${this.cur().name}.`);
+    this.dealPlots(+this.rules.startPlots || 0);
     this.turnDraw();
   }
   on(fn) { this.listeners.push(fn); }
@@ -88,6 +89,15 @@ export class Game {
 
   // ---------- economy ----------
   dealCard() { return DEAL_BAG[rnd(DEAL_BAG.length)]; }
+  // start option: hand out pct% of the buyable areas at random, evenly between the players
+  dealPlots(pct) {
+    pct = Math.max(0, Math.min(70, pct)); if (!pct) return;
+    const free = this.ids.filter((id) => this.plots[id].buyable);
+    for (let i = free.length - 1; i > 0; i--) { const j = rnd(i + 1); [free[i], free[j]] = [free[j], free[i]]; }
+    const n = Math.round(free.length * pct / 100);
+    free.slice(0, n).forEach((id, k) => { this.plots[id].owner = k % this.players.length; });
+    this.say(`🗺️ وُزّعت ${n} منطقة عشوائياً على اللاعبين (${pct}%).`);
+  }
   handMax() { return this.rules.draw2 ? 7 : 3; }
   // draw two deal cards at the start of a turn (when the rule is on)
   turnDraw() {

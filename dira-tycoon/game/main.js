@@ -1,14 +1,14 @@
-import * as THREE from "./vendor/three.module.min.js?v=43";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=43";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=43";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=43";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=43";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=43";
-import { icon } from "./icons.js?v=43";
-import { hostRoom, joinRoom } from "./net.js?v=43";
+import * as THREE from "./vendor/three.module.min.js?v=44";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=44";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=44";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=44";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=44";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=44";
+import { icon } from "./icons.js?v=44";
+import { hostRoom, joinRoom } from "./net.js?v=44";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=43";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=44";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -298,7 +298,7 @@ function renderHUD() {
   $("#players").innerHTML = game.players.map((p, i) => {
     const me = NET ? isMine(i) : !p.ai && game.players.filter((q) => !q.ai).length === 1;
     return `<button type="button" class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" data-i="${i}" style="--c:${PLAYER_COLORS[i]}" aria-label="${p.name}">
-      <span class="tab"><span class="num">${fmt(game.worth(i))}</span></span>${game.rules.deals && !p.out ? `<span class="hc num">🎴 ${p.hand.length}</span>` : ""}
+      <span class="tab"><span class="num">${fmt(game.worth(i))}</span></span>
       <span class="av">${icon(p.token, 30)}${p.ai ? `<span class="tag bot">${icon("robot", 16)}</span>` : me ? `<span class="tag you">أنت</span>` : ""}${p.skip ? `<span class="tag jail">⛔</span>` : ""}</span>
     </button>`;
   }).join("");
@@ -616,7 +616,8 @@ function renderControls() {
   $("#ruleSum").innerHTML = `<b>قوانين هذه اللعبة</b><ul>
     <li>المحافظات: ${govs}</li><li>راتب الجولة: ${r.salary ? fmt(r.salary) : "بدون"}</li>
     <li>أملاك المفلس: ${r.toCreditor ? "تذهب للدائن" : "تعود للسوق"}</li>
-    <li>بطاقات الصفقات: ${r.deals ? (r.draw2 ? "مفعّلة، بطاقتان كل دور" : "مفعّلة، بالصدفة") : "موقوفة"}</li><li>الأفعال في كل دور: ${r.actionLimit ? r.actionLimit : "بلا حد"}</li></ul>`;
+    <li>بطاقات الصفقات: ${r.deals ? (r.draw2 ? "مفعّلة، بطاقتان كل دور" : "مفعّلة، بالصدفة") : "موقوفة"}</li><li>الأفعال في كل دور: ${r.actionLimit ? r.actionLimit : "بلا حد"}</li>
+    <li>بطاقات البداية: ${r.deals ? r.startCards : "—"} · توزيع المناطق: ${r.startPlots ? r.startPlots + "%" : "بدون"}</li></ul>`;
 }
 $("#tMusic").onclick = () => { setMusic(!audio.music); renderControls(); };
 $("#tSfx").onclick = () => { setSfx(!audio.sfx); renderControls(); sfx("click"); };
@@ -627,7 +628,7 @@ const RULE_KEY = "tycoon.rules";
 function loadRules() { try { return { ...RULES, ...JSON.parse(localStorage.getItem(RULE_KEY) || "{}") }; } catch (_) { return { ...RULES }; } }
 function readRules() {
   const govs = [...document.querySelectorAll("#govChips .gv.on")].map((b) => b.dataset.g).filter((g) => g !== "all");
-  const r = { govs: govs.length ? govs : [...RULES.govs], salary: +$("#rSalary").value, toCreditor: $("#rCreditor").value === "1", deals: $("#rDeals").value === "1", draw2: $("#rDraw").value === "1", actionLimit: +$("#rActs").value };
+  const r = { govs: govs.length ? govs : [...RULES.govs], salary: +$("#rSalary").value, toCreditor: $("#rCreditor").value === "1", deals: $("#rDeals").value === "1", draw2: $("#rDraw").value === "1", actionLimit: +$("#rActs").value, startCards: +$("#rCards").value, startPlots: +$("#rPlots").value };
   try { localStorage.setItem(RULE_KEY, JSON.stringify(r)); } catch (_) {}
   return r;
 }
@@ -644,8 +645,8 @@ function readRules() {
     syncAll(); readRules(); sfx("click");
   });
   syncAll();
-  $("#rSalary").value = String(r.salary); $("#rCreditor").value = r.toCreditor ? "1" : "0"; $("#rDeals").value = r.deals ? "1" : "0"; $("#rDraw").value = r.draw2 ? "1" : "0"; $("#rActs").value = String(r.actionLimit);
-  ["#rSalary", "#rCreditor", "#rDeals", "#rDraw", "#rActs"].forEach((q) => $(q).addEventListener("change", readRules));
+  $("#rSalary").value = String(r.salary); $("#rCreditor").value = r.toCreditor ? "1" : "0"; $("#rDeals").value = r.deals ? "1" : "0"; $("#rDraw").value = r.draw2 ? "1" : "0"; $("#rCards").value = String(r.startCards ?? 3); $("#rPlots").value = String(r.startPlots || 0); $("#rActs").value = String(r.actionLimit);
+  ["#rSalary", "#rCreditor", "#rDeals", "#rDraw", "#rActs", "#rCards", "#rPlots"].forEach((q) => $(q).addEventListener("change", readRules));
 }
 
 // ---------------------------------------------------------------- deal cards in hand
@@ -697,6 +698,8 @@ function renderDeals() {
   body.innerHTML = `<h2>بطاقاتي <small class="num">(${pl.hand.length} من ${game.handMax()})</small></h2>
     <p class="sub">${myTurn ? `العب البطاقة، أو أودِعها لتأخذ قيمتها نقداً.${L ? ` كل بطاقة تُحسب فعلاً (باقي ${left}).` : ""}` : "تستطيع اللعب والإيداع في دورك فقط."}</p>
     <div class="hand">${pl.hand.length ? pl.hand.map((c) => { const ok = myTurn && game.canPlay(pi, c), bk = myTurn && game.canBank(pi, c); return `<div class="dcard d-${c}">${val(c)}<b>${DEALS[c].title}</b><p>${DEALS[c].text}</p><span class="btns">${c !== "no" && c !== "double" ? `<button class="bp" data-play="${c}" ${ok ? "" : "disabled"}>العب</button>` : ""}<button class="bk" data-bank="${c}" ${bk ? "" : "disabled"}>أودِع <span class="num">${fmt(DEALS[c].v)}</span></button></span></div>`; }).join("") : `<p class="sub">لا تملك بطاقات الآن.</p>`}</div>
+    <h3 class="others">بطاقات اللاعبين</h3>
+    <ul class="counts">${game.players.filter((q) => q.idx !== pi).map((q) => `<li style="--c:${PLAYER_COLORS[q.idx]}" class="${q.out ? "out" : ""}"><span class="tk">${icon(q.token, 22)}</span><span>${q.name}${q.ai ? " · كمبيوتر" : ""}</span><b class="num">🎴 ${q.out ? "—" : q.hand.length}</b></li>`).join("")}</ul>
     <div class="menubtns"><button class="ghost" data-close>إغلاق</button></div>`;
 }
 function sendDeal(msg) {
@@ -1145,8 +1148,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=43")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=43")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=44")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=44")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
