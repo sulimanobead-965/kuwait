@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=29";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=29";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=29";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=29";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=29";
-import { icon } from "./icons.js?v=29";
-import { hostRoom, joinRoom } from "./net.js?v=29";
+import * as THREE from "./vendor/three.module.min.js?v=30";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=30";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=30";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=30";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=30";
+import { icon } from "./icons.js?v=30";
+import { hostRoom, joinRoom } from "./net.js?v=30";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=29";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=30";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -873,8 +873,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=29")).json();
-  try { data.net = await (await fetch("map/roads.json?v=29")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=30")).json();
+  try { data.net = await (await fetch("map/roads.json?v=30")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();
