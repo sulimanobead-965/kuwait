@@ -246,10 +246,10 @@ button{font:inherit;cursor:pointer}
 /* ---------- full-screen 3D splash (supplied art; the start button is a hotspot over the art) ---------- */
 #splash{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow:hidden;background:#1c6fd1}
 #splash .sp-bg{position:absolute;inset:-40px;background:url(assets/splash_blur.jpg) center/cover;filter:blur(24px) saturate(1.2)}
-#splash .sp-art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(100svh,calc(100vw * 1672 / 940));aspect-ratio:940/1672;max-width:100vw}
+#splash .sp-art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:min(100svh,calc(100vw * 1678 / 944));aspect-ratio:944/1678;max-width:100vw}
 #splash img{display:block;width:100%;height:100%;object-fit:contain}
-#spGo{position:absolute;left:16%;width:68%;top:73.6%;height:10%;border:0;background:transparent;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#spGo{position:absolute;left:13.5%;width:71.5%;top:77.3%;height:10.6%;border:0;background:transparent;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #spGo:active{background:rgba(255,255,255,.18)}
 #spGo:focus-visible{outline:3px solid #fff}
 #splash.hide{opacity:0;transition:opacity .35s;pointer-events:none}
-@media (max-aspect-ratio:940/1672){ #splash .sp-art{height:100svh;height:100dvh;width:auto;max-width:none} }   /* phones: fill the screen, trim the sides */
+@media (max-aspect-ratio:944/1678){ #splash .sp-art{height:100svh;height:100dvh;width:auto;max-width:none} }   /* phones: fill the screen, trim the sides */
