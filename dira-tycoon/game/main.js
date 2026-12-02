@@ -1,11 +1,11 @@
-import * as THREE from "./vendor/three.module.min.js?v=10";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=10";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=10";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=10";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=10";
-import { icon } from "./icons.js?v=10";
+import * as THREE from "./vendor/three.module.min.js?v=12";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=12";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=12";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=12";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=12";
+import { icon } from "./icons.js?v=12";
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=10";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=12";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -167,10 +167,10 @@ function plotBorder(p, color) {
 function refreshOwner(id) {
   const p = game.P(id), mat = meshes[id].material[0];
   if (p.owner == null) mat.color.copy(govTint(p.gov));
-  else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38);
+  else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38).lerp(new THREE.Color("#8d949b"), p.mortgaged ? 0.6 : 0);
   if (flags[id]) { bldGroup.remove(flags[id]); flags[id] = null; }
   if (borders[id]) { bldGroup.remove(borders[id]); borders[id] = null; }
-  if (p.owner != null) { borders[id] = plotBorder(p, PLAYER_COLORS[p.owner]); bldGroup.add(borders[id]); }
+  if (p.owner != null) { borders[id] = plotBorder(p, p.mortgaged ? "#8d949b" : PLAYER_COLORS[p.owner]); bldGroup.add(borders[id]); }
   if (p.owner != null) {
     const f = flag(PLAYER_COLORS[p.owner]); f.position.copy(p.world); f.position.x += 0.9; f.position.z -= 0.6;
     f.scale.setScalar(Math.min(1, Math.max(0.6, p.size / 3))); bldGroup.add(f); flags[id] = f;
@@ -290,13 +290,18 @@ function renderPanel() {
   if (!selected) { el.hidden = true; return; }
   const p = game.P(selected), pl = game.cur(); el.hidden = false;
   const owner = p.owner == null ? (p.buyable ? "متاحة للبيع" : "حكومية") : game.players[p.owner].name;
-  const ICON = { move: "move", buy: "coin", build: "crane", takeover: "bolt" };
+  const ICON = { buy: "coin", build: "crane", takeover: "bolt", auction: "bell", mortgage: "scroll", unmortgage: "scroll", sellBuilding: "cash", tradeAsk: "move" };
   const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok ? "" : "disabled"} title="${why || ""}">${icon(ICON[act], 32)}<span>${label}${!ok && why ? `<small>${why}</small>` : ""}</span></button>`;
   let actions = "";
   if (isHuman()) {
     if (p.owner == null && p.buyable) actions += btn("buy", `اشترِ بـ ${fmt(p.price)}`, game.canBuy(p.id), game.buyReason(p.id));
+    if (p.owner == null && p.buyable && pl.landed === p.id) actions += btn("auction", "اطرحها للمزاد", true, "");
     if (p.owner === pl.idx && p.level < 4) actions += btn("build", `ابنِ ${LEVELS[p.level + 1]} بـ ${fmt(game.buildCost(p))}`, game.canBuild(p.id), game.buildReason(p.id));
     if (p.owner != null && p.owner !== pl.idx && p.level === 0 && pl.pos === p.id) actions += btn("takeover", `استحواذ بـ ${fmt(game.takeoverPrice(p))}`, game.canTakeover(p.id), "المال لا يكفي");
+    if (p.owner === pl.idx && p.level > 0) actions += btn("sellBuilding", `بِع ${LEVELS[p.level]} بـ ${fmt(Math.round(game.buildCost(p) / 2))}`, true, "");
+    if (p.owner === pl.idx && !p.mortgaged) actions += btn("mortgage", `ارهنها بـ ${fmt(game.mortgageValue(p))}`, game.canMortgage(p.id), "بِع المباني أولاً");
+    if (p.owner === pl.idx && p.mortgaged) actions += btn("unmortgage", `فك الرهن بـ ${fmt(game.unmortgageCost(p))}`, game.canUnmortgage(p.id), "المال لا يكفي");
+    if (p.owner != null && p.owner !== pl.idx && !game.players[p.owner].out) actions += btn("tradeAsk", `اعرض صفقة على ${game.players[p.owner].name}`, p.level === 0, "لا يمكن تبادل منطقة عليها مبانٍ");
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div><button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button></div>
@@ -304,7 +309,7 @@ function renderPanel() {
     <dl>
       <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
       <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
-      <dt>${icon("crane", 20)}المبنى</dt><dd>${LEVELS[p.level]}</dd>
+      <dt>${icon("crane", 20)}المبنى</dt><dd>${LEVELS[p.level]}${p.mortgaged ? " — 🔒 مرهونة" : ""}</dd>
       <dt>${icon("move", 20)}رسوم المرور</dt><dd><span class="num">${p.owner != null ? fmt(game.toll(p)) : "—"}</span></dd>
       <dt>${icon("cash", 20)}الدخل / جولة</dt><dd><span class="num">${p.owner != null ? fmt(game.income(p)) : fmt(Math.round(p.price * 0.05))}</span>${p.owner != null ? "" : " (لو اشتريتها)"}</dd>
     </dl>
@@ -318,11 +323,77 @@ $("#panel").addEventListener("click", (e) => {
   doAction(act, selected);
 });
 async function doAction(type, id) {
+  if (type === "auction") { await runAuction(id); refreshAll(); return; }
+  if (type === "tradeAsk") { openTrade(id); return; }
   busy = true;
   game[type](id);
   busy = false; refreshAll();
 }
-$("#endturn").addEventListener("click", () => { if (isHuman() && !busy && game.cur().rolled) { selected = null; game.endTurn(); afterTurn(); } });
+$("#endturn").addEventListener("click", async () => {
+  if (!isHuman() || busy || !game.cur().rolled) return;
+  const pend = game.pendingAuction(); if (pend) await runAuction(pend);   // unbought area goes to auction
+  selected = null; game.endTurn(); afterTurn();
+});
+
+// ---------------------------------------------------------------- open auction
+let auctionHuman = null;
+function renderAuction() {
+  const a = game.auction; if (!a) return;
+  const p = game.P(a.id), who = game.auctionBidder(), wp = game.players[who];
+  const human = !wp.ai;
+  $("#auction .body").innerHTML = `${icon("bell", 56)}<h2>مزاد على ${p.name}</h2>
+    <p class="sub">السعر الأصلي <b class="num">${fmt(p.price)}</b> — أعلى عرض <b class="num">${fmt(a.bid)}</b>${a.leader != null ? ` من <b style="color:${PLAYER_COLORS[a.leader]}">${game.players[a.leader].name}</b>` : ""}</p>
+    <div class="bidders">${game.players.filter((q) => !q.out).map((q) => `<span class="bd ${q.idx === who ? "on" : ""} ${a.active.includes(q.idx) ? "" : "gone"}" style="--c:${PLAYER_COLORS[q.idx]}">${icon(q.token, 26)}${q.name}</span>`).join("")}</div>
+    <p class="turnline">الدور على <b style="color:${PLAYER_COLORS[who]}">${wp.name}</b>${human ? "" : " …"}</p>
+    ${human ? `<div class="bidbtns">${[1, 2, 5].map((k) => `<button class="btn-play end" data-raise="${a.step * k}" ${a.bid + a.step * k > wp.cash ? "disabled" : ""}>+<span class="num">${fmt(a.step * k)}</span></button>`).join("")}<button class="btn-play" data-pass="1">انسحب</button></div>` : ""}`;
+}
+$("#auction").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b || !auctionHuman) return;
+  const r = auctionHuman; auctionHuman = null;
+  r(b.dataset.raise ? { type: "raise", amount: +b.dataset.raise } : { type: "pass" });
+});
+async function runAuction(id) {
+  busy = true; refreshAll();
+  if (!game.startAuction(id)) { busy = false; return; }
+  $("#auction").hidden = false;
+  while (game.auction) {
+    renderAuction();
+    const who = game.players[game.auctionBidder()];
+    const act = who.ai ? (await wait(650), game.aiAuction()) : await new Promise((r) => { auctionHuman = r; });
+    if (act.type === "raise") { if (!game.auctionRaise(act.amount)) game.auctionPass(); } else game.auctionPass();
+    renderHUD();
+  }
+  $("#auction").hidden = true; busy = false; refreshAll();
+}
+
+// ---------------------------------------------------------------- trades
+let tradeCtx = null;
+function openTrade(getPlot) {
+  const me = game.cur(), p = game.P(getPlot), them = game.players[p.owner];
+  tradeCtx = { from: me.idx, to: them.idx, getPlot };
+  const mine = game.owned(me.idx).filter((q) => !q.level);
+  $("#trade .body").innerHTML = `${icon("move", 52)}<h2>صفقة مع ${them.name}</h2>
+    <p class="sub">تطلب منه <b>${p.name}</b> (السعر <span class="num">${fmt(p.price)}</span>)</p>
+    <label>تدفع له نقداً <input id="tgCash" type="number" min="0" step="10" value="${Math.min(me.cash, Math.round(p.price * 1.2))}" max="${me.cash}"></label>
+    <label>وتعطيه منطقة <select id="tgPlot"><option value="">— لا شيء —</option>${mine.map((q) => `<option value="${q.id}">${q.name} (${fmt(q.price)})</option>`).join("")}</select></label>
+    <label>ويدفع لك نقداً <input id="ttCash" type="number" min="0" step="10" value="0" max="${them.cash}"></label>
+    <div class="bidbtns"><button class="btn-play end" id="tsend">أرسل العرض</button><button class="btn-play" id="tcancel">إلغاء</button></div>`;
+  $("#trade").hidden = false;
+  $("#tcancel").onclick = () => { $("#trade").hidden = true; };
+  $("#tsend").onclick = () => {
+    const o = { ...tradeCtx, giveCash: Math.max(0, Math.round(+$("#tgCash").value || 0)), givePlot: $("#tgPlot").value || null, getCash: Math.max(0, Math.round(+$("#ttCash").value || 0)) };
+    if (!game.tradeOk(o)) { addLog("العرض غير صالح: تأكد من المبالغ والمناطق."); return; }
+    $("#trade").hidden = true;
+    const B = game.players[o.to];
+    if (B.ai) { if (game.aiAcceptTrade(o)) game.trade(o); else { const gap = game.tradeGap(o); addLog(`❌ ${B.name} رفض العرض${gap ? ` — يريد نحو ${fmt(gap)} إضافية` : ""}.`); } refreshAll(); return; }
+    // the other player is a human on the same device: ask them
+    const part = (c, id) => [c ? fmt(c) : "", id ? game.P(id).name : ""].filter(Boolean).join(" + ") || "لا شيء";
+    $("#ask .body").innerHTML = `${icon("move", 52)}<h2>${B.name}، عندك عرض</h2><p><b>${game.players[o.from].name}</b> يعطيك ${part(o.giveCash, o.givePlot)} مقابل ${part(o.getCash, o.getPlot)}.</p>`;
+    $("#ask").hidden = false;
+    $("#askyes").onclick = () => { $("#ask").hidden = true; game.trade(o); refreshAll(); };
+    $("#askno").onclick = () => { $("#ask").hidden = true; addLog(`❌ ${B.name} رفض العرض.`); };
+  };
+}
 $("#roll").addEventListener("click", () => { if (isHuman() && !busy && !game.cur().rolled) doRoll(false); });
 
 // ---------------------------------------------------------------- electronic draw: dice → roulette → move
@@ -407,6 +478,7 @@ async function runAI() {
     else { game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
+  const pend = !game.winner && game.pendingAuction(); if (pend) await runAuction(pend);
   busy = false;
   if (!game.winner) { game.endTurn(); afterTurn(); }
 }
@@ -491,8 +563,8 @@ window.dira = { get game() { return game; }, select, doAction, scene, renderer, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=10")).json();
-  try { data.net = await (await fetch("map/roads.json?v=10")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=12")).json();
+  try { data.net = await (await fetch("map/roads.json?v=12")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

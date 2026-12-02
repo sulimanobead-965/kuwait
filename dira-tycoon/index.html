@@ -7,7 +7,7 @@
 <meta name="description" content="لعبة سيطرة اقتصادية ثلاثية الأبعاد على خريطة الكويت">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=10">
+<link rel="stylesheet" href="game/style.css?v=12">
 </head>
 <body>
 <canvas id="scene"></canvas>
@@ -34,6 +34,9 @@
         <li><b>البناء:</b> بيوت ← عمارة ← برج ← مول. البرج يحتاج 3 قطع في المحافظة، والمول يحتاج نصفها (حتى 5).</li>
         <li>تحصّل <b>دخلاً</b> من أملاكك في نهاية كل جولة.</li>
         <li>امتلاك محافظة كاملة يضاعف الدخل والرسوم فيها.</li>
+        <li><b>المزاد:</b> إن لم تشترِ المنطقة التي نزلت فيها تُطرح للمزاد بين الجميع، ومن يدفع أكثر يأخذها.</li>
+        <li><b>الرهن:</b> ارهن أرضاً بلا مبانٍ للبنك بنصف سعرها (لا تدرّ دخلاً ولا إيجاراً)، وفكّ رهنها لاحقاً بـ 55%. ويمكنك بيع المباني بنصف كلفتها.</li>
+        <li><b>الصفقات:</b> من لوحة منطقة يملكها غيرك اعرض عليه مالاً أو منطقة من أملاكك مقابلها.</li>
         <li><b>الاستحواذ:</b> إذا نزلت في أرض خصم بلا مبانٍ يمكنك شراؤها منه بـ 150% من سعرها.</li>
         <li><b>الفوز:</b> أعلى ثروة بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
@@ -67,6 +70,10 @@
   <div class="card"><div class="body"></div><button id="cardok" class="btn-play"><span data-ic="play" data-s="24"></span>تمام</button></div>
 </section>
 
+<section id="auction" class="modal" hidden><div class="card"><div class="body"></div></div></section>
+<section id="trade" class="modal" hidden><div class="card"><div class="body"></div></div></section>
+<section id="ask" class="modal" hidden><div class="card"><div class="body"></div><div class="bidbtns"><button class="btn-play end" id="askyes">قبول</button><button class="btn-play" id="askno">رفض</button></div></div></section>
+
 <section id="win" class="modal" hidden>
   <div class="card"><div class="body"></div><button id="again" class="btn-play"><span data-ic="play" data-s="26"></span>لعبة جديدة</button></div>
 </section>
@@ -78,6 +85,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=10"></script>
+<script type="module" src="game/main.js?v=12"></script>
 </body>
 </html>

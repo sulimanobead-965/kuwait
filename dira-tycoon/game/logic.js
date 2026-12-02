@@ -67,12 +67,12 @@ export class Game {
   govShare(pi, gov) { return this.govPlots[gov].filter((id) => this.plots[id].owner === pi).length; }
   buildCost(p) { return Math.round(p.price * 0.5); }
   toll(p) {
-    if (p.owner == null) return 0;
+    if (p.owner == null || p.mortgaged) return 0;
     const g = this.ownsGov(p.owner, p.gov) ? 2 : 1;
     return Math.round(p.price * 0.08 * (1 + p.level * 1.2) * g);
   }
   income(p) {
-    if (p.owner == null) return 0;
+    if (p.owner == null || p.mortgaged) return 0;
     let m = this.ownsGov(p.owner, p.gov) ? 2 : 1;
     const e = this.event.id;
     if (e === "oil" && p.type === "نفط") m *= 3;
@@ -80,7 +80,7 @@ export class Game {
     if (e === "hala" && p.type === "تجاري") m *= 2;
     return Math.round(p.price * 0.05 * (1 + p.level) * m);
   }
-  plotValue(p) { return p.price + p.level * this.buildCost(p); }
+  plotValue(p) { return (p.mortgaged ? p.price * 0.5 : p.price) + p.level * this.buildCost(p); }
   worth(pi) {
     let w = this.players[pi].cash;
     for (const p of Object.values(this.plots)) if (p.owner === pi) w += this.plotValue(p);
@@ -113,7 +113,7 @@ export class Game {
   }
   // Arrive on the drawn area: pay rent, maybe draw a diwaniya card. Returns the card (if any).
   land(id) {
-    const pl = this.cur(), from = pl.pos; pl.pos = id;
+    const pl = this.cur(), from = pl.pos; pl.pos = id; pl.landed = id;
     this.emit("move", { player: pl.idx, from, to: id });
     const p = this.P(id);
     if (p.owner != null && p.owner !== pl.idx) {
@@ -170,12 +170,13 @@ export class Game {
   }
   canBuild(id) {
     const pl = this.cur(), p = this.P(id);
-    if (this.winner || p.owner !== pl.idx || p.level >= 4 || !pl.rolled || pl.cash < this.buildCost(p)) return false;
+    if (this.winner || p.owner !== pl.idx || p.mortgaged || p.level >= 4 || !pl.rolled || pl.cash < this.buildCost(p)) return false;
     return this.govShare(pl.idx, p.gov) >= this.needForLevel(pl.idx, p, p.level + 1);
   }
   buildReason(id) {
     const pl = this.cur(), p = this.P(id);
     if (p.owner !== pl.idx) return "ليست ملكك";
+    if (p.mortgaged) return "مرهونة";
     if (p.level >= 4) return "أعلى مستوى";
     const need = this.needForLevel(pl.idx, p, p.level + 1);
     if (this.govShare(pl.idx, p.gov) < need) return `يحتاج ${need} قطع في ${GOV[p.gov].name}`;
@@ -206,6 +207,103 @@ export class Game {
     return true;
   }
 
+  // ---------- mortgage & selling buildings ----------
+  mortgageValue(p) { return Math.round(p.price * 0.5); }
+  unmortgageCost(p) { return Math.round(p.price * 0.55); }
+  canMortgage(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && !p.mortgaged && p.level === 0; }
+  mortgage(id, pi = this.turn) {
+    const p = this.P(id), pl = this.players[pi]; if (p.owner !== pi || p.mortgaged || p.level) return false;
+    p.mortgaged = true; pl.cash += this.mortgageValue(p);
+    this.say(`${pl.name} رهن ${p.name} للبنك وحصل على ${this.mortgageValue(p)}.`);
+    this.emit("own", { id }); this.emit("change"); return true;
+  }
+  canUnmortgage(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && p.mortgaged && this.cur().cash >= this.unmortgageCost(p); }
+  unmortgage(id) {
+    if (!this.canUnmortgage(id)) return false;
+    const p = this.P(id), pl = this.cur(); pl.cash -= this.unmortgageCost(p); p.mortgaged = false;
+    this.say(`${pl.name} فكّ رهن ${p.name} بـ ${this.unmortgageCost(p)}.`);
+    this.emit("own", { id }); this.emit("change"); return true;
+  }
+  canSellBuilding(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && p.level > 0; }
+  sellBuilding(id, pi = this.turn) {
+    const p = this.P(id), pl = this.players[pi]; if (p.owner !== pi || !p.level) return false;
+    const v = Math.round(this.buildCost(p) / 2); p.level -= 1; pl.cash += v;
+    this.say(`${pl.name} باع ${LEVELS[p.level + 1]} في ${p.name} بـ ${v}.`);
+    this.emit("build", { id }); this.emit("change"); return true;
+  }
+
+  // ---------- open auction ----------
+  // Starts when the player who landed on a free area does not buy it.
+  startAuction(id) {
+    const p = this.P(id); if (!p.buyable || p.owner != null) return null;
+    const order = []; for (let k = 1; k <= this.players.length; k++) { const q = this.players[(this.turn + k) % this.players.length]; if (!q.out) order.push(q.idx); }
+    this.auction = { id, bid: 0, leader: null, active: order, i: 0, step: Math.max(10, Math.round(p.price / 10)) };
+    this.say(`🔨 مزاد على ${p.name} (السعر ${p.price}).`);
+    this.emit("auction"); return this.auction;
+  }
+  auctionBidder() { const a = this.auction; return a ? a.active[a.i % a.active.length] : null; }
+  auctionRaise(amount) {
+    const a = this.auction, pi = this.auctionBidder(), pl = this.players[pi], bid = a.bid + amount;
+    if (bid > pl.cash) return false;
+    a.bid = bid; a.leader = pi; a.i = (a.i + 1) % a.active.length;
+    this.say(`${pl.name} يزايد بـ ${bid}.`); this.auctionCheck(); return true;
+  }
+  auctionPass() {
+    const a = this.auction, pi = this.auctionBidder();
+    this.say(`${this.players[pi].name} انسحب من المزاد.`);
+    a.active.splice(a.i % a.active.length, 1); if (a.active.length) a.i %= a.active.length;
+    this.auctionCheck();
+  }
+  auctionCheck() {
+    const a = this.auction;
+    const done = a.active.length === 0 || (a.active.length === 1 && a.leader === a.active[0]);
+    if (!done) { this.emit("auction"); return; }
+    const p = this.P(a.id);
+    if (a.leader != null) { const w = this.players[a.leader]; w.cash -= a.bid; p.owner = w.idx; this.say(`🔨 ${w.name} فاز بـ ${p.name} بـ ${a.bid}.`); this.emit("own", { id: a.id }); }
+    else this.say(`🔨 لم يزايد أحد على ${p.name}.`);
+    this.auction = null; this.emit("auction"); this.emit("change"); this.checkWin();
+  }
+  aiAuction() {
+    const a = this.auction, pi = this.auctionBidder(), pl = this.players[pi], p = this.P(a.id);
+    const share = this.govShare(pi, p.gov) / this.govPlots[p.gov].length;
+    const max = Math.min(pl.cash - CFG.reserveAI, p.price * (0.75 + share * 0.8 + Math.random() * 0.2));
+    if (a.leader === pi || a.bid + a.step > max) return { type: "pass" };
+    const big = a.step * 2;
+    return { type: "raise", amount: a.bid < p.price * 0.4 && a.bid + big <= max ? big : a.step };
+    return { type: "pass" };
+  }
+
+  // ---------- trades between players ----------
+  // offer = { from, to, giveCash, givePlot, getCash, getPlot }
+  tradeOk(o) {
+    const A = this.players[o.from], B = this.players[o.to];
+    if (!A || !B || A.out || B.out || o.from === o.to) return false;
+    if (o.giveCash < 0 || o.getCash < 0 || A.cash < o.giveCash || B.cash < o.getCash) return false;
+    if (o.givePlot && (this.P(o.givePlot).owner !== o.from || this.P(o.givePlot).level)) return false;
+    if (o.getPlot && (this.P(o.getPlot).owner !== o.to || this.P(o.getPlot).level)) return false;
+    return !!(o.givePlot || o.getPlot || o.giveCash || o.getCash);
+  }
+  aiAcceptTrade(o) {
+    const val = (id, pi) => { if (!id) return 0; const p = this.P(id); const set = this.govShare(pi, p.gov) / this.govPlots[p.gov].length; return this.plotValue(p) * (1 + set * 0.8); };
+    const receive = o.giveCash + val(o.givePlot, o.to), lose = o.getCash + val(o.getPlot, o.to);
+    return receive >= lose * 1.15 && (this.players[o.to].cash - o.getCash) >= CFG.reserveAI / 2;
+  }
+  // how much more cash the computer would want before accepting
+  tradeGap(o) {
+    const val = (id, pi) => { if (!id) return 0; const p = this.P(id); const set = this.govShare(pi, p.gov) / this.govPlots[p.gov].length; return this.plotValue(p) * (1 + set * 0.8); };
+    return Math.max(0, Math.ceil((o.getCash + val(o.getPlot, o.to)) * 1.15 - (o.giveCash + val(o.givePlot, o.to))));
+  }
+  trade(o) {
+    if (!this.tradeOk(o)) return false;
+    const A = this.players[o.from], B = this.players[o.to];
+    A.cash += o.getCash - o.giveCash; B.cash += o.giveCash - o.getCash;
+    if (o.givePlot) { this.P(o.givePlot).owner = o.to; this.emit("own", { id: o.givePlot }); }
+    if (o.getPlot) { this.P(o.getPlot).owner = o.from; this.emit("own", { id: o.getPlot }); }
+    const part = (c, id) => [c ? `${c}` : "", id ? this.P(id).name : ""].filter(Boolean).join(" + ") || "لا شيء";
+    this.say(`🤝 صفقة: ${A.name} أعطى ${part(o.giveCash, o.givePlot)} لـ ${B.name} مقابل ${part(o.getCash, o.getPlot)}.`);
+    this.emit("change"); this.checkWin(); return true;
+  }
+
   // ---------- money / bankruptcy ----------
   pay(from, to, amount) {
     const a = this.players[from];
@@ -216,11 +314,13 @@ export class Game {
   }
   liquidate(pi, need) {
     const pl = this.players[pi];
+    for (const p of this.owned(pi).sort((x, y) => x.level - y.level)) while (p.level && pl.cash < need) this.sellBuilding(p.id, pi);
+    for (const p of this.owned(pi)) { if (pl.cash >= need) break; if (!p.mortgaged) this.mortgage(p.id, pi); }
     const mine = this.owned(pi).sort((x, y) => this.plotValue(x) - this.plotValue(y));
     for (const p of mine) {
       if (pl.cash >= need) break;
       const v = Math.round(this.plotValue(p) * 0.5);
-      pl.cash += v; p.owner = null; p.level = 0;
+      pl.cash += v; p.owner = null; p.level = 0; p.mortgaged = false;
       this.say(`${pl.name} باع ${p.name} للبنك بـ ${v} ليسدد ديونه.`);
       this.emit("own", { id: p.id }); this.emit("build", { id: p.id });
     }
@@ -228,7 +328,7 @@ export class Game {
   bankrupt(pi) {
     const pl = this.players[pi]; if (pl.out) return;
     pl.out = true; pl.cash = 0;
-    for (const p of this.owned(pi)) { p.owner = null; p.level = 0; this.emit("own", { id: p.id }); this.emit("build", { id: p.id }); }
+    for (const p of this.owned(pi)) { p.owner = null; p.level = 0; p.mortgaged = false; this.emit("own", { id: p.id }); this.emit("build", { id: p.id }); }
     this.say(`💥 أفلس ${pl.name} وخرج من اللعبة.`);
     this.emit("change"); this.checkWin();
   }
@@ -244,7 +344,7 @@ export class Game {
       if (!q.out && q.skip > 0) { q.skip -= 1; this.say(`${q.name} محجوز ويفقد هذا الدور.`); continue; }
       if (!q.out) break;
     } while (true);
-    this.turn = i; this.cur().rolled = false;
+    this.turn = i; this.cur().rolled = false; this.cur().landed = null;
     this.say(`الدور على ${this.cur().name}.`);
     this.emit("turn"); this.emit("change");
   }
@@ -293,6 +393,8 @@ export class Game {
 
   // ---------- computer player ----------
   // Returns the next action for the current AI player, or null to end the turn.
+  // the area the current player landed on and left unbought → goes to auction at end of turn
+  pendingAuction() { const pl = this.cur(), id = pl.landed; if (!id) return null; const p = this.P(id); return p.buyable && p.owner == null ? id : null; }
   aiStep() {
     const pl = this.cur(), pi = pl.idx;
     if (this.winner) return null;
@@ -300,6 +402,8 @@ export class Game {
     const reserve = CFG.reserveAI + this.round * 10;
     if (this.canBuy(pl.pos) && pl.cash - this.P(pl.pos).price >= reserve) return { type: "buy", id: pl.pos };
     if (this.canTakeover(pl.pos) && pl.cash - this.takeoverPrice(this.P(pl.pos)) >= reserve * 2) return { type: "takeover", id: pl.pos };
+    const mort = this.owned(pi).find((p) => p.mortgaged && pl.cash - this.unmortgageCost(p) >= reserve * 2);
+    if (mort) return { type: "unmortgage", id: mort.id };
     const builds = this.owned(pi).filter((p) => this.canBuild(p.id) && pl.cash - this.buildCost(p) >= reserve * 1.5);
     if (builds.length && Math.random() < 0.8) { builds.sort((a, b) => b.price - a.price); return { type: "build", id: builds[0].id }; }
     return null;

@@ -137,6 +137,20 @@ button{font:inherit;cursor:pointer}
 #cardm h3{margin:4px 0;font-size:22px}
 #cardm .btn-play{width:100%;margin-top:10px}
 
+/* ---------- auction / trade ---------- */
+#auction .body,#trade .body,#ask .body{text-align:center}
+#auction .ic,#trade .body>.ic,#ask .body>.ic{margin:0 auto}
+#auction h2,#trade h2,#ask h2{margin:6px 0;color:var(--tealDark)}
+.bidders{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.bd{display:flex;align-items:center;gap:4px;padding:4px 10px 4px 4px;border-radius:999px;background:#fff;border:2px solid var(--line);font-weight:800}
+.bd.on{border-color:var(--c);box-shadow:0 0 0 3px var(--c)}
+.bd.gone{opacity:.35;text-decoration:line-through}
+.turnline{font-weight:700}
+.bidbtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.bidbtns .btn-play,.card .bidbtns .btn-play{width:auto;flex:1 1 0;min-width:80px;font-size:16px;padding:9px 12px 11px;margin:0}
+#trade label{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0;font-weight:700;text-align:start}
+#trade input,#trade select{font:inherit;border:2px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;width:55%}
+
 /* ---------- win ---------- */
 #win .body{text-align:center}
 #win .body .ic{margin:0 auto}
@@ -150,7 +164,8 @@ button{font:inherit;cursor:pointer}
   .badge .ic{width:26px;height:26px}
   .pl .res.w{display:none}
   #panel{top:auto;bottom:104px;inset-inline:12px;width:auto;max-height:48%}
-  #panel dl{grid-template-columns:auto 1fr auto 1fr;font-size:13px}
+  #panel dl{grid-template-columns:auto 1fr;font-size:13px;gap:3px 10px}
+  #panel dt .ic{width:18px;height:18px}
   #panel .head .nm{font-size:19px}
   #toast{bottom:auto;top:132px}
   .bar{padding:12px 10px;padding-bottom:max(12px,env(safe-area-inset-bottom));gap:6px}
