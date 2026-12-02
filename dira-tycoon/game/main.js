@@ -1,13 +1,13 @@
-import * as THREE from "./vendor/three.module.min.js?v=33";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=33";
-import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=33";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=33";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=33";
-import { icon } from "./icons.js?v=33";
-import { hostRoom, joinRoom } from "./net.js?v=33";
+import * as THREE from "./vendor/three.module.min.js?v=34";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=34";
+import { Game, GOV, LEVELS, CFG, TOKENS } from "./logic.js?v=34";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=34";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=34";
+import { icon } from "./icons.js?v=34";
+import { hostRoom, joinRoom } from "./net.js?v=34";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=33";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=34";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -281,12 +281,15 @@ const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
   $("#round").innerHTML = `الجولة <span class="num">${game.round}/${game.rounds}</span>`;
-  $("#players").innerHTML = game.players.map((p, i) => `
-    <div class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" style="--c:${PLAYER_COLORS[i]}">
-      <span class="av">${icon(p.token, 30)}</span><span class="nm">${p.name}${p.ai ? " 🤖" : ""}${NET && isMine(i) ? " (أنت)" : ""}${p.skip ? " ⛔" : ""}</span>
-      <span class="res" title="الثروة: النقد + قيمة الأراضي والمباني">${icon("city", 20)}<span class="num">${fmt(game.worth(i))}</span></span>
-      <span class="res w" title="النقد">${icon("coin", 18)}<span class="num">${fmt(p.cash)}</span></span>
-    </div>`).join("");
+  // vertical stack of round avatars at the screen edge: colour ring + tab with total wealth; tap for details
+  $("#players").innerHTML = game.players.map((p, i) => {
+    const me = NET ? isMine(i) : !p.ai && game.players.filter((q) => !q.ai).length === 1;
+    return `<button type="button" class="pl ${i === game.turn ? "on" : ""} ${p.out ? "out" : ""}" data-i="${i}" style="--c:${PLAYER_COLORS[i]}" aria-label="${p.name}">
+      <span class="tab"><span class="num">${fmt(game.worth(i))}</span></span>
+      <span class="av">${icon(p.token, 30)}${p.ai ? `<span class="tag bot">${icon("robot", 16)}</span>` : me ? `<span class="tag you">أنت</span>` : ""}${p.skip ? `<span class="tag jail">⛔</span>` : ""}</span>
+    </button>`;
+  }).join("");
+  if (pcard.open) renderPlayerCard(pcard.i);
   const pl = game.cur();
   $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
@@ -295,6 +298,30 @@ function renderHUD() {
   $("#roll").hidden = !(isHuman() && !pl.rolled); $("#roll").disabled = !canRoll;
   $("#endturn").hidden = !$("#roll").hidden; $("#endturn").disabled = !isHuman() || isBusy();
 }
+// player details card (tap an avatar)
+const pcard = { open: false, i: 0 };
+function renderPlayerCard(i) {
+  const p = game.players[i], mine = game.owned(i), assets = game.worth(i) - p.cash;
+  const levels = mine.reduce((s, q) => s + q.level, 0);
+  const govs = Object.keys(GOV).filter((g) => game.govPlots[g].some((id) => game.P(id).owner === i));
+  $("#pcard").style.setProperty("--c", PLAYER_COLORS[i]);
+  $("#pcard").innerHTML = `
+    <div class="pc-head"><span class="av">${icon(p.token, 40)}</span><div><b>${p.name}</b><small>${TOKENS[p.token] || ""}${p.ai ? " · كمبيوتر" : ""}${p.out ? " · خرج" : ""}</small></div><button class="x" type="button" aria-label="إغلاق">${icon("close", 16)}</button></div>
+    <div class="pc-sum"><div><small>الثروة</small><b class="num">${fmt(game.worth(i))}</b></div><div><small>النقد</small><b class="num">${fmt(p.cash)}</b></div><div><small>الأصول</small><b class="num">${fmt(assets)}</b></div></div>
+    <div class="pc-meta">${mine.length} منطقة · ${levels} مستوى بناء${govs.length ? ` · ${govs.map((g) => (game.ownsGov(i, g) ? "★ " : "") + GOV[g].name).join("، ")}` : ""}</div>
+    <ul class="pc-list">${mine.length ? mine.sort((a, b) => game.plotValue(b) - game.plotValue(a)).map((q) => `<li data-id="${q.id}"><span class="dot" style="background:${GOV[q.gov].color}"></span>${q.name}<small>${LEVELS[q.level]}${q.mortgaged ? " · مرهونة" : ""}</small><b class="num">${fmt(game.plotValue(q))}</b></li>`).join("") : `<li class="empty">لا يملك مناطق بعد</li>`}</ul>`;
+  $("#pcard").hidden = false;
+}
+$("#players").addEventListener("click", (e) => {
+  const b = e.target.closest(".pl"); if (!b || !game) return;
+  const i = +b.dataset.i;
+  if (pcard.open && pcard.i === i) { pcard.open = false; $("#pcard").hidden = true; return; }
+  pcard.open = true; pcard.i = i; renderPlayerCard(i);
+});
+$("#pcard").addEventListener("click", (e) => {
+  if (e.target.closest(".x")) { pcard.open = false; $("#pcard").hidden = true; return; }
+  const li = e.target.closest("li[data-id]"); if (li) { const p = game.P(li.dataset.id); flyTo(p.world, 40); select(p.id); }
+});
 function renderPanel() {
   const el = $("#panel");
   if (!selected) { el.hidden = true; return; }
@@ -883,8 +910,8 @@ window.dira = { get game() { return game; }, get net() { return NET; }, select, 
 
 // ---------------------------------------------------------------- boot
 (async () => {
-  data = await (await fetch("map/plots.json?v=33")).json();
-  try { data.net = await (await fetch("map/roads.json?v=33")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=34")).json();
+  try { data.net = await (await fetch("map/roads.json?v=34")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   initMaterials();

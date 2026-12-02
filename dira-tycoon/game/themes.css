@@ -110,3 +110,9 @@ body.t-glass{--ink:#fff;--muted:rgba(255,255,255,.78);--line:rgba(255,255,255,.3
   .t-glass #ap span{display:none}
   .t-glass .bar .btn-play{padding:8px 12px 9px;font-size:14px}
 }
+
+/* player stack: keep its own look in every theme */
+.t-glass .pl,.t-clay .pl,.t-glass .pl.on,.t-clay .pl.on{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;opacity:1}
+.t-glass .pl .av,.t-clay .pl .av{background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 35%,#fff) 0 55%,var(--c) 56%);box-shadow:0 0 0 3px var(--c),0 0 0 5px rgba(0,0,0,.25),0 4px 10px rgba(0,0,0,.3)}
+.t-glass .pl.on .av,.t-clay .pl.on .av{box-shadow:0 0 0 3px #ffd84a,0 0 0 6px #b8862b,0 0 18px #ffd84a}
+.t-glass .pl.out,.t-clay .pl.out{opacity:.45}
