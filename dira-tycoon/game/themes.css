@@ -277,3 +277,40 @@ button.dcard.pick{width:100%;color:#fff;font:inherit;cursor:pointer}
 #picker .pk-grid button:hover,#picker .pk-grid button:focus-visible{transform:translateY(-2px) scale(1.03);outline:2px solid #ffd45a}
 #picker .pk-grid img{width:100%;height:100%;object-fit:cover;display:block}
 #picker .pk-grid small{position:absolute;inset:auto 6px 6px auto;font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(20,30,40,.62);color:#fff}
+
+/* everyone watches the current player */
+#watching{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:9;display:flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;border-radius:999px;font:800 13.5px Cairo,sans-serif;color:#fff;white-space:nowrap;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 20px rgba(0,30,50,.25);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+#watching[hidden]{display:none}
+#watching .av,#played .av{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--pc);border:2px solid #fff;color:#fff}
+#panel button.hot{background:#ffd23f!important;color:#3a2400!important;box-shadow:0 0 0 5px rgba(255,210,63,.45)!important;transform:scale(1.04);transition:all .2s}
+/* the card just played */
+#played{position:fixed;inset:0;z-index:13;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:radial-gradient(ellipse at center,rgba(10,25,40,.45),rgba(10,25,40,0) 70%)}
+#played[hidden]{display:none}
+#played .row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;max-width:100%}
+#played .pl{display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font:800 13px Cairo,sans-serif;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+#played .pl.big .av{width:54px;height:54px;border-width:3px}
+#played .tg{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:150px}
+#played .ar{color:#fff;font-size:24px;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+#played .fc{position:relative;width:128px;height:176px;box-sizing:border-box;padding:12px 10px;border-radius:16px;display:flex;flex-direction:column;gap:8px;color:#fff;transform:rotate(-4deg);
+  background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.12));border:1px solid rgba(255,255,255,.55);border-top:8px solid var(--dc);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 28px rgba(0,30,50,.35)}
+#played .fc b{font:900 16px Cairo,sans-serif}#played .fc span{font-size:11.5px;opacity:.92;line-height:1.5}
+#played .fc.sm2{width:96px;height:132px;margin-inline-start:-34px;transform:rotate(7deg)}
+#played .nos{display:flex;gap:6px;margin-top:-6px}
+#played .fc.sm{width:92px;height:122px;padding:9px 8px;transform:rotate(5deg)}#played .fc.sm b{font-size:14px}#played .fc.sm span{font-size:10px}
+#played .msg{max-width:340px;text-align:center;padding:9px 16px;border-radius:18px;color:#fff;font:800 14.5px/1.6 Cairo,sans-serif;
+  background:linear-gradient(135deg,rgba(255,255,255,.28),rgba(255,255,255,.1));border:1px solid rgba(255,255,255,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 20px rgba(0,30,50,.25)}
+#played .msg small{display:block;font:600 12px Tajawal,sans-serif;opacity:.9}
+#played.go .fc{animation:pfly .55s cubic-bezier(.2,1.3,.4,1) both}#played.go .pl,#played.go .msg{animation:pfade .4s .15s both}
+@keyframes pfly{from{opacity:0;transform:translateY(40px) scale(.6) rotate(-14deg)}}
+@keyframes pfade{from{opacity:0;transform:translateY(10px)}}
+/* picker grid: explicit square tiles (iOS Safari collapsed aspect-ratio rows inside the scrolling flex column) */
+#picker .pk-grid{flex:1 1 auto;min-height:0;align-content:start;grid-auto-rows:auto}
+#picker .pk-grid button{aspect-ratio:auto;height:auto;display:block}
+#picker .pk-grid img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover}
+
+#picker .card{display:block}
+#picker .pk-grid{max-height:calc(100dvh - 190px);overflow:auto;-webkit-overflow-scrolling:touch}
+#picker .pk-grid button{height:0;padding:0 0 100%;aspect-ratio:auto}
+#picker .pk-grid img{position:absolute;inset:0;width:100%;height:100%}
+#played{background:rgba(10,25,40,.5)}

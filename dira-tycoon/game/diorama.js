@@ -1,7 +1,7 @@
 // Player buildings and landmarks as small isometric "diorama" models: cream walls, teal glass,
 // wooden pergolas, palms and planters on a paved tile. Each model is merged into one mesh per material.
-import * as THREE from "./vendor/three.module.min.js?v=46";
-import { MAT } from "./scenery.js?v=46";
+import * as THREE from "./vendor/three.module.min.js?v=47";
+import { MAT } from "./scenery.js?v=47";
 
 const BASE = 0.12;                  // height of the paved tile; buildings stand on it
 let M = null;
@@ -283,34 +283,21 @@ export function dioramaBuilding(level, color) {
 
 // ---------------------------------------------------------------- Kuwait Towers on a seafront island
 export function dioramaKuwaitTowers() {
+  // compact: a round paved plaza with the three towers, so it stays inside Dasman
   const m = mats(); const k = new Kit();
-  // water plate
-  k.box(4.6, 0.08, 4.6, m.water, 0, 0, 0);
-  // rounded island
-  const s = new THREE.Shape(); const R = 1.75, c = 0.5;
-  s.moveTo(-R + c, -R); s.lineTo(R - c, -R); s.quadraticCurveTo(R, -R, R, -R + c); s.lineTo(R, R - c); s.quadraticCurveTo(R, R, R - c, R); s.lineTo(-R + c, R); s.quadraticCurveTo(-R, R, -R, R - c); s.lineTo(-R, -R + c); s.quadraticCurveTo(-R, -R, -R + c, -R);
-  const isl = new THREE.ExtrudeGeometry(s, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.05, bevelSegments: 2, curveSegments: 10 });
-  isl.rotateX(-Math.PI / 2);
-  k.add(isl, m.roof, 0, 0, 0);
-  const top = 0.26;
-  // railing along the sea side
-  for (let i = 0; i <= 16; i++) k.box(0.025, 0.2, 0.025, m.rail, -R + 0.15 + i * ((2 * R - 0.3) / 16), top, R - 0.08);
-  k.box(2 * R - 0.3, 0.02, 0.025, m.rail, 0, top + 0.2, R - 0.08); k.box(2 * R - 0.3, 0.015, 0.02, m.rail, 0, top + 0.1, R - 0.08);
-  for (let i = 0; i <= 16; i++) k.box(0.025, 0.2, 0.025, m.rail, R - 0.08, top, -R + 0.15 + i * ((2 * R - 0.3) / 16));
-  k.box(0.025, 0.02, 2 * R - 0.3, m.rail, R - 0.08, top + 0.2, 0);
-  // towers
+  k.cyl(1.0, 1.06, 0.18, m.roof, 0, 0, 0, 40);
+  const top = 0.18;
   const tower = (x, z, h, spheres) => {
     k.cyl(0.07, 0.15, h, m.trim, x, top, z, 20);
     for (const [y, r] of spheres) { k.add(new THREE.SphereGeometry(r, 32, 20), MAT.mosaic || m.mosaic, x, top + y, z); k.cyl(r * 0.6, r * 0.6, 0.05, m.trim, x, top + y - r * 0.02, z, 24); }
     k.add(new THREE.ConeGeometry(0.05, 1.4, 10), m.trim, x, top + h + 0.7, z);
-    k.cyl(0.25, 0.3, 0.1, m.trim, x, top, z, 20);
+    k.cyl(0.2, 0.24, 0.08, m.trim, x, top, z, 20);
   };
-  tower(0.15, -0.2, 6.0, [[3.4, 0.85], [4.9, 0.5]]); tower(1.25, 0.55, 4.4, [[3.0, 0.58]]); tower(-0.85, 0.5, 3.3, []);
-  palm(k, -1.3, -1.1, 1.0, top, 0.8); palm(k, -1.35, 1.1, 0.85, top, 2.2); palm(k, 1.25, -1.2, 0.95, top, 4.0); palm(k, 0.6, 1.25, 0.8, top, 5.0); palm(k, 1.35, 1.3, 0.9, top, 3.3);
-  planter(k, -0.4, 1.35, 0.5); planter(k, 1.3, 0.6, 0.12, 0.45);
+  tower(0.1, -0.15, 6.0, [[3.4, 0.85], [4.9, 0.5]]); tower(0.62, 0.45, 4.4, [[3.0, 0.58]]); tower(-0.6, 0.35, 3.3, []);
+  palm(k, -0.7, -0.55, 0.8, top, 0.8); palm(k, 0.75, -0.5, 0.75, top, 4.0); palm(k, -0.15, 0.8, 0.7, top, 5.0);
   const g = k.build();
   // tiles on the island top
-  const pav = new THREE.Mesh(new THREE.CircleGeometry(1.5, 40).rotateX(-Math.PI / 2), m.paver); pav.position.y = top + 0.002; pav.receiveShadow = true; g.add(pav);
+  const pav = new THREE.Mesh(new THREE.CircleGeometry(0.98, 40).rotateX(-Math.PI / 2), m.paver); pav.position.y = top + 0.002; pav.receiveShadow = true; g.add(pav);
   return g;
 }
 

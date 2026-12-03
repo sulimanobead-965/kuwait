@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=46";
+import * as THREE from "./vendor/three.module.min.js?v=47";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -65,12 +65,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=46")).json();
-  const bin = await fetchBytes(base + "models.bin?v=46", onProgress);
+  const meta = await (await fetch(base + "models.json?v=47")).json();
+  const bin = await fetchBytes(base + "models.bin?v=47", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=46"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=47"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -264,7 +264,21 @@ function inside(polys, x, y) {
   }
   return false;
 }
-function edgeDist(polys, x, y) {
+// the roomiest spot of an area: the inside point farthest from its borders (grid search + refinement)
+export function lotSpot(polys) {
+  const pts = polys.flat(), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), best = [0, 0, -1];
+  for (let pass = 0; pass < 3; pass++) {
+    const n = 20, sx = (x1 - x0) / n, sy = (y1 - y0) / n;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const x = x0 + i * sx, y = y0 + j * sy; if (!inside(polys, x, y)) continue;
+      const d = edgeDist(polys, x, y); if (d > best[2]) best = [x, y, d];
+    }
+    x0 = best[0] - sx * 2; x1 = best[0] + sx * 2; y0 = best[1] - sy * 2; y1 = best[1] + sy * 2;
+  }
+  return best;
+}
+export function edgeDist(polys, x, y) {
   let m = Infinity;
   for (const poly of polys) for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [ax, ay] = poly[j], [bx, by] = poly[i]; const dx = bx - ax, dy = by - ay; const L = dx * dx + dy * dy || 1;

@@ -83,7 +83,7 @@ export class Game {
   }
   on(fn) { this.listeners.push(fn); }
   emit(type, data) { for (const f of this.listeners) f(type, data); }
-  say(msg) { this.log.push({ round: this.round, msg }); this.emit("log", msg); }
+  say(msg) { this.log.push({ round: this.round, msg }); this.emit("log", msg); if (this._played && !/^(🎴|🛡️)/.test(msg)) this._played.msg = msg; }
   cur() { return this.players[this.turn]; }
   P(id) { return this.plots[id]; }
 
@@ -431,7 +431,9 @@ export class Game {
   // ---------- deal cards ----------
   // a card played against `ti` is cancelled if they hold "لا شكراً"
   blocked(ti, by) {
-    const t = this.players[ti], k = t.hand.indexOf("no"); if (k < 0) return false;
+    const t = this.players[ti], k = t.hand.indexOf("no"), rec = this._played;
+    if (k < 0) { if (rec) rec.hit.push(ti); return false; }
+    if (rec) rec.blocked.push(ti);
     t.hand.splice(k, 1); this.say(`🛡️ ${t.name} ردّ على ${this.players[by].name} ببطاقة «لا شكراً».`); this.emit("dealBlock", { pi: ti }); return true;
   }
   stealable(pi) {   // areas of other players a sly/forced deal may take
@@ -468,6 +470,8 @@ export class Game {
     pl.hand.splice(pl.hand.indexOf(card), 1); this.spendAct();
     if (card === "rent" && args.double) { pl.hand.splice(pl.hand.indexOf("double"), 1); this.spendAct(); }
     this.say(`🎴 ${pl.name} لعب بطاقة «${D.title}».`); this.emit("dealPlay", { pi, card });
+    // what happened, for the "card played" overlay every player sees
+    this._played = { pi, card, double: card === "rent" && !!args.double, hit: [], blocked: [], msg: "" };
     if (card === "debt") { if (!this.blocked(args.to, pi)) { this.pay(args.to, pi, 100); this.say(`${this.players[args.to].name} دفع 100 لـ ${pl.name}.`); } }
     if (card === "rent") {
       const amt = this.rentAmount(pi, args.gov) * (args.double ? 2 : 1);
@@ -490,6 +494,7 @@ export class Game {
         this.say(`💥 ${pl.name} خطف محافظة ${GOV[args.gov].name} كاملة من ${this.players[x.owner].name}!`);
       }
     }
+    const rec = this._played; this._played = null; this.emit("dealDone", rec);
     this.emit("change"); this.checkWin(); return true;
   }
   aiDeal(pi) {

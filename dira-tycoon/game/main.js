@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=46";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=46";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=46";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=46";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=46";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=46";
-import { icon } from "./icons.js?v=46";
-import { hostRoom, joinRoom } from "./net.js?v=46";
+import * as THREE from "./vendor/three.module.min.js?v=47";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=47";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=47";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=47";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=47";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=47";
+import { icon } from "./icons.js?v=47";
+import { hostRoom, joinRoom } from "./net.js?v=47";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=46";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=46";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=46";
+import { dioramaKuwaitTowers } from "./diorama.js?v=47";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=47";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=47";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -90,6 +90,7 @@ function buildPlots() {
     const [ax, az] = toWorld(...p.anchor);
     p.world = new THREE.Vector3(ax, TOP, az);
     p.size = Math.sqrt(p.area) * S;
+    { const [lx, ly, d] = lotSpot(p.polys), [wx, wz] = toWorld(lx, ly); p.lot = new THREE.Vector3(wx, TOP, wz); p.fit = Math.max(0, d * S - 0.22); }   // free radius inside the border road
     labels[p.id] = makeLabel(p.name);
     labels[p.id].position.set(ax, 2.2, az);
     labelGroup.add(labels[p.id]);
@@ -126,7 +127,7 @@ function addLandmarks() {
     if (!p.landmark) continue;
     const o = p.id === "C01" ? dioramaKuwaitTowers() : p.id === "C02" ? liberationTower() : marker();
     o.position.copy(p.world);
-    if (p.id === "C01") { o.scale.setScalar(0.85); o.position.x += 0.4; }
+    if (p.id === "C01") { o.scale.setScalar(Math.min(0.85, Math.max(0.55, p.fit / 1.05))); o.position.copy(p.lot); }
     else if (p.id === "C02") { o.scale.setScalar(0.6); o.position.x += 0.9; }
     else o.position.x += 0.9;
     bldGroup.add(o);
@@ -155,8 +156,8 @@ function refreshBuilding(id) {
   setPlotScenery(id, !built);                       // clear the generic city on a player's lot
   if (built) {
     const m = playerLot(p.level, PLAYER_COLORS[p.owner], p.model);
-    const sc = Math.min(1.25, Math.max(0.7, p.size / 2.6));
-    m.scale.setScalar(sc); m.position.copy(p.world);
+    const sc = Math.min(1.25, Math.max(0.3, p.fit / Math.SQRT2 / 1.45));   // the 2.9-wide lot stays inside the area at any heading
+    m.scale.setScalar(sc); m.position.copy(p.lot);
     bldGroup.add(m); buildings[id] = m;
   }
   emblems = Object.values(buildings).filter(Boolean).map((b) => b.userData.gem);
@@ -268,8 +269,23 @@ canvas.addEventListener("pointerup", (e) => {
 });
 
 function select(id) {
-  selected = id; if (id) $("#log").classList.remove("open");
+  selected = id; viewMode = false; if (id) $("#log").classList.remove("open");
   renderPanel(); highlight();
+  if (id && isHuman()) sendView(id);
+}
+// ---------- everyone watches the current player: their opened area, the button they pressed, the camera
+let viewMode = false;
+const spectating = () => game && !game.winner && !isHuman();
+function sendView(id, act = null) {
+  if (!NET || !NET.link || !game) return;
+  if (isHost()) NET.link.broadcast({ t: "view", id, act, seat: game.turn }); else if (isGuest()) NET.link.send({ t: "view", id, act });
+}
+function showView(id, act) {
+  if (!game || !game.P(id) || !spectating()) return;
+  if (!$("#deals").hidden || !$("#trade")?.hidden) return;          // don't yank a player out of their own window
+  selected = id; viewMode = true; renderPanel(); highlight();
+  if (follow) flyTo(game.P(id).world);
+  if (act) { const b = $(`#panel button[data-act="${act}"]`); if (b) { b.classList.add("hot"); setTimeout(() => b.classList.remove("hot"), 1600); } }
 }
 let flash = null, cands = new Set();
 function highlight() {
@@ -295,6 +311,7 @@ const isBusy = () => busy || (isGuest() && (hostBusy || fxRunning > 0));
 const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
+  { const w = $("#watching"), sp = spectating(); w.hidden = !sp; if (sp) w.innerHTML = `<span class="av" style="--pc:${PLAYER_COLORS[game.turn]}">${icon(game.cur().token, 18)}</span>تشاهد دور ${game.cur().name} 👀`; }
   $("#round").innerHTML = `الجولة <span class="num">${game.round}/${game.rounds}</span>`;
   // vertical stack of round avatars at the screen edge: colour ring + tab with total wealth; tap for details
   $("#players").innerHTML = game.players.map((p, i) => {
@@ -348,9 +365,10 @@ function renderPanel() {
   const p = game.P(selected), pl = game.cur(); el.hidden = false;
   const owner = p.owner == null ? (p.buyable ? "متاحة للبيع" : "حكومية") : game.players[p.owner].name;
   const ICON = { buy: "coin", build: "crane", takeover: "bolt", auction: "bell", mortgage: "scroll", unmortgage: "scroll", sellBuilding: "cash", tradeAsk: "move" };
-  const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok ? "" : "disabled"} title="${why || ""}">${icon(ICON[act], 32)}<span>${label}${!ok && why ? `<small>${why}</small>` : ""}</span></button>`;
+  const btn = (act, label, ok, why) => `<button data-act="${act}" ${ok && !(viewMode && spectating()) ? "" : "disabled"} title="${why || ""}">${icon(ICON[act], 32)}<span>${label}${!ok && why ? `<small>${why}</small>` : ""}</span></button>`;
   let actions = "";
-  if (isHuman()) {
+  const watch = viewMode && spectating();
+  if (isHuman() || watch) {
     if (p.owner == null && p.buyable) actions += btn("buy", `اشترِ بـ ${fmt(p.price)}`, game.canBuy(p.id), game.buyReason(p.id));
     if (p.owner == null && p.buyable && pl.landed === p.id) actions += btn("auction", "اطرحها للمزاد", true, "");
     if (p.owner === pl.idx && p.level < 4) actions += btn("build", `ابنِ ${LEVELS[p.level + 1]} بـ ${fmt(game.buildCost(p))}`, game.canBuild(p.id), game.buildReason(p.id));
@@ -377,6 +395,7 @@ $("#panel").addEventListener("click", (e) => {
   const act = b.dataset.act;
   if (act === "close") { selected = null; renderPanel(); highlight(); return; }
   if (!isHuman() || isBusy()) return;
+  sendView(selected, act);
   if (act === "tradeAsk") { openTrade(selected); return; }
   if (act === "build") { openPicker(selected); return; }
   if (isGuest()) { NET.link.send({ t: "act", type: act, id: selected }); return; }
@@ -771,6 +790,22 @@ $("#deals").addEventListener("click", (e) => {
   }
 });
 // the two cards drawn at the start of a turn
+// the card just played, who played it, at whom, and what happened — shown on every screen
+function showPlayed(d) {
+  if (!game || !d || !DEALS[d.card]) return;
+  const P = game.players, av = (i, big) => `<div class="pl${big ? " big" : ""}"><span class="av" style="--pc:${PLAYER_COLORS[i]}">${icon(P[i].token, big ? 30 : 22)}</span><b>${P[i].name}</b></div>`;
+  const card = (c, cls = "") => `<div class="fc d-${c} ${cls}">${DEALS[c].v ? `<i class="val">${DEALS[c].v}</i>` : ""}<b>${DEALS[c].title}</b><span>${DEALS[c].text}</span></div>`;
+  const targets = [...d.hit, ...d.blocked];
+  let html = `<div class="row">${av(d.pi, true)}<span class="ar">←</span>${card(d.card)}${d.double ? card("double", "sm2") : ""}${targets.length ? `<span class="ar">←</span><div class="tg">${targets.map((i) => av(i, targets.length === 1)).join("")}</div>` : ""}</div>`;
+  const name = (i) => P[i].name, title = DEALS[d.card].title;
+  let msg = d.msg || `${name(d.pi)} لعب «${title}»`;
+  if (d.blocked.length && !d.hit.length) msg = `${d.blocked.map(name).join(" و")} ردّ «${title}» بـ «لا شكراً» 🛡️`;
+  html += `<div class="msg">${msg}${d.blocked.length && d.hit.length ? `<small>🛡️ ردّها بـ«لا شكراً»: ${d.blocked.map(name).join("، ")}</small>` : `<small>بطاقة ${title}</small>`}</div>`;
+  if (d.blocked.length) html = html.replace('<div class="msg">', `<div class="nos">${d.blocked.map(() => card("no", "sm")).join("")}</div><div class="msg">`);
+  const box = $("#played"); box.innerHTML = html; box.hidden = false;
+  box.classList.remove("go"); void box.offsetWidth; box.classList.add("go");
+  clearTimeout(showPlayed.t); showPlayed.t = setTimeout(() => { box.hidden = true; }, 3400);
+}
 function showDrawn(d) {
   sfx("deal");
   const box = $("#drawn"), mine = handOwner() === d.pi;
@@ -833,7 +868,8 @@ async function runAI() {
     if (a.type === "roll") { await doRoll(true); busy = true; }
     else if (a.type === "card") { game.playCard(game.turn, a.card, a.args); await wait(900); }
     else if (a.type === "bank") { game.bankCard(game.turn, a.card); await wait(500); }
-    else { if (a.type === "build") game.build(a.id, randomModel(game.P(a.id).level + 1)); else game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
+    else { showView(a.id, a.type); if (isHost()) NET.link.broadcast({ t: "view", id: a.id, act: a.type, seat: game.turn }); await wait(700);
+      if (a.type === "build") game.build(a.id, randomModel(game.P(a.id).level + 1)); else game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
   const pend = !game.winner && game.pendingAuction(); if (pend) await runAuction(pend);
@@ -884,6 +920,7 @@ function startGame(players, rounds, rules = readRules()) {
     if (type === "dealBlock") sfx("block");
     if (isHost() && (type === "deal" || type === "dealBlock" || type === "dealPlay")) NET.link.broadcast({ t: "sfx", name: type === "deal" ? "deal" : type === "dealBlock" ? "block" : "card" });
     if (type === "dealPlay") sfx("card");
+    if (type === "dealDone") { showPlayed(d); if (isHost()) NET.link.broadcast({ t: "played", ...d }); }
   });
   $("#log ul").innerHTML = ""; game.log.forEach((l) => addLog(l.msg)); lastRoll = null;
   placeTokens();
@@ -917,6 +954,7 @@ function onGuestMsg(peer, m) {
   if (!game) { lobbyMsg(peer, m); return; }
   const seat = game.players.findIndex((p) => p.remote === peer); if (seat < 0) return;
   if (m.t === "chat") { const text = String(m.text || "").slice(0, 200); showChat(seat, text); NET.link.broadcast({ t: "chat", seat, text }); return; }
+  if (m.t === "view") { if (seat === game.turn && game.P(m.id)) { const act = typeof m.act === "string" ? m.act : null; showView(m.id, act); NET.link.broadcast({ t: "view", id: m.id, act, seat }); } return; }
   if (m.t === "bid" || m.t === "tradeReply") {
     const w = pending[m.t === "bid" ? "bid" : "ask"];
     if (w && w.seat === seat) w.done(m.t === "bid" ? m.a : !!m.yes);
@@ -1024,6 +1062,8 @@ function onHostMsg(m) {
   else if (m.t === "chat") showChat(m.seat, m.text);
   else if (m.t === "sfx") sfx(m.name);
   else if (m.t === "drawn") showDrawn(m);
+  else if (m.t === "view") showView(m.id, m.act);
+  else if (m.t === "played") showPlayed(m);
   else if (m.t === "fx") fxChain = fxChain.then(() => playFx(m)).catch(() => {});
   else if (m.t === "ask") showAsk(m.o, (yes) => NET.link.send({ t: "tradeReply", yes }));
 }
@@ -1169,8 +1209,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=46")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=46")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=47")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=47")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
