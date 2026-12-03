@@ -1,0 +1,8 @@
+Building catalogue models — all CC0 1.0 (public domain), no attribution required.
+m1–m9   KayKit City Builder Bits — Kay Lousberg (kaylousberg.com)
+m10–m30 Kenney City Kit (Suburban) — kenney.nl
+m31–m51 Kenney City Kit (Commercial) — kenney.nl
+m52–m74 Kenney City Kit (Industrial) — kenney.nl
+m75–m100 Ultimate Textured Building Pack — Quaternius (quaternius.com)
+d1–d4   Tycoon dioramas (generated in game/diorama.js)
+Packed by tools/pack_catalog.mjs.

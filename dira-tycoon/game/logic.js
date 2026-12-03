@@ -273,10 +273,11 @@ export class Game {
     if (!this.actsLeft()) return this.actsReason();
     return "";
   }
-  build(id) {
+  build(id, model = null) {
     if (!this.canBuild(id)) return false;
     const pl = this.cur(), p = this.P(id), c = this.buildCost(p);
     pl.cash -= c; p.level += 1; this.spendAct();
+    p.model = typeof model === "string" && /^[dm]\d{1,3}$/.test(model) ? model : null;   // the building shape the player picked
     this.say(`${pl.name} بنى ${LEVELS[p.level]} في ${p.name} بـ ${c}.`);
     this.emit("build", { id }); this.emit("change");
     return true;
@@ -316,7 +317,7 @@ export class Game {
   canSellBuilding(id) { const p = this.P(id); return !this.winner && p.owner === this.turn && p.level > 0; }
   sellBuilding(id, pi = this.turn) {
     const p = this.P(id), pl = this.players[pi]; if (p.owner !== pi || !p.level) return false;
-    const v = Math.round(this.buildCost(p) / 2); p.level -= 1; pl.cash += v;
+    const v = Math.round(this.buildCost(p) / 2); p.level -= 1; pl.cash += v; p.model = null;
     this.say(`${pl.name} باع ${LEVELS[p.level + 1]} في ${p.name} بـ ${v}.`);
     this.emit("build", { id }); this.emit("change"); return true;
   }

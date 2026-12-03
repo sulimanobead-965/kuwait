@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=45";
+import * as THREE from "./vendor/three.module.min.js?v=46";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -65,12 +65,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=45")).json();
-  const bin = await fetchBytes(base + "models.bin?v=45", onProgress);
+  const meta = await (await fetch(base + "models.json?v=46")).json();
+  const bin = await fetchBytes(base + "models.bin?v=46", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=45"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=46"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -288,7 +288,7 @@ function mainAngle(polys) {
   return ang;
 }
 const URBAN = new Set(["سكني", "تجاري", "ساحلي", "حكومي", "تعليمي", "معلم", "شركة", "صناعي"]);
-export function buildScenery(data, mask, toWorld, S, density = 1) {
+export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => true) {
   const root = new THREE.Group();
   const roadSegs = [], cornicheSegs = [];
   const vbucket = new Map();
@@ -348,7 +348,9 @@ export function buildScenery(data, mask, toWorld, S, density = 1) {
       }
       return null;
     };
-    const put = (arr, x, y, sx, sy, sz, rot = R() * Math.PI) => { const [wx, wz] = toWorld(x, y); arr.push([wx, wz, sx, sy, sz, rot, undefined, p.id]); };
+    const kept = keep(p), BLD = [I.villa, I.apt, I.tower, I.glass, I.ware, I.tank, I.container];
+    // the map starts empty: generic buildings only on the plots kept (government / education); players build the rest
+    const put = (arr, x, y, sx, sy, sz, rot = R() * Math.PI) => { if (!kept && BLD.includes(arr)) return; const [wx, wz] = toWorld(x, y); arr.push([wx, wz, sx, sy, sz, rot, undefined, p.id]); };
     if (urban) {
       // orderly blocks: a grid aligned with the area's main street, inner streets every 4th row,
       // every lot kept clear of the border roads

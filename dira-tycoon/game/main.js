@@ -1,14 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=45";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=45";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=45";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=45";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=45";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=45";
-import { icon } from "./icons.js?v=45";
-import { hostRoom, joinRoom } from "./net.js?v=45";
+import * as THREE from "./vendor/three.module.min.js?v=46";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=46";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=46";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=46";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=46";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=46";
+import { icon } from "./icons.js?v=46";
+import { hostRoom, joinRoom } from "./net.js?v=46";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=45";
+import { dioramaKuwaitTowers } from "./diorama.js?v=46";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=46";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry } from "./scenery.js?v=46";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -122,7 +124,7 @@ function marker() {
 function addLandmarks() {
   for (const p of data.plots) {
     if (!p.landmark) continue;
-    const o = p.id === "C01" ? kuwaitTowers() : p.id === "C02" ? liberationTower() : marker();
+    const o = p.id === "C01" ? dioramaKuwaitTowers() : p.id === "C02" ? liberationTower() : marker();
     o.position.copy(p.world);
     if (p.id === "C01") { o.scale.setScalar(0.85); o.position.x += 0.4; }
     else if (p.id === "C02") { o.scale.setScalar(0.6); o.position.x += 0.9; }
@@ -132,14 +134,14 @@ function addLandmarks() {
 }
 
 // a lit plaza in the owner's colour with gold lights, the building on it, and a floating emblem
-function playerLot(level, color) {
+function playerLot(level, color, model) {
   const g = new THREE.Group();
   const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.08, 2.8), M("#f4ead8", { roughness: 0.8 })); base.position.y = 0.04; base.receiveShadow = true; g.add(base);
   const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.6, roughness: 0.4 });
   for (const [x, z, w, d] of [[0, 1.4, 2.9, 0.12], [0, -1.4, 2.9, 0.12], [1.4, 0, 0.12, 2.9], [-1.4, 0, 0.12, 2.9]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), glow); b.position.set(x, 0.07, z); g.add(b); }
   const gold = new THREE.MeshStandardMaterial({ color: "#ffd45a", emissive: "#ffb800", emissiveIntensity: 1.2 });
   for (let k = 0; k < 12; k++) { const t = (k / 12) * 4, side = Math.floor(t), f = t - side - 0.5; const [x, z] = [[f * 2.8, 1.4], [1.4, -f * 2.8], [-f * 2.8, -1.4], [-1.4, f * 2.8]][side]; const s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), gold); s.position.set(x, 0.2, z); g.add(s); }
-  const bld = playerBuilding(level, color); bld.position.y = 0.08; g.add(bld);
+  const bld = catalogBuilding(level, color, model); bld.position.y = 0.08; g.add(bld);
   const box3 = new THREE.Box3().setFromObject(bld); const h = box3.max.y - box3.min.y;
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, metalness: 0.3, roughness: 0.2 }));
   gem.position.y = h + 1.1; gem.scale.y = 1.4; gem.userData.baseY = gem.position.y; g.add(gem); g.userData.gem = gem;
@@ -152,7 +154,7 @@ function refreshBuilding(id) {
   const built = p.level > 0 && p.owner != null;
   setPlotScenery(id, !built);                       // clear the generic city on a player's lot
   if (built) {
-    const m = playerLot(p.level, PLAYER_COLORS[p.owner]);
+    const m = playerLot(p.level, PLAYER_COLORS[p.owner], p.model);
     const sc = Math.min(1.25, Math.max(0.7, p.size / 2.6));
     m.scale.setScalar(sc); m.position.copy(p.world);
     bldGroup.add(m); buildings[id] = m;
@@ -376,16 +378,35 @@ $("#panel").addEventListener("click", (e) => {
   if (act === "close") { selected = null; renderPanel(); highlight(); return; }
   if (!isHuman() || isBusy()) return;
   if (act === "tradeAsk") { openTrade(selected); return; }
+  if (act === "build") { openPicker(selected); return; }
   if (isGuest()) { NET.link.send({ t: "act", type: act, id: selected }); return; }
   doAction(act, selected);
 });
-async function doAction(type, id) {
+async function doAction(type, id, model) {
   if (type === "auction") { await runAuction(id); refreshAll(); return; }
   if (type === "tradeAsk") { openTrade(id); return; }
   busy = true;
-  game[type](id);
+  if (type === "build") game.build(id, validModel(model, game.P(id).level + 1) ? model : null); else game[type](id);
   busy = false; refreshAll();
 }
+// ---------- building picker: the player chooses the shape of what they build
+let pickFor = null;
+function openPicker(id) {
+  const p = game.P(id); if (!game.canBuild(id)) return;
+  const lvl = p.level + 1; pickFor = id;
+  $("#pickTitle").textContent = `اختر شكل ${LEVELS[lvl]} في ${p.name}`;
+  $("#pickSub").textContent = `${CATALOG[lvl].length} تصميماً · التكلفة ${fmt(game.buildCost(p))}`;
+  $("#pickGrid").innerHTML = CATALOG[lvl].map((m) => `<button type="button" data-m="${m}"><img loading="lazy" src="${thumbURL(m)}" alt=""><small>${CAT_SRC(m)}</small></button>`).join("");
+  $("#picker").hidden = false; sfx("click");
+}
+$("#picker").addEventListener("click", (e) => {
+  if (e.target.closest("#pickClose") || e.target.id === "picker") { $("#picker").hidden = true; pickFor = null; return; }
+  const b = e.target.closest("button[data-m]"); if (!b || pickFor == null) return;
+  const id = pickFor, model = b.dataset.m; $("#picker").hidden = true; pickFor = null;
+  if (!isHuman() || isBusy()) return;
+  if (isGuest()) { NET.link.send({ t: "act", type: "build", id, model }); return; }
+  doAction("build", id, model);
+});
 $("#endturn").addEventListener("click", () => endTurnClick(false));
 function endTurnClick(auto) {
   if (!isHuman() || isBusy() || !game.cur().rolled) return;
@@ -812,7 +833,7 @@ async function runAI() {
     if (a.type === "roll") { await doRoll(true); busy = true; }
     else if (a.type === "card") { game.playCard(game.turn, a.card, a.args); await wait(900); }
     else if (a.type === "bank") { game.bankCard(game.turn, a.card); await wait(500); }
-    else { game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
+    else { if (a.type === "build") game.build(a.id, randomModel(game.P(a.id).level + 1)); else game[a.type](a.id); if (follow) flyTo(game.P(a.id).world); await wait(650); }
     refreshAll();
   }
   const pend = !game.winner && game.pendingAuction(); if (pend) await runAuction(pend);
@@ -884,7 +905,7 @@ function snapshot() {
     auction: game.auction ? { ...game.auction, active: [...game.auction.active] } : null,
     winner: game.winner ? { p: game.winner.player.idx, reason: game.winner.reason } : null,
     players: game.players.map((p) => ({ name: p.name, token: p.token, ai: p.ai, remote: !!p.remote, cash: p.cash, pos: p.pos, rolled: p.rolled, skip: p.skip, out: p.out, landed: p.landed, hand: [...(p.hand || [])], acts: p.acts || 0 })),
-    plots: game.ids.map((id) => { const p = game.plots[id]; return [id, p.owner, p.level, p.mortgaged ? 1 : 0, p.price]; }) };
+    plots: game.ids.map((id) => { const p = game.plots[id]; return [id, p.owner, p.level, p.mortgaged ? 1 : 0, p.price, p.model || null]; }) };
 }
 let syncT = null;
 function scheduleSync() {
@@ -912,7 +933,7 @@ function drainQueue() {
     const pl = game.cur();
     if (m.t === "roll" && !pl.rolled) doRoll(false);
     else if (m.t === "end" && pl.rolled) endTurnFlow();
-    else if (m.t === "act" && ACTS.has(m.type) && (m.type !== "auction" || m.id === pl.landed)) doAction(m.type, m.id);
+    else if (m.t === "act" && ACTS.has(m.type) && (m.type !== "auction" || m.id === pl.landed)) doAction(m.type, m.id, m.model);
     else if (m.t === "trade" && m.o && m.o.from === seat) processTrade(m.o);
     else if (m.t === "card" && typeof m.card === "string") { game.playCard(seat, m.card, m.args || {}); refreshAll(); }
     else if (m.t === "bank" && typeof m.card === "string") { game.bankCard(seat, m.card); refreshAll(); }
@@ -1023,9 +1044,9 @@ function applyState(s) {
   hostBusy = s.busy;
   game.turn = s.turn; game.round = s.round; game.rounds = s.rounds; game.event = s.event; game.auction = s.auction;
   s.players.forEach((q, i) => Object.assign(game.players[i], q));
-  for (const [id, owner, level, mort, price] of s.plots) {
-    const p = game.P(id), oc = p.owner !== owner || !!p.mortgaged !== !!mort, bc = oc || p.level !== level;
-    p.owner = owner; p.level = level; p.mortgaged = !!mort; p.price = price;
+  for (const [id, owner, level, mort, price, model] of s.plots) {
+    const p = game.P(id), oc = p.owner !== owner || !!p.mortgaged !== !!mort, bc = oc || p.level !== level || (p.model || null) !== (model || null);
+    p.owner = owner; p.level = level; p.mortgaged = !!mort; p.price = price; p.model = model || null;
     if (oc) refreshOwner(id); if (bc) refreshBuilding(id);
   }
   if (s.auction) { $("#auction").hidden = false; renderAuction(); } else $("#auction").hidden = true;
@@ -1148,12 +1169,14 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=45")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=45")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=46")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=46")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
   try { await loadModels("game/assets/kenney/", (f) => progress(24 + f * 52)); } catch (e) { console.warn("models not loaded, using simple shapes", e); }
+  // the building catalogue loads in the background; lots already built switch to their chosen shapes when it arrives
+  loadCatalog().then(() => { if (game) for (const id of Object.keys(buildings)) if (buildings[id] && game.P(id).model) refreshBuilding(id); }).catch(() => {});
   sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
   sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
   progress(78); await nextFrame();
@@ -1165,7 +1188,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
   progress(84); await nextFrame();
   buildPlots(); progress(90); await nextFrame();
-  scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1));
+  scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1, (p) => p.type === "حكومي" || p.type === "تعليمي"));
   boats = makeBoats(mask, toWorld); scene.add(boats.group);
   scene.add(makeMarinas(data, mask, toWorld));
   progress(97); await nextFrame();
@@ -1182,3 +1205,5 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   sp.addEventListener("click", (e) => { if (e.target === sp) go(); });
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });
 }
+// test hook (only with ?dbg in the URL)
+if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { get game() { return game; }, refreshBuilding, openPicker, camera, controls, get data() { return data; } };
