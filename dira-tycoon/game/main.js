@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=55";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=55";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=55";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=55";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=55";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=55";
-import { icon } from "./icons.js?v=55";
-import { hostRoom, joinRoom } from "./net.js?v=55";
+import * as THREE from "./vendor/three.module.min.js?v=56";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=56";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=56";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=56";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=56";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=56";
+import { icon } from "./icons.js?v=56";
+import { hostRoom, joinRoom } from "./net.js?v=56";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=55";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=55";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=55";
+import { dioramaKuwaitTowers } from "./diorama.js?v=56";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=56";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=56";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -312,7 +312,7 @@ const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
   { const w = $("#watching"); if (w) w.hidden = true; }
-  if (game.event && showEvent.r !== game.round) { const first = showEvent.r == null; showEvent.r = game.round; if (!first || game.round > 1) setTimeout(() => showEvent(game.event, game.round), 400); }
+  if (game.event && !game.winner && showEvent.r !== game.round) { const first = showEvent.r == null; showEvent.r = game.round; if (!first || game.round > 1) setTimeout(() => showEvent(game.event, game.round), 400); }
   $("#round").innerHTML = `الجولة <span class="num">${game.round}/${game.rounds}</span>`;
   // vertical stack of round avatars at the screen edge: colour ring + tab with total wealth; tap for details
   $("#players").innerHTML = game.players.map((p, i) => {
@@ -809,10 +809,12 @@ function showPlayed(d) {
 }
 function showEvent(e, round) {
   if (!e || !e.title) return;
-  const box = $("#played");
-  box.innerHTML = `<div class="row"><div class="fc ev" style="background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(10,20,30,.85) 85%),url(game/assets/events/${e.id}.jpg) center/cover"><b>${e.title}</b></div></div><div class="msg">📢 الجولة ${round}: ${e.title}${e.text ? `<small>${e.text}</small>` : ""}</div>`;
-  box.hidden = false; box.classList.remove("go"); void box.offsetWidth; box.classList.add("go");
-  clearTimeout(showPlayed.t); showPlayed.t = setTimeout(() => { box.hidden = true; }, 3200);
+  const box = $("#evbox");
+  box.innerHTML = `<div class="evc"><div class="art" style="background-image:url(game/assets/events/${e.id}.jpg)"></div><div class="tx"><span class="rd">📢 الجولة ${round}</span><b>${e.title}</b>${e.text ? `<p>${e.text}</p>` : ""}</div></div>`;
+  box.hidden = false; box.classList.remove("go", "out"); void box.offsetWidth; box.classList.add("go");
+  sfx("deal");
+  const close = () => { clearTimeout(showEvent.t); box.classList.add("out"); setTimeout(() => { box.hidden = true; }, 300); };
+  box.onclick = close; clearTimeout(showEvent.t); showEvent.t = setTimeout(close, 4200);
 }
 function showDrawn(d) {
   sfx("deal");
@@ -938,8 +940,10 @@ function startGame(players, rounds, rules = readRules()) {
 }
 function showWin(w) {
   const r = game.ranking(); sfx("win");
+  clearTimeout(showEvent.t); $("#evbox").hidden = true;
   $("#win").hidden = false;
-  $("#win .body").innerHTML = `${icon("trophy", 90)}<h2>${w.player.name}</h2><p>${w.reason}</p><p class="sub">الترتيب حسب الثروة = النقد + قيمة الأراضي والمباني</p><ol>${r.map((x) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="dot"></span>${x.p.name}${x.p.resigned || x.w < 0 ? `<b>${x.p.resigned ? "انسحب" : "مفلس"}</b>` : `<span class="brk"><span class="num">${fmt(x.p.cash)}</span> نقد + <span class="num">${fmt(x.w - x.p.cash)}</span> أصول</span><b class="num">${fmt(x.w)}</b>`}</li>`).join("")}</ol>`;
+  const conf = Array.from({ length: 36 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.35}s;--t:${2.6 + (i % 5) * 0.4}s;--c:${["#ffd23f", "#ff5d73", "#3fd0c9", "#fff", "#ff8a4c"][i % 5]}"></i>`).join("");
+  $("#win .body").innerHTML = `<div class="wtop"><div class="conf">${conf}</div><div class="wav" style="--c:${PLAYER_COLORS[w.player.idx]}"><span class="crown">👑</span>${icon(w.player.token, 120)}</div><h2>${w.player.name}</h2><p>${w.reason}</p></div><p class="sub">الترتيب حسب الثروة = النقد + قيمة الأراضي والمباني</p><ol>${r.map((x, k) => `<li style="--c:${PLAYER_COLORS[x.p.idx]}"><span class="rk">${k + 1}</span>${icon(x.p.token, 28)}${x.p.name}${x.p.resigned || x.w < 0 ? `<b>${x.p.resigned ? "انسحب" : "مفلس"}</b>` : `<span class="brk"><span class="num">${fmt(x.p.cash)}</span> نقد + <span class="num">${fmt(x.w - x.p.cash)}</span> أصول</span><b class="num">${fmt(x.w)}</b>`}</li>`).join("")}</ol>`;
 }
 $("#again").onclick = () => { if (NET) { location.href = location.pathname; return; } $("#win").hidden = true; $("#setup").hidden = false; $("#hud").hidden = true; };
 
@@ -1217,8 +1221,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=55")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=55")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=56")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=56")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
@@ -1248,10 +1252,12 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
 // ---------------------------------------------------------------- splash
 {
   const sp = document.getElementById("splash");
-  const go = () => { unlockAudio(); sp.classList.add("hide"); document.documentElement.classList.remove("splashing"); setTimeout(() => sp.remove(), 400); };
+  const vid = sp.querySelector(".sp-vid");
+  if (vid) { const on = () => { if (vid.currentTime > 0) vid.classList.add("on"); }; vid.addEventListener("timeupdate", on); on(); vid.play?.().catch(() => {}); }
+  const go = () => { unlockAudio(); sp.classList.add("hide"); document.documentElement.classList.remove("splashing"); setTimeout(() => { if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); } sp.remove(); }, 400); };
   document.getElementById("spGo").addEventListener("click", go);
   sp.addEventListener("click", (e) => { if (e.target === sp) go(); });
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });
 }
 // test hook (only with ?dbg in the URL)
-if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { get game() { return game; }, refreshBuilding, openPicker, select, refreshAll, camera, controls, get data() { return data; } };
+if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { get game() { return game; }, showWin, showEvent, refreshBuilding, openPicker, select, refreshAll, camera, controls, get data() { return data; } };
