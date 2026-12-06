@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=49";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=49";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=49";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=49";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=49";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=49";
-import { icon } from "./icons.js?v=49";
-import { hostRoom, joinRoom } from "./net.js?v=49";
+import * as THREE from "./vendor/three.module.min.js?v=50";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=50";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=50";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=50";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=50";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=50";
+import { icon } from "./icons.js?v=50";
+import { hostRoom, joinRoom } from "./net.js?v=50";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=49";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=49";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=49";
+import { dioramaKuwaitTowers } from "./diorama.js?v=50";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=50";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=50";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -312,6 +312,7 @@ const fmt = (n) => Math.round(n).toLocaleString("en-US");
 
 function renderHUD() {
   { const w = $("#watching"); if (w) w.hidden = true; }
+  if (game.event && showEvent.r !== game.round) { const first = showEvent.r == null; showEvent.r = game.round; if (!first || game.round > 1) setTimeout(() => showEvent(game.event, game.round), 400); }
   $("#round").innerHTML = `الجولة <span class="num">${game.round}/${game.rounds}</span>`;
   // vertical stack of round avatars at the screen edge: colour ring + tab with total wealth; tap for details
   $("#players").innerHTML = game.players.map((p, i) => {
@@ -380,7 +381,7 @@ function renderPanel() {
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div>${watch ? "" : `<button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button>`}</div>
-    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>
+    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg" alt="${p.landmark}" onerror="this.remove()">` : ""}
     <dl>
       <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
       <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
@@ -806,6 +807,13 @@ function showPlayed(d) {
   box.classList.remove("go"); void box.offsetWidth; box.classList.add("go");
   clearTimeout(showPlayed.t); showPlayed.t = setTimeout(() => { box.hidden = true; }, 3400);
 }
+function showEvent(e, round) {
+  if (!e || !e.title) return;
+  const box = $("#played");
+  box.innerHTML = `<div class="row"><div class="fc ev" style="background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(10,20,30,.85) 85%),url(game/assets/events/${e.id}.jpg) center/cover"><b>${e.title}</b></div></div><div class="msg">📢 الجولة ${round}: ${e.title}${e.text ? `<small>${e.text}</small>` : ""}</div>`;
+  box.hidden = false; box.classList.remove("go"); void box.offsetWidth; box.classList.add("go");
+  clearTimeout(showPlayed.t); showPlayed.t = setTimeout(() => { box.hidden = true; }, 3200);
+}
 function showDrawn(d) {
   sfx("deal");
   const box = $("#drawn"), mine = handOwner() === d.pi;
@@ -1209,8 +1217,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=49")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=49")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=50")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=50")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
@@ -1246,4 +1254,4 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });
 }
 // test hook (only with ?dbg in the URL)
-if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { get game() { return game; }, refreshBuilding, openPicker, camera, controls, get data() { return data; } };
+if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { get game() { return game; }, refreshBuilding, openPicker, select, refreshAll, camera, controls, get data() { return data; } };
