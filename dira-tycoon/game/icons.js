@@ -43,7 +43,9 @@ function lineIcon(name, size) {
   return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 }
 const GLASS = () => typeof document !== "undefined" && document.body.classList.contains("t-glass");
+const CHARS = new Set(["falcon", "dhow", "pearl", "dallah", "camel", "qarqoor"]);
 export function icon(name, size = 32) {
+  if (CHARS.has(name)) return `<img class="ic chr" src="game/assets/chars/${name}.jpg" width="${size}" height="${size}" alt="" draggable="false">`;
   return (GLASS() && lineIcon(name, size)) || iconRaw(name, size);
 }
 function iconRaw(name, size = 32) {

@@ -328,3 +328,7 @@ button.dcard.pick{width:100%;color:#fff;font:inherit;cursor:pointer}
 #played .fc.ev{width:150px;height:200px;transform:rotate(-3deg);border-top:8px solid #ffd23f}
 #played .fc.ev b{font-size:18px}
 #panel .lmart{display:block;width:100%;height:118px;object-fit:cover;border-radius:14px;margin:8px 0 4px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+#setup .title .cover{display:block;width:calc(100% + 8px);margin:-6px -4px 10px;aspect-ratio:2/1;height:auto;object-fit:cover;object-position:50% 30%;border-radius:18px;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+#setup .title:has(.cover) h1.logo{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#played .av,#watching .av{aspect-ratio:1/1;flex:none;padding:0;overflow:hidden;box-sizing:border-box}#played .av img.chr{width:100%;height:100%;box-shadow:none}
