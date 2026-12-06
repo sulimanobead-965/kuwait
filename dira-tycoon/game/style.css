@@ -245,7 +245,7 @@ button{font:inherit;cursor:pointer}
 
 /* ---------- full-screen splash: edge-to-edge characters art ---------- */
 #splash{position:fixed;inset:0;z-index:40;overflow:hidden;background:linear-gradient(180deg,#eaa862,#d99452 60%,#c98444)}
-#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/splash.jpg?v=53) center/cover;filter:blur(24px) saturate(1.1);opacity:.85;display:none}
+#splash::before{content:"";position:absolute;inset:-40px;background:url(assets/splash.jpg?v=54) center/cover;filter:blur(24px) saturate(1.1);opacity:.85;display:none}
 #splash .sp-box{position:absolute;inset:0}
 #splash .sp-img{position:absolute;top:0;left:0;width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none;
   -webkit-mask-image:linear-gradient(180deg,#000 90%,transparent);mask-image:linear-gradient(180deg,#000 90%,transparent)}
