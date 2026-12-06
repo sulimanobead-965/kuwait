@@ -313,4 +313,4 @@ button.dcard.pick{width:100%;color:#fff;font:inherit;cursor:pointer}
 #picker .pk-grid{max-height:calc(100dvh - 190px);overflow:auto;-webkit-overflow-scrolling:touch}
 #picker .pk-grid button{height:0;padding:0 0 100%;aspect-ratio:auto}
 #picker .pk-grid img{position:absolute;inset:0;width:100%;height:100%}
-#played{background:rgba(10,25,40,.5)}
+#played{background:rgba(8,20,32,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}

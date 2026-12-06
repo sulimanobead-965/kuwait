@@ -34,7 +34,7 @@ export const DEALS = {
   sly:      { title: "صفقة ماكرة",    text: "خذ منطقة واحدة (بلا مبانٍ) من لاعب آخر، ما لم تكن ضمن محافظة يملكها كاملة.", w: 4, v: 300 },
   forced:   { title: "تبديل إجباري",  text: "بادل منطقة لك بمنطقة لاعب آخر (بلا مبانٍ، ليست ضمن محافظة كاملة له).", w: 3, v: 300 },
   debt:     { title: "محصّل ديون",    text: "خذ 100 من لاعب تختاره.", w: 4, v: 300 },
-  birthday: { title: "اليوم عيدي",     text: "كل لاعب يدفع لك 50.", w: 3, v: 200 },
+  birthday: { title: "اليوم عيدي",     text: "كل لاعب يدفع لك 50.", w: 0, v: 200 }, // removed from the deck (kept for old saves)
   breaker:  { title: "خطف الصفقة",    text: "خذ محافظة كاملة من لاعب يملكها بكل مبانيها.", w: 1, v: 500 },
   no:       { title: "لا شكراً",       text: "تُستعمل تلقائياً لتلغي أي بطاقة تُلعب ضدك.", w: 3, v: 400 },
 };
@@ -214,7 +214,7 @@ export class Game {
   }
   applyCard(c) {
     const pl = this.cur();
-    this.say(`🃏 بطاقة ديوانية لـ ${pl.name}: ${c.title} — ${c.text}`);
+    this.say(`🍀 بطاقة حظ لـ ${pl.name}: ${c.title} — ${c.text}`);
     if (c.cash > 0) pl.cash += c.cash;
     if (c.cash < 0) this.pay(pl.idx, null, -c.cash);
     if (c.perLevel) { const lv = this.owned(pl.idx).reduce((s, p) => s + p.level, 0); if (lv) this.pay(pl.idx, null, -c.perLevel * lv); }
