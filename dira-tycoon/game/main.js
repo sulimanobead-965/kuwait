@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=56";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=56";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=56";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=56";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=56";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=56";
-import { icon } from "./icons.js?v=56";
-import { hostRoom, joinRoom } from "./net.js?v=56";
+import * as THREE from "./vendor/three.module.min.js?v=57";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=57";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=57";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=57";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=57";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=57";
+import { icon } from "./icons.js?v=57";
+import { hostRoom, joinRoom } from "./net.js?v=57";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=56";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=56";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=56";
+import { dioramaKuwaitTowers } from "./diorama.js?v=57";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=57";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=57";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -1221,8 +1221,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=56")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=56")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=57")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=57")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
