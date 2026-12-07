@@ -1,6 +1,6 @@
 // Kuwaiti-style buildings, generated in code: villas, apartment blocks, city towers and big facilities.
 // Each model fits a 2.0 x 2.0 footprint, stands on y = 0, faces +z, and takes the owner's colour as an accent.
-import * as THREE from "./vendor/three.module.min.js?v=83";
+import * as THREE from "./vendor/three.module.min.js?v=84";
 
 let P = null;
 function palette() {
