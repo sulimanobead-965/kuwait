@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=61";
+import * as THREE from "./vendor/three.module.min.js?v=62";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=61")).json();
-  const bin = await fetchBytes(base + "models.bin?v=61", onProgress);
+  const meta = await (await fetch(base + "models.json?v=62")).json();
+  const bin = await fetchBytes(base + "models.bin?v=62", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=61"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=62"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -258,6 +258,35 @@ export function ribbonGeometry(segs, width, y) {
   const n = g.attributes.normal.array; for (let i = 1; i < n.length; i += 3) if (n[i] < 0) { n[i - 1] *= -1; n[i] *= -1; n[i + 1] *= -1; }
   return g;
 }
+// ---------------------------------------------------------------- plant sprites (painted palm / sidr / arfaj)
+// Instanced quads that always turn to face the camera around the vertical axis; shadows use the same silhouette.
+export const BILL = { value: new THREE.Vector3(1, 0, 0) };
+const BILL_VS = `
+  vec4 bc = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float bsx = length(instanceMatrix[0].xyz), bsy = length(instanceMatrix[1].xyz);
+  float bfl = instanceMatrix[0].z < 0.0 ? -1.0 : 1.0;
+  vec3 br = normalize(vec3(uBill.x, 0.0, uBill.z) + vec3(1e-5, 0.0, 0.0));
+  vec3 bw = bc.xyz + br * transformed.x * bsx * bfl + vec3(0.0, transformed.y * bsy, 0.0);
+  vec4 mvPosition = viewMatrix * vec4(bw, 1.0);
+  gl_Position = projectionMatrix * mvPosition;`;
+function billboard(mat) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uBill = BILL;
+    sh.vertexShader = "uniform vec3 uBill;\n" + sh.vertexShader.replace("#include <project_vertex>", BILL_VS)
+      .replace("#include <defaultnormal_vertex>", "#include <defaultnormal_vertex>\n  transformedNormal = normalize(vec3(0.0, 0.55, 1.0));");
+  };
+  return mat;
+}
+const SPRITE = {};
+function spriteMat(name) {
+  if (SPRITE[name]) return SPRITE[name];
+  const t = new THREE.TextureLoader().load(new URL(`./assets/plants/${name}.png`, import.meta.url).href);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const mat = billboard(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: "#ffffff", emissiveIntensity: 0.45, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 }));
+  const depth = billboard(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide }));
+  return (SPRITE[name] = { mat, depth });
+}
+const quadG = new THREE.PlaneGeometry(1, 1); quadG.translate(0, 0.5, 0);
 function palmGeometries() {
   const trunk = new THREE.CylinderGeometry(0.035, 0.06, 1, 6); trunk.translate(0, 0.5, 0);
   const fronds = [];
@@ -481,6 +510,11 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
       m.castShadow = shadow; m.receiveShadow = true; root.add(m);
     }
   };
+  const sprites = (name, list, aspect, hMul) => {
+    const sp = spriteMat(name);
+    const m = inst(quadG, sp.mat, list.map((a) => { const h = a[3] * hMul; return [a[0], a[1], h * aspect, h, 1, a[5], a[6], a[7]]; }), TOP, true);
+    if (m) { m.customDepthMaterial = sp.depth; m.receiveShadow = false; m.frustumCulled = false; }
+  };
   if (LIB) {
     const mobile = density < 1;
     instModels(mobile ? SETS.aptLow : SETS.apt, I.apt, "foot", 1, !mobile);
@@ -489,7 +523,10 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
     instModels(mobile ? SETS.wareLow : SETS.ware, I.ware, "foot", 1, !mobile);
     instModels(SETS.tank, I.tank, "foot", 1);
     instModels(SETS.container, I.container, "foot", 1, false);
-    instModels(SETS.shrub, I.shrub, "foot", 0.9, false);
+    const SR = rng(17), rocks = [], bushes = [];
+    for (const a of I.shrub) (SR() < 0.55 ? bushes : rocks).push(a);
+    instModels(SETS.shrub.filter((n) => n.startsWith("rock")), rocks, "foot", 0.9, false);
+    sprites("arfaj", bushes.map((a) => [a[0], a[1], 1, a[2] * 1.5, 1, a[5], a[6], a[7]]), 384 / 291, 1);
   } else {
     inst(unitBox, [MAT.aptWall, MAT.aptWall, MAT.aptRoof, MAT.aptRoof, MAT.aptWall, MAT.aptWall], I.apt, TOP, true, tint(["#ffffff", "#f8eedd", "#efe4cf"]));
     inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.tower);
@@ -502,9 +539,10 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   inst(unitBox, MAT.ac, I.ac, TOP, false);
   const rtG = new THREE.CylinderGeometry(1, 1, 1, 10); rtG.translate(0, 0.5, 0); inst(rtG, MAT.tank, I.roofTank, TOP, false);
   const antG = new THREE.CylinderGeometry(0.012, 0.02, 1, 5); antG.translate(0, 0.5, 0); inst(antG, MAT.steel, I.antenna, TOP, false);
-  const [trunkG, crownG] = palmGeometries();
-  inst(trunkG, MAT.trunk, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5], a[6], a[7]]));
-  inst(crownG, MAT.frond, I.palm.map((a) => [a[0], a[1], 0.75, a[3] * 0.8, 0.75, a[5], a[6], a[7]]));
+  const PR = rng(31), palms = [], sidrs = [];
+  for (const a of I.palm) (PR() < 0.22 ? sidrs : palms).push(a);
+  sprites("palm", palms, 338 / 512, 1.75);
+  sprites("sidr", sidrs, 512 / 436, 1.25);
   inst(new THREE.CylinderGeometry(1, 1, 0.04, 20), MAT.grass, I.park, TOP + 0.02, false);
   if (!LIB) inst(new THREE.IcosahedronGeometry(1, 0), MAT.shrub, I.shrub, TOP + 0.05);
   inst(pumpjackGeometry(), MAT.steel, I.pump);
