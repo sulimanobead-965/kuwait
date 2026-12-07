@@ -457,3 +457,12 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 #oppGrid{gap:6px 6px;margin:4px 0 8px}
 #oppGrid .ch{gap:3px}
 #setup .btn-play#start{padding:12px}
+
+/* no bottom dock: play button floats bottom-left, round icons stack in the bottom-right corner */
+#hud .bar,.t-clay #hud .bar,.t-glass #hud .bar{background:none;box-shadow:none;border:0;border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none;align-items:flex-end}
+#hud .bar>*{pointer-events:auto}
+#hud .bar .turn{display:none}
+#hud .bar .btns{flex:1;display:flex;align-items:flex-end;gap:10px}
+#hud .bar #roll,#hud .bar #endturn{margin-inline-start:auto}
+#hud .bar .sq{width:48px;height:48px;border-radius:50%;box-shadow:0 4px 12px rgba(0,0,0,.28)}
+#log:not(.open){visibility:hidden;border:0}
