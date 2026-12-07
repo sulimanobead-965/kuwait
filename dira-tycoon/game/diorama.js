@@ -1,7 +1,7 @@
 // Player buildings and landmarks as small isometric "diorama" models: cream walls, teal glass,
 // wooden pergolas, palms and planters on a paved tile. Each model is merged into one mesh per material.
-import * as THREE from "./vendor/three.module.min.js?v=64";
-import { MAT } from "./scenery.js?v=64";
+import * as THREE from "./vendor/three.module.min.js?v=65";
+import { MAT } from "./scenery.js?v=65";
 
 const BASE = 0.12;                  // height of the paved tile; buildings stand on it
 let M = null;
