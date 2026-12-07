@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=62";
+import * as THREE from "./vendor/three.module.min.js?v=63";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=62")).json();
-  const bin = await fetchBytes(base + "models.bin?v=62", onProgress);
+  const meta = await (await fetch(base + "models.json?v=63")).json();
+  const bin = await fetchBytes(base + "models.bin?v=63", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=62"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=63"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -282,7 +282,7 @@ function spriteMat(name) {
   if (SPRITE[name]) return SPRITE[name];
   const t = new THREE.TextureLoader().load(new URL(`./assets/plants/${name}.png`, import.meta.url).href);
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const mat = billboard(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: "#ffffff", emissiveIntensity: 0.45, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, metalness: 0 }));
+  const mat = billboard(new THREE.MeshLambertMaterial({ map: t, emissiveMap: t, emissive: "#ffffff", emissiveIntensity: 0.45, alphaTest: 0.5, side: THREE.DoubleSide }));
   const depth = billboard(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.5, side: THREE.DoubleSide }));
   return (SPRITE[name] = { mat, depth });
 }
@@ -512,7 +512,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   };
   const sprites = (name, list, aspect, hMul) => {
     const sp = spriteMat(name);
-    const m = inst(quadG, sp.mat, list.map((a) => { const h = a[3] * hMul; return [a[0], a[1], h * aspect, h, 1, a[5], a[6], a[7]]; }), TOP, true);
+    const m = inst(quadG, sp.mat, list.map((a) => { const h = a[3] * hMul; return [a[0], a[1], h * aspect, h, 1, a[5], a[6], a[7]]; }), TOP, density >= 1);   // phones: no plant shadows
     if (m) { m.customDepthMaterial = sp.depth; m.receiveShadow = false; m.frustumCulled = false; }
   };
   if (LIB) {
@@ -524,7 +524,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
     instModels(SETS.tank, I.tank, "foot", 1);
     instModels(SETS.container, I.container, "foot", 1, false);
     const SR = rng(17), rocks = [], bushes = [];
-    for (const a of I.shrub) (SR() < 0.55 ? bushes : rocks).push(a);
+    for (const a of I.shrub) { const k = SR(); if (k < 0.55) { if (density >= 1 || k < 0.3) bushes.push(a); } else rocks.push(a); }   // fewer bushes on phones
     instModels(SETS.shrub.filter((n) => n.startsWith("rock")), rocks, "foot", 0.9, false);
     sprites("arfaj", bushes.map((a) => [a[0], a[1], 1, a[2] * 1.5, 1, a[5], a[6], a[7]]), 384 / 291, 1);
   } else {
