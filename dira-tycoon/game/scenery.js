@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=68";
+import * as THREE from "./vendor/three.module.min.js?v=69";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=68")).json();
-  const bin = await fetchBytes(base + "models.bin?v=68", onProgress);
+  const meta = await (await fetch(base + "models.json?v=69")).json();
+  const bin = await fetchBytes(base + "models.bin?v=69", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=68"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=69"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -245,13 +245,21 @@ export function applyWater(material, water) {
 }
 
 // ---------------------------------------------------------------- geometry builders
-export function ribbonGeometry(segs, width, y) {
-  const pos = [];
+export function ribbonGeometry(segs, width, y, round = false) {
+  const pos = [], ends = new Map(), r = width / 2;
   for (const [ax, az, bx, bz] of segs) {
     let dx = bx - ax, dz = bz - az; const L = Math.hypot(dx, dz); if (L < 1e-4) continue;
-    dx /= L; dz /= L; const nx = -dz * width / 2, nz = dx * width / 2, ex = dx * width / 2, ez = dz * width / 2;
+    if (round) for (const [x, z] of [[ax, az], [bx, bz]]) ends.set(Math.round(x * 200) + "," + Math.round(z * 200), [x, z]);
+    const cap = round ? 0 : width / 2;
+    dx /= L; dz /= L; const nx = -dz * width / 2, nz = dx * width / 2, ex = dx * cap, ez = dz * cap;
     const p1 = [ax - ex + nx, y, az - ez + nz], p2 = [ax - ex - nx, y, az - ez - nz], p3 = [bx + ex - nx, y, bz + ez - nz], p4 = [bx + ex + nx, y, bz + ez + nz];
     pos.push(...p1, ...p3, ...p2, ...p1, ...p4, ...p3);
+  }
+  // round joins: a disc at every vertex fills bends and junctions cleanly (no square caps poking out)
+  const K = 14;
+  for (const [x, z] of ends.values()) for (let i = 0; i < K; i++) {
+    const a0 = (i / K) * Math.PI * 2, a1 = ((i + 1) / K) * Math.PI * 2;
+    pos.push(x, y, z, x + Math.cos(a1) * r, y, z + Math.sin(a1) * r, x + Math.cos(a0) * r, y, z + Math.sin(a0) * r);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
   // make sure normals point up
@@ -379,12 +387,12 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
     cornicheSegs.length = 0; cornicheSegs.push(...segsOf(data.net.coast));
     netJunctions = data.net.junctions.map(([x, y]) => ({ x, y }));
   }
-  const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.02), MAT.sidewalk); walk.receiveShadow = true;
-  const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.01), MAT.beach); beach.receiveShadow = true;
+  const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.02, true), MAT.sidewalk); walk.receiveShadow = true;
+  const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.01, true), MAT.beach); beach.receiveShadow = true;
   root.add(walk, beach);
-  const roads = new THREE.Mesh(ribbonGeometry(roadSegs, 0.32, TOP + 0.03), MAT.asphalt); roads.receiveShadow = true;
+  const roads = new THREE.Mesh(ribbonGeometry(roadSegs, 0.32, TOP + 0.03, true), MAT.asphalt); roads.receiveShadow = true;
   const marks = new THREE.Mesh(ribbonGeometry(roadSegs, 0.04, TOP + 0.045), MAT.marking);
-  const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.038), MAT.corniche); corn.receiveShadow = true;
+  const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.038, true), MAT.corniche); corn.receiveShadow = true;
   root.add(roads, marks, corn);
 
   const m4 = new THREE.Matrix4();
