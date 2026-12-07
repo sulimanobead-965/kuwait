@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=59";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=59";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=59";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=59";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=59";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=59";
-import { icon } from "./icons.js?v=59";
-import { hostRoom, joinRoom } from "./net.js?v=59";
+import * as THREE from "./vendor/three.module.min.js?v=60";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=60";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=60";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=60";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=60";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=60";
+import { icon } from "./icons.js?v=60";
+import { hostRoom, joinRoom } from "./net.js?v=60";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=59";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=59";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=59";
+import { dioramaKuwaitTowers } from "./diorama.js?v=60";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=60";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=60";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -539,30 +539,39 @@ $("#roll").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- electronic draw: dice → roulette → move
 let lastRoll = null;
-// Name reel: area names roll past like a slot machine (and light up on the map) until one is drawn.
+// Card draw: three face-down cards (character art + logo); the player taps one and it flips to show the drawn area.
+// The target is already decided by game.roll(); other devices / AI pick a card automatically.
 async function drawNames(list, target, pi, fast) {
-  const box = $("#draw"), cur = $("#reelName"), gov = $("#reelGov"), res = $("#drawRes");
-  $("#drawWho").innerHTML = `${icon(game.players[pi].token, 30)}<span>قرعة ${game.players[pi].name}</span>`;
-  res.textContent = ""; box.classList.remove("done"); box.hidden = false;
+  const box = $("#pick"), pl = game.players[pi], me = isMine(pi) && !fast;
   $("#toast").classList.remove("show"); $("#log").classList.remove("open");
-  cands = new Set(list);
+  cands = new Set(list); highlight();
   const pts = list.map((id) => game.P(id).world); const mid = pts.reduce((a, b) => a.clone().add(b), new THREE.Vector3()).multiplyScalar(1 / pts.length);
   if (follow) flyTo(mid, Math.max(45, Math.min(80, 30 + list.length * 1.2)), 600);
-  const n = fast ? 12 : 24, seq = [];
-  for (let k = 0; k < n; k++) { let id; do id = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && id === seq[seq.length - 1]); seq.push(id); }
-  seq.push(target);
-  for (let k = 0; k < seq.length; k++) {
-    const p = game.P(seq[k]);
-    cur.textContent = p.name; gov.textContent = GOV[p.gov].name; gov.style.background = GOV[p.gov].color;
-    cur.classList.remove("tick"); void cur.offsetWidth; cur.classList.add("tick"); sfx("tick");
-    flash = seq[k]; highlight();
-    await wait((fast ? 45 : 60) + (k / seq.length) ** 3 * (fast ? 260 : 480));
-  }
-  box.classList.add("done"); sfx("land");
-  res.innerHTML = `إلى: <b>${game.P(target).name}</b>`;
+  const rest = list.filter((id) => id !== target).sort(() => Math.random() - 0.5);
+  const others = [rest[0] ?? target, rest[1] ?? rest[0] ?? target];
+  box.innerHTML = `<div class="pk-who">${icon(pl.token, 34)}<span>قرعة ${pl.name}</span></div>
+    <div class="pk-row">${[0, 1, 2].map((i) => `<button type="button" class="pk-c" style="--d:${i * 90}ms" aria-label="بطاقة ${i + 1}"><i class="pk-in"><i class="pk-b"></i><i class="pk-f"></i></i></button>`).join("")}</div>
+    <div class="pk-hint">${me ? "اختر بطاقة 👆" : `${pl.name} يختار بطاقة…`}</div>`;
+  box.classList.toggle("me", me); box.classList.remove("done"); box.hidden = false; sfx("deal");
+  const cards = [...box.querySelectorAll(".pk-c")];
+  const idx = await new Promise((res) => {
+    let t; const go = (i) => { clearTimeout(t); cards.forEach((c) => (c.onclick = null)); res(i); };
+    if (me) { cards.forEach((c, i) => (c.onclick = () => go(i))); t = setTimeout(() => go(1), 15000); }
+    else t = setTimeout(() => go(Math.floor(Math.random() * 3)), fast ? 500 : 1200);
+  });
+  const face = (id) => { const p = game.P(id), g = GOV[p.gov];
+    return `<i class="pk-band" style="background:${g.color}"></i><span class="pk-pin">📍</span><b>${p.name}</b><em style="background:${g.color}">${g.name}</em>`; };
+  const ids = [...others]; ids.splice(idx, 0, target);
+  cards.forEach((c, i) => (c.querySelector(".pk-f").innerHTML = face(ids[i])));
+  const ch = cards[idx], r = ch.getBoundingClientRect(), row = box.querySelector(".pk-row").getBoundingClientRect();
+  ch.style.setProperty("--tx", `${row.left + row.width / 2 - (r.left + r.width / 2)}px`);
+  box.classList.add("done"); ch.classList.add("pick"); sfx("card");
+  flash = target; highlight();
+  await wait(fast ? 350 : 650); sfx("land");
+  cards.forEach((c, i) => { if (i !== idx) c.classList.add("peek"); });
   for (let k = 0; k < 3; k++) { flash = null; highlight(); await wait(110); flash = target; highlight(); await wait(170); }
-  await wait(fast ? 300 : 700);
-  box.hidden = true; flash = null; cands = new Set(); highlight();
+  await wait(fast ? 250 : 800);
+  box.hidden = true; box.innerHTML = ""; flash = null; cands = new Set(); highlight();
 }
 function showCard(c, fast) {
   sfx("card");
@@ -854,7 +863,7 @@ function doResign(seat) {
 function addLog(msg) {
   const li = document.createElement("li"); li.textContent = msg;
   $("#log ul").prepend(li); while ($("#log ul").children.length > 60) $("#log ul").lastChild.remove();
-  if (!$("#draw").hidden) return;            // no toast on top of the draw box
+  if (!$("#pick").hidden) return;            // no toast on top of the draw box
   $("#toast").textContent = msg; $("#toast").classList.add("show");
   clearTimeout(addLog.t); addLog.t = setTimeout(() => $("#toast").classList.remove("show"), 2600);
 }
@@ -1224,8 +1233,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=59")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=59")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=60")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=60")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
