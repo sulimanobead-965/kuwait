@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=63";
+import * as THREE from "./vendor/three.module.min.js?v=64";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=63")).json();
-  const bin = await fetchBytes(base + "models.bin?v=63", onProgress);
+  const meta = await (await fetch(base + "models.json?v=64")).json();
+  const bin = await fetchBytes(base + "models.bin?v=64", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=63"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=64"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -145,9 +145,9 @@ export function initMaterials() {
   MAT.glass = std({ map: windowTexture(20, 5, "#5f9cc8", "#bfe0f4", 0.05), roughness: 0.2, metalness: 0.15 });
   MAT.warehouse = std({ color: "#c9c6bf" });
   MAT.roofTop = std({ color: "#b8b2a6" });
-  MAT.asphalt = std({ color: "#5c6067", roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  MAT.marking = std({ color: "#f2eee2", roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  MAT.corniche = std({ color: "#e9b8a2", roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  MAT.asphalt = std({ color: "#5c6067", roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  MAT.marking = std({ color: "#f2eee2", roughness: 0.9 });   // 1.5 cm above the asphalt; no offset so roundabout islands stay on top
+  MAT.corniche = std({ color: "#e9b8a2", roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   MAT.grass = std({ color: "#7fbf4d", roughness: 0.95 });
   MAT.grassDark = std({ color: "#5fa53d", roughness: 0.95 });
   MAT.trunk = std({ color: "#8a6a45" });
@@ -159,8 +159,8 @@ export function initMaterials() {
   MAT.mosaic = std({ map: mosaicTexture(), roughness: 0.3, metalness: 0.35 });
   MAT.plaza = std({ color: "#e4b9a6", roughness: 0.9 });
   MAT.hull = std({ color: "#fbfbfb", roughness: 0.35 });
-  MAT.sidewalk = std({ color: "#d8d1c3", roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
-  MAT.beach = std({ color: "#f4e6c4", roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 });
+  MAT.sidewalk = std({ color: "#d8d1c3", roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  MAT.beach = std({ color: "#f4e6c4", roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   MAT.ac = std({ color: "#c9ccd0", roughness: 0.6 });
   MAT.deck = std({ color: "#c9a27a", roughness: 0.85 });
   MAT.wake = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.5, depthWrite: false });
@@ -379,20 +379,21 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
     cornicheSegs.length = 0; cornicheSegs.push(...segsOf(data.net.coast));
     netJunctions = data.net.junctions.map(([x, y]) => ({ x, y }));
   }
-  const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.008), MAT.sidewalk); walk.receiveShadow = true;
-  const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.004), MAT.beach); beach.receiveShadow = true;
+  const walk = new THREE.Mesh(ribbonGeometry(roadSegs, 0.5, TOP + 0.02), MAT.sidewalk); walk.receiveShadow = true;
+  const beach = new THREE.Mesh(ribbonGeometry(cornicheSegs, 1.5, TOP + 0.01), MAT.beach); beach.receiveShadow = true;
   root.add(walk, beach);
-  const roads = new THREE.Mesh(ribbonGeometry(roadSegs, 0.32, TOP + 0.012), MAT.asphalt); roads.receiveShadow = true;
-  const marks = new THREE.Mesh(ribbonGeometry(roadSegs, 0.04, TOP + 0.016), MAT.marking);
-  const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.012), MAT.corniche); corn.receiveShadow = true;
+  const roads = new THREE.Mesh(ribbonGeometry(roadSegs, 0.32, TOP + 0.03), MAT.asphalt); roads.receiveShadow = true;
+  const marks = new THREE.Mesh(ribbonGeometry(roadSegs, 0.04, TOP + 0.045), MAT.marking);
+  const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.038), MAT.corniche); corn.receiveShadow = true;
   root.add(roads, marks, corn);
 
   // roundabouts where 3+ areas meet
   const JR = rng(9); const junctions = netJunctions || [...vbucket.values()].filter((v) => v.ids.size >= 3 && mask.at(v.x, v.y) === KW && JR() < 0.45);
-  const ringG = new THREE.CylinderGeometry(0.46, 0.46, 0.02, 24), islandG = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24);
-  const ring = new THREE.InstancedMesh(ringG, MAT.asphalt, junctions.length), island = new THREE.InstancedMesh(islandG, MAT.grass, junctions.length);
+  const ringG = new THREE.CylinderGeometry(0.46, 0.46, 0.05, 24), islandG = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24);
+  const ringMat = MAT.asphalt.clone(); ringMat.polygonOffset = false;
+  const ring = new THREE.InstancedMesh(ringG, ringMat, junctions.length), island = new THREE.InstancedMesh(islandG, MAT.grass, junctions.length);
   const m4 = new THREE.Matrix4();
-  junctions.forEach((j, i) => { const [x, z] = toWorld(j.x, j.y); m4.makeTranslation(x, TOP + 0.012, z); ring.setMatrixAt(i, m4); m4.makeTranslation(x, TOP + 0.04, z); island.setMatrixAt(i, m4); });
+  junctions.forEach((j, i) => { const [x, z] = toWorld(j.x, j.y); m4.makeTranslation(x, TOP + 0.026, z); ring.setMatrixAt(i, m4); m4.makeTranslation(x, TOP + 0.05, z); island.setMatrixAt(i, m4); });
   island.receiveShadow = true; root.add(ring, island);
 
   // collect instances
