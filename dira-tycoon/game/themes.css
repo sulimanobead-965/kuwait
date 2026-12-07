@@ -466,3 +466,59 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 #hud .bar #roll,#hud .bar #endturn{margin-inline-start:auto}
 #hud .bar .sq{width:48px;height:48px;border-radius:50%;box-shadow:0 4px 12px rgba(0,0,0,.28)}
 #log:not(.open){visibility:hidden;border:0}
+
+/* play button: frosted-glass ring around a red core with a play symbol */
+#hud #roll.gp{width:92px;height:92px;margin:0;margin-inline-start:auto;border-radius:50%;padding:0;animation:none;text-shadow:none;
+  background:rgba(255,255,255,.2);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1.5px rgba(255,255,255,.5),0 12px 28px rgba(0,0,0,.3)}
+#hud #roll.gp::before{display:none}
+#hud #roll.gp .gp-ring{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px);opacity:.9;animation:gpSpin 3.2s linear infinite}
+#hud #roll.gp .gp-core{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(160deg,#ff6a4d,#e0261f 55%,#b3121b);box-shadow:0 6px 16px rgba(224,38,31,.55),inset 0 2px 0 rgba(255,255,255,.45);animation:gpPulse 1.8s ease-in-out infinite}
+#hud #roll.gp .gp-core svg{width:40px;height:40px;margin-inline-end:-4px;filter:drop-shadow(0 2px 2px rgba(120,10,10,.35))}
+#hud #roll.gp:active:not(:disabled){transform:scale(.94)}
+#hud #roll.gp:disabled .gp-ring,#hud #roll.gp:disabled .gp-core{animation:none}
+@keyframes gpSpin{to{transform:rotate(360deg)}}
+@keyframes gpPulse{0%,100%{box-shadow:0 6px 16px rgba(224,38,31,.55),inset 0 2px 0 rgba(255,255,255,.45)}50%{box-shadow:0 6px 26px rgba(255,80,60,.9),inset 0 2px 0 rgba(255,255,255,.45)}}
+
+/* auction: bottom sheet with the top bid front and centre */
+#auction.modal,.t-glass #auction.modal,.t-clay #auction.modal{place-items:end center;padding:0 12px max(14px,env(safe-area-inset-bottom));background:rgba(8,30,40,.25);backdrop-filter:blur(3px)}
+#auction .card{width:min(420px,100%);max-width:none;margin:0;padding:18px 18px 14px;border-radius:30px;color:#fff;text-align:start;
+  background:rgba(18,40,52,.78);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+#auction .body{text-align:start}
+#auction .au-hd{display:flex;align-items:center;gap:12px}
+#auction .au-tile{width:52px;height:52px;flex:none;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#f4d58a,#d9a441);box-shadow:inset 0 -3px 0 rgba(0,0,0,.15)}
+#auction .au-tile .ic{margin:0}
+#auction .au-t{flex:1;min-width:0}
+#auction .au-t small{display:block;font:700 13px Tajawal,sans-serif;color:#ffd35a}
+#auction .au-t b{display:block;font:900 25px/1.15 Tajawal,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#auction .au-orig{font:700 12px Tajawal,sans-serif;color:#cfe3ea;text-align:center;line-height:1.3}
+#auction .au-orig b{display:block;font-size:18px;color:#fff}
+#auction .au-price{text-align:center;margin:12px 0 2px}
+#auction .au-price span{display:block;font:700 14px Tajawal,sans-serif;color:#cfe3ea}
+#auction .au-price b{display:block;font:900 60px/1.05 Tajawal,sans-serif;text-shadow:0 4px 18px rgba(0,0,0,.35)}
+#auction .au-who{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 22px;margin:12px 0}
+#auction .au-p{display:flex;flex-direction:column;align-items:center;gap:4px;font-style:normal}
+#auction .au-p em{font:800 13px Tajawal,sans-serif;font-style:normal;max-width:84px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#auction .au-av{position:relative;width:58px;height:58px;border-radius:50%;padding:3px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+#auction .au-av .ic{width:52px;height:52px;margin:0;border-radius:50%}
+#auction .au-p.au-lead .au-av{background:var(--c)}
+#auction .au-p.au-now .au-av{background:#ff5544;box-shadow:0 0 0 3px rgba(255,85,68,.35);animation:auNow 1.2s ease-in-out infinite}
+#auction .au-p.au-gone{opacity:.4}
+#auction .crown{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font-style:normal;font-size:18px}
+#auction .tag{font:800 11px Tajawal,sans-serif;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.15)}
+#auction .tag.au-lead{background:#3d7ad6}#auction .tag.au-now{background:#e0261f}#auction .tag.au-gone{background:none}
+#auction .au-inc{display:flex;gap:8px;margin-bottom:10px}
+#auction .au-inc button{flex:1;padding:10px 0;border-radius:14px;font:800 17px Tajawal,sans-serif;color:#fff;background:rgba(255,255,255,.12);border:1.5px solid rgba(255,255,255,.2);cursor:pointer}
+#auction .au-inc button.on{background:#fff;color:#0f6a5a;border-color:#fff}
+#auction .au-inc button:disabled{opacity:.35}
+#auction .au-go{display:flex;gap:10px}
+#auction .au-bid{flex:1;height:58px;border:0;border-radius:20px;font:900 21px Tajawal,sans-serif;color:#fff;cursor:pointer;
+  background:linear-gradient(180deg,#2fd39a,#16a37a);box-shadow:0 8px 20px rgba(22,163,122,.45),inset 0 2px 0 rgba(255,255,255,.4)}
+#auction .au-bid:disabled{filter:grayscale(1);opacity:.6;font-size:17px}
+#auction .au-bid:active:not(:disabled),#auction .au-pass:active{transform:scale(.97)}
+#auction .au-pass{width:92px;height:58px;border-radius:20px;font:800 17px Tajawal,sans-serif;color:#ffb4a8;border:1.5px solid rgba(255,140,120,.55);background:rgba(255,80,60,.1);cursor:pointer}
+#auction .au-cash{margin:10px 0 0;text-align:center;font:700 13px Tajawal,sans-serif;color:#cfe3ea}
+#auction .au-cash b{color:#fff;margin-inline-start:4px}
+#auction .au-wait{margin:6px 0 4px;text-align:center;font:800 16px Tajawal,sans-serif;color:#fff}
+@keyframes auNow{50%{box-shadow:0 0 0 7px rgba(255,85,68,.15)}}
