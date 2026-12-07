@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=66";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=66";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=66";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=66";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=66";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=66";
-import { icon } from "./icons.js?v=66";
-import { hostRoom, joinRoom } from "./net.js?v=66";
+import * as THREE from "./vendor/three.module.min.js?v=67";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=67";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=67";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=67";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=67";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=67";
+import { icon } from "./icons.js?v=67";
+import { hostRoom, joinRoom } from "./net.js?v=67";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=66";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=66";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, BILL } from "./scenery.js?v=66";
+import { dioramaKuwaitTowers } from "./diorama.js?v=67";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=67";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, BILL } from "./scenery.js?v=67";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -913,7 +913,7 @@ async function runAI() {
 
 // ---------------------------------------------------------------- setup
 const setupRows = $("#setup-rows");
-const NAME_TOKEN = { "أم سالم": "jadda", "أم خالد": "tajra" };
+const NAME_TOKEN = { "أم سالم": "jadda", "أم خالد": "tajra", "المهندسة": "muhandisa" };
 function addRow(name, ai) {
   const i = setupRows.children.length; if (i >= 6) return;
   const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
@@ -930,7 +930,7 @@ function addRow(name, ai) {
   setupRows.appendChild(row);
 }
 function recolor() { [...setupRows.children].forEach((r, i) => r.style.setProperty("--c", PLAYER_COLORS[i])); }
-addRow("", false); addRow("بو فهد", true); addRow("أم سالم", true); addRow("التاجر", true);
+addRow("", false); addRow("المهندسة", true);   // default: the falconer (you) against the engineer
 $("#addp").onclick = () => addRow(`لاعب ${setupRows.children.length + 1}`, true);
 $("#start").onclick = () => {
   if (mode === "host") { startOnline(); return; }
@@ -1249,8 +1249,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=66")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=66")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=67")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=67")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
