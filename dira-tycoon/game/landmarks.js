@@ -1,6 +1,6 @@
 // Small stylised landmark icons, one per famous place (port, oil field, souq, palace...).
 // Each fits in roughly a 1.4 x 1.4 footprint, sits at y = 0 and faces +z.
-import * as THREE from "./vendor/three.module.min.js?v=76";
+import * as THREE from "./vendor/three.module.min.js?v=77";
 
 const mats = {};
 const mat = (color, o = {}) => (mats[color + JSON.stringify(o)] ||= new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }));
