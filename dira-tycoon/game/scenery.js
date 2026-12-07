@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=60";
+import * as THREE from "./vendor/three.module.min.js?v=61";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -30,6 +30,31 @@ export function sandTexture() {
   for (let i = 0; i < 5000; i++) { const v = r(); x.fillStyle = v < 0.5 ? `rgba(196,160,104,${0.08 + r() * 0.12})` : `rgba(255,244,214,${0.1 + r() * 0.15})`; x.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2); }
   for (let i = 0; i < 14; i++) { x.strokeStyle = `rgba(200,165,110,${0.06 + r() * 0.06})`; x.lineWidth = 6 + r() * 10; x.beginPath(); const y = r() * 256; x.moveTo(-10, y); x.bezierCurveTo(80, y + 30 * (r() - 0.5), 170, y + 30 * (r() - 0.5), 270, y); x.stroke(); }
   return tex(c, true);
+}
+// Realistic desert sand: multi-octave value noise, wind ripples, gravel; returns colour map + matching normal map.
+export function realSandTexture(N = 1024) {
+  const r = rng(21), G = 64, grid = new Float32Array(G * G).map(() => r());
+  const vn = (x, y, f) => { x *= f / N * G; y *= f / N * G; const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const g = (a, b) => grid[((b % G + G) % G) * G + ((a % G + G) % G)], sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (g(xi, yi) * (1 - sx) + g(xi + 1, yi) * sx) * (1 - sy) + (g(xi, yi + 1) * (1 - sx) + g(xi + 1, yi + 1) * sx) * sy; };
+  const hgt = new Float32Array(N * N), [c, x] = canvas(N, N), img = x.createImageData(N, N), d = img.data;
+  for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) {
+    const big = vn(i, y, 1) * 0.55 + vn(i, y, 2) * 0.3 + vn(i, y, 4) * 0.15, mid = vn(i + 300, y, 8), fine = vn(i, y + 500, 32);
+    const warp = vn(i + 99, y + 77, 3) * 40, rip = Math.sin((y + warp + i * 0.5) * 2 * Math.PI * 58 / N) * 0.5 + 0.5;
+    const h = big * 0.6 + rip * 0.18 * (0.4 + mid) + fine * 0.12; hgt[y * N + i] = h;
+    const t = big, grain = (r() - 0.5) * 18, peb = r() < 0.004 ? -40 - r() * 40 : 0;
+    const cr = 214 + (t - 0.5) * 46 + rip * 8 + grain + peb, cg = 192 + (t - 0.5) * 40 + rip * 7 + grain + peb, cb = 150 + (t - 0.5) * 30 + rip * 5 + grain * 0.8 + peb;
+    const k = (y * N + i) * 4; d[k] = cr; d[k + 1] = cg; d[k + 2] = cb; d[k + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const [nc, nx] = canvas(N, N), ni = nx.createImageData(N, N), nd = ni.data, at = (a, b) => hgt[((b + N) % N) * N + ((a + N) % N)];
+  for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) {
+    const dx = (at(i + 1, y) - at(i - 1, y)) * 6, dy = (at(i, y + 1) - at(i, y - 1)) * 6, l = Math.hypot(dx, dy, 1), k = (y * N + i) * 4;
+    nd[k] = (-dx / l * 0.5 + 0.5) * 255; nd[k + 1] = (dy / l * 0.5 + 0.5) * 255; nd[k + 2] = (1 / l * 0.5 + 0.5) * 255; nd[k + 3] = 255;
+  }
+  nx.putImageData(ni, 0, 0);
+  const map = tex(c, true), normal = new THREE.CanvasTexture(nc); normal.wrapS = normal.wrapT = THREE.RepeatWrapping; normal.anisotropy = 8;
+  return { map, normal };
 }
 function windowTexture(floors, cols, wall, win, lit = 0.15, band = null) {
   const [c, x] = canvas(128, 256); const r = rng(floors * 31 + cols);
@@ -65,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=60")).json();
-  const bin = await fetchBytes(base + "models.bin?v=60", onProgress);
+  const meta = await (await fetch(base + "models.json?v=61")).json();
+  const bin = await fetchBytes(base + "models.bin?v=61", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=60"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=61"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};

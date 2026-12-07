@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=60";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=60";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=60";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=60";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=60";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=60";
-import { icon } from "./icons.js?v=60";
-import { hostRoom, joinRoom } from "./net.js?v=60";
+import * as THREE from "./vendor/three.module.min.js?v=61";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=61";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=61";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=61";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=61";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=61";
+import { icon } from "./icons.js?v=61";
+import { hostRoom, joinRoom } from "./net.js?v=61";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=60";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=60";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=60";
+import { dioramaKuwaitTowers } from "./diorama.js?v=61";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=61";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=61";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -67,15 +67,20 @@ scene.add(plotGroup, bldGroup, tokenGroup, labelGroup);
 let data, game, meshes = {}, outlines = {}, buildings = {}, labels = {}, tokens = [], selected = null, busy = false;
 const tmpColor = new THREE.Color();
 
-function govTint(gov) { return new THREE.Color("#ffffff").lerp(new THREE.Color(GOV[gov].color), 0.08); }
-let sandTex, sideMat, boats, waterU, flags = {}, borders = {}, emblems = [];
+function govTint(gov) { return new THREE.Color("#ffffff").lerp(new THREE.Color(GOV[gov].color), 0.05); }
+let sideMat, boats, waterU, flags = {}, borders = {}, emblems = [];
 
+// realistic sand (wind ripples, gravel, relief) on every plot, lightly tinted by governorate
+let realSand = null;
+function plotMat(p) {
+  return new THREE.MeshStandardMaterial({ color: govTint(p.gov), map: realSand.map, normalMap: realSand.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.97, metalness: 0 });
+}
 function buildPlots() {
   for (const p of data.plots) {
     const shapes = p.polys.map((poly) => new THREE.Shape(poly.map(([x, y]) => { const [wx, wz] = toWorld(x, y); return new THREE.Vector2(wx, -wz); })));
     const geo = new THREE.ExtrudeGeometry(shapes, { depth: TOP, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({ color: govTint(p.gov), map: sandTex, roughness: 0.95, metalness: 0 });
+    const mat = plotMat(p);
     const m = new THREE.Mesh(geo, [mat, sideMat]);
     m.receiveShadow = true; m.userData.id = p.id;
     plotGroup.add(m); meshes[p.id] = m;
@@ -1233,15 +1238,15 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=60")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=60")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=61")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=61")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
   try { await loadModels("game/assets/kenney/", (f) => progress(24 + f * 52)); } catch (e) { console.warn("models not loaded, using simple shapes", e); }
   // the building catalogue loads in the background; lots already built switch to their chosen shapes when it arrives
   loadCatalog().then(() => { if (game) for (const id of Object.keys(buildings)) if (buildings[id] && game.P(id).model) refreshBuilding(id); }).catch(() => {});
-  sandTex = sandTexture(); sandTex.repeat.set(0.18, 0.18);
+  realSand = realSandTexture(MOBILE ? 512 : 1024); realSand.map.repeat.set(0.08, 0.08); realSand.normal.repeat.set(0.08, 0.08);
   sideMat = new THREE.MeshStandardMaterial({ color: "#cdb083", roughness: 1 });
   progress(78); await nextFrame();
   const mask = new Mask(img, W, H);
