@@ -1,7 +1,7 @@
 // Player buildings and landmarks as small isometric "diorama" models: cream walls, teal glass,
 // wooden pergolas, palms and planters on a paved tile. Each model is merged into one mesh per material.
-import * as THREE from "./vendor/three.module.min.js?v=70";
-import { MAT } from "./scenery.js?v=70";
+import * as THREE from "./vendor/three.module.min.js?v=71";
+import { MAT } from "./scenery.js?v=71";
 
 const BASE = 0.12;                  // height of the paved tile; buildings stand on it
 let M = null;
@@ -282,22 +282,54 @@ export function dioramaBuilding(level, color) {
 }
 
 // ---------------------------------------------------------------- Kuwait Towers on a seafront island
+// Kuwait Towers, modelled on a photo: thick white shafts ending in long needles, turquoise
+// diamond-pattern disc skin, a flange and restaurant glass on the big sphere, a glass band on the upper one.
+let KT = null;
+function towerMats() {
+  if (KT) return KT;
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const x = c.getContext("2d");
+  x.fillStyle = "#3d8f9e"; x.fillRect(0, 0, 1024, 512);
+  const pal = ["#1a6f88", "#22849c", "#2e9bb0", "#41adbd", "#5cbfc8", "#86d0d3"];
+  let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const cols = 96, rows = 48, dx = 1024 / cols, dy = 512 / rows;
+  const tri = (v, p) => Math.abs(((v % p) + p) % p - p / 2) / (p / 2);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const cx = (i + (j % 2) * 0.5) * dx, cy = (j + 0.5) * dy, d = (tri(i + j, 10) + tri(i - j + 400, 10)) / 2;
+    const k = Math.max(0, Math.min(pal.length - 1, Math.floor(d * (pal.length - 0.01) + (R() - 0.5) * 1.2)));
+    x.fillStyle = pal[k]; x.beginPath(); x.arc(cx, cy, dx * 0.52, 0, Math.PI * 2); x.fill();
+    x.fillStyle = "rgba(255,255,255,0.18)"; x.beginPath(); x.arc(cx - dx * 0.1, cy - dy * 0.12, dx * 0.15, 0, Math.PI * 2); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...o });
+  return (KT = {
+    concrete: std("#ffffff", { emissive: "#e8e4dc", emissiveIntensity: 0.3 }), white: std("#ffffff", { roughness: 0.4, emissive: "#e8e4dc", emissiveIntensity: 0.3 }),
+    skin: std("#ffffff", { map: t, emissiveMap: t, emissive: "#ffffff", emissiveIntensity: 0.3, roughness: 0.3, metalness: 0.35 }), glass: std("#24333f", { roughness: 0.05, metalness: 0.8 }),
+    rose: std("#d9a7a0", { roughness: 0.92 }), step: std("#b7bcbe", { roughness: 0.9 }), stepDark: std("#9aa0a3", { roughness: 0.9 }), pad: std("#c9c4ba", { roughness: 0.8 }),
+  });
+}
 export function dioramaKuwaitTowers() {
-  // compact: a round paved plaza with the three towers, so it stays inside Dasman
-  const m = mats(); const k = new Kit();
-  k.cyl(1.0, 1.06, 0.18, m.roof, 0, 0, 0, 40);
-  const top = 0.18;
-  const tower = (x, z, h, spheres) => {
-    k.cyl(0.07, 0.15, h, m.trim, x, top, z, 20);
-    for (const [y, r] of spheres) { k.add(new THREE.SphereGeometry(r, 32, 20), MAT.mosaic || m.mosaic, x, top + y, z); k.cyl(r * 0.6, r * 0.6, 0.05, m.trim, x, top + y - r * 0.02, z, 24); }
-    k.add(new THREE.ConeGeometry(0.05, 1.4, 10), m.trim, x, top + h + 0.7, z);
-    k.cyl(0.2, 0.24, 0.08, m.trim, x, top, z, 20);
-  };
-  tower(0.1, -0.15, 6.0, [[3.4, 0.85], [4.9, 0.5]]); tower(0.62, 0.45, 4.4, [[3.0, 0.58]]); tower(-0.6, 0.35, 3.3, []);
-  palm(k, -0.7, -0.55, 0.8, top, 0.8); palm(k, 0.75, -0.5, 0.75, top, 4.0); palm(k, -0.15, 0.8, 0.7, top, 5.0);
-  const g = k.build();
-  // tiles on the island top
-  const pav = new THREE.Mesh(new THREE.CircleGeometry(0.98, 40).rotateX(-Math.PI / 2), m.paver); pav.position.y = top + 0.002; pav.receiveShadow = true; g.add(pav);
+  const m = towerMats(), g = new THREE.Group();
+  const add = (geo, mat, x = 0, y = 0, z = 0, shadow = true) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = shadow; o.receiveShadow = true; g.add(o); return o; };
+  const disc = (r0, r1, h, mat, x, y, z, n = 64) => add(new THREE.CylinderGeometry(r0, r1, h, n), mat, x, y + h / 2, z, false);
+  const lathe = (prof, x, z, y0) => add(new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 32), m.concrete, x, y0, z);
+  // plaza: grey steps and rose paving (Ras Ajuza)
+  disc(1.08, 1.12, 0.06, m.stepDark, 0, 0, 0); disc(1.0, 1.03, 0.06, m.step, 0, 0.05, 0); disc(0.93, 0.93, 0.06, m.rose, 0, 0.1, 0);
+  const y0 = 0.16, T1 = [0.38, -0.12], T2 = [-0.55, 0.32], T3 = [-0.38, -0.62];
+  for (const [x, z] of [T1, T2, T3]) disc(0.22, 0.24, 0.02, m.pad, x, y0, z, 32);
+  // main tower (187 m): big sphere, restaurant flange + glass, upper observation sphere, needle
+  lathe([[0.25, 0], [0.22, 0.3], [0.215, 2.2], [0.18, 2.5], [0.14, 3.3], [0.13, 4.1], [0.11, 4.75], [0.085, 5.0], [0.045, 5.6], [0.001, 6.25]], T1[0], T1[1], y0);
+  const R1 = 0.66, c1 = y0 + 2.82; add(new THREE.SphereGeometry(R1, 48, 32), m.skin, T1[0], c1, T1[1]);
+  const ry = R1 * 0.42, rr = Math.sqrt(R1 * R1 - ry * ry), gy = ry - 0.12, gr = Math.sqrt(R1 * R1 - gy * gy) + 0.012;
+  add(new THREE.CylinderGeometry(rr * 1.13, rr * 1.13, 0.04, 48), m.white, T1[0], c1 + ry, T1[1]);
+  add(new THREE.CylinderGeometry(gr, gr, 0.12, 48), m.glass, T1[0], c1 + ry - 0.06, T1[1]);
+  const R2 = 0.33, c2 = y0 + 4.42; add(new THREE.SphereGeometry(R2, 40, 24), m.skin, T1[0], c2, T1[1]);
+  add(new THREE.CylinderGeometry(R2 * 1.015, R2 * 1.015, R2 * 0.36, 40, 1, true), m.glass, T1[0], c2, T1[1]);
+  for (const dy of [-0.19, 0.19]) add(new THREE.TorusGeometry(R2 * 1.02, 0.01, 6, 40).rotateX(Math.PI / 2), m.white, T1[0], c2 + R2 * dy, T1[1], false);
+  // second tower (147 m): one sphere
+  lathe([[0.19, 0], [0.17, 0.3], [0.165, 1.9], [0.11, 2.6], [0.09, 3.3], [0.055, 4.1], [0.001, 4.9]], T2[0], T2[1], y0);
+  add(new THREE.SphereGeometry(0.46, 48, 32), m.skin, T2[0], y0 + 2.3, T2[1]);
+  // lighting tower (113 m): plain needle
+  lathe([[0.14, 0], [0.12, 0.4], [0.09, 1.6], [0.055, 2.8], [0.001, 3.8]], T3[0], T3[1], y0);
   return g;
 }
 
