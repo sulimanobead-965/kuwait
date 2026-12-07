@@ -407,3 +407,39 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 #pick.done .pk-hint{visibility:hidden}
 @media (max-width:430px){.pk-c{width:104px;height:150px}.pk-row{gap:10px}.pk-f b{font-size:15px}.pk-b::after{font-size:17px}}
 @media (max-width:360px){.pk-c{width:94px;height:136px}}
+
+
+/* setup: character grids, rules button */
+.ch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 6px;margin:6px 0 12px}
+.ch{position:relative;background:none;border:0;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:chPop .32s cubic-bezier(.3,1.4,.6,1) both;animation-delay:var(--d,0ms)}
+@keyframes chPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+.ch-pic{width:min(84px,24vw);aspect-ratio:1;border-radius:50%;display:block;transition:transform .18s,box-shadow .18s,opacity .18s;box-shadow:0 0 0 3px rgba(255,255,255,.55),0 6px 14px rgba(0,30,50,.25)}
+.ch-pic img.ic.chr{width:100%;height:100%;box-shadow:none}
+.ch:not(.on) .ch-pic{opacity:.8}
+.ch.on .ch-pic{opacity:1;transform:scale(1.07);box-shadow:0 0 0 4px var(--c),0 0 0 7px #fff,0 0 20px var(--c)}
+.ch-nm{font-size:14px;font-weight:700;line-height:1.2}
+.ch.on .ch-nm{font-weight:900}
+.ch-ty{position:absolute;top:calc(min(84px,24vw) - 10px);padding:2px 9px;border-radius:999px;background:var(--c);color:#fff;font-size:11px;font-weight:800;box-shadow:0 0 0 2px #fff;text-shadow:none}
+#charpick,#rulesSheet{z-index:30}
+#charpick .card{text-align:center}
+.cp-title{margin:2px 0 12px;font-size:28px;font-weight:900}
+.me-pick{display:flex;align-items:center;gap:16px;margin:4px 0 10px}
+.av-big{flex:none;width:84px;height:84px;border-radius:50%;border:0;padding:0;background:none;cursor:pointer;box-shadow:0 0 0 4px var(--c),0 0 0 7px #fff}
+.av-big img.ic.chr{width:100%;height:100%;box-shadow:none}
+.me-pick small{display:block;opacity:.75;font-size:13px}.me-pick b{display:block;font-size:24px;line-height:1.3}
+.link{background:none;border:0;padding:0;color:inherit;font:inherit;font-size:14px;text-decoration:underline;opacity:.85;cursor:pointer}
+.alt-row{display:flex;gap:8px;margin-top:10px}.alt-row .ghost{flex:1;margin:0}
+.back{background:none;border:0;color:inherit;font:inherit;font-weight:700;padding:0 0 10px;cursor:pointer}
+.me-row .tok{display:none}.me-row .tokic{cursor:pointer}
+#rulesBtn{position:fixed;left:calc(16px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));z-index:21}
+.rs-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.rs-head h2{margin:0;font-size:22px}
+.rs-head .x{flex:none;border:0;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.25);cursor:pointer}
+#rulesSheet .rounds{margin-bottom:10px}
+
+.ch-ty{top:-4px}
+.ch.on .ch-nm{margin-top:0}
+#charpick{backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(10,40,60,.55)}
+#rulesSheet{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#setup .card{padding-bottom:78px}
+#oppGrid .ch-pic,#oppGrid .ch-ty{--sz:min(76px,21vw)}#oppGrid .ch-pic{width:var(--sz)}
+.ch-grid .ch:last-child:nth-child(3n+1){grid-column:2}

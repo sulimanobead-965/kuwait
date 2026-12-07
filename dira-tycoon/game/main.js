@@ -1,17 +1,17 @@
-import * as THREE from "./vendor/three.module.min.js?v=74";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=74";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=74";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=74";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=74";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=74";
-import { icon } from "./icons.js?v=74";
-import { hostRoom, joinRoom } from "./net.js?v=74";
+import * as THREE from "./vendor/three.module.min.js?v=75";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=75";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=75";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=75";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=75";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=75";
+import { icon } from "./icons.js?v=75";
+import { hostRoom, joinRoom } from "./net.js?v=75";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=74";
-import { landmarkIcon } from "./landmarks.js?v=74";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=74";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=74";
+import { dioramaKuwaitTowers } from "./diorama.js?v=75";
+import { landmarkIcon } from "./landmarks.js?v=75";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=75";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=75";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -419,7 +419,7 @@ function renderPanel() {
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div>${watch ? "" : `<button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button>`}</div>
-    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg" alt="${p.landmark}" onerror="this.remove()">` : ""}
+    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark || p.art ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg?v=75" alt="${p.landmark || p.name}" onerror="this.remove()">` : ""}
     <dl>
       <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
       <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
@@ -935,29 +935,31 @@ async function runAI() {
 }
 
 // ---------------------------------------------------------------- setup
-const setupRows = $("#setup-rows");
-const NAME_TOKEN = { "أم سالم": "jadda", "أم خالد": "tajra", "المهندسة": "muhandisa" };
-function addRow(name, ai) {
-  const i = setupRows.children.length; if (i >= 6) return;
-  const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
-  const keys = Object.keys(TOKENS), used = [...setupRows.querySelectorAll(".tok")].map((s) => s.value);
-  const pref = NAME_TOKEN[name];
-  const tk = (pref && !used.includes(pref) ? pref : null) || keys.find((k) => !used.includes(k)) || keys[i % keys.length];
-  row.innerHTML = `<span class="tokic">${icon(tk, 40)}</span><input value="${name}" maxlength="14" aria-label="اسم اللاعب">
-    <select class="tok" aria-label="القطعة">${keys.map((k) => `<option value="${k}" ${k === tk ? "selected" : ""}>${TOKENS[k]}</option>`).join("")}</select>
-    <select class="typ" aria-label="نوع اللاعب"><option value="h" ${ai ? "" : "selected"}>لاعب حقيقي</option><option value="ai" ${ai ? "selected" : ""}>كمبيوتر</option></select>
-    <button class="rm" aria-label="حذف">✕</button>`;
-  row.querySelector(".rm").onclick = () => { if (setupRows.children.length > 2) { row.remove(); recolor(); } };
-  const inp = row.querySelector("input"); inp.placeholder = TOKENS[tk];
-  row.querySelector(".tok").onchange = (e) => { row.querySelector(".tokic").innerHTML = icon(e.target.value, 34); inp.placeholder = TOKENS[e.target.value]; };
-  setupRows.appendChild(row);
+const setupRows = $("#setup-rows");   // (legacy, unused)
+const NAME_TOKEN = {};
+// your character + the characters who play with you (each one a computer player or a friend on this device)
+const setup = { me: "falcon", opp: [{ k: "muhandisa", ai: true }] };
+const chCell = (k, extra = "") => `<span class="ch-pic">${icon(k, 84)}</span><span class="ch-nm">${TOKENS[k]}</span>${extra}`;
+function renderSetup() {
+  $("#meAv").innerHTML = icon(setup.me, 84); $("#meAv").style.setProperty("--c", PLAYER_COLORS[0]); $("#meName").textContent = TOKENS[setup.me];
+  setup.opp = setup.opp.filter((o) => o.k !== setup.me);
+  $("#oppGrid").innerHTML = Object.keys(TOKENS).filter((k) => k !== setup.me).map((k, n) => {
+    const i = setup.opp.findIndex((o) => o.k === k), o = setup.opp[i];
+    return `<button type="button" class="ch${o ? " on" : ""}" data-k="${k}" style="--c:${o ? PLAYER_COLORS[i + 1] : "#fff"};--d:${n * 25}ms" aria-pressed="${!!o}">${chCell(k, o ? `<span class="ch-ty" data-ty>${o.ai ? "كمبيوتر" : "صديق"}</span>` : "")}</button>`;
+  }).join("");
+  if (!$("#m-local").hidden) $("#start").disabled = !setup.opp.length;
 }
-function recolor() { [...setupRows.children].forEach((r, i) => r.style.setProperty("--c", PLAYER_COLORS[i])); }
-addRow("", false); addRow("المهندسة", true);   // default: the falconer (you) against the engineer
-$("#addp").onclick = () => addRow(`لاعب ${setupRows.children.length + 1}`, true);
+$("#oppGrid").onclick = (e) => {
+  const b = e.target.closest(".ch"); if (!b) return;
+  const k = b.dataset.k, i = setup.opp.findIndex((o) => o.k === k);
+  if (i >= 0 && e.target.closest("[data-ty]")) setup.opp[i].ai = !setup.opp[i].ai;   // tap the tag: computer ⇄ friend
+  else if (i >= 0) setup.opp.splice(i, 1);
+  else if (setup.opp.length < 5) setup.opp.push({ k, ai: true });
+  sfx("click"); renderSetup();
+};
 $("#start").onclick = () => {
   if (mode === "host") { startOnline(); return; }
-  const players = [...setupRows.children].map((r) => ({ name: r.querySelector("input").value.trim() || TOKENS[r.querySelector(".tok").value], ai: r.querySelector("select.typ").value === "ai", token: r.querySelector(".tok").value }));
+  const players = [{ name: TOKENS[setup.me], ai: false, token: setup.me }, ...setup.opp.map((o) => ({ name: TOKENS[o.k], ai: o.ai, token: o.k }))];
   startGame(players, +$("#rounds").value);
 };
 
@@ -1187,13 +1189,33 @@ function fillMeRow(sel, tk) {
   const ic = () => { r.querySelector(".tokic").innerHTML = icon(s.value, 36); r.querySelector(".nm").placeholder = TOKENS[s.value]; }; s.onchange = ic; ic();
 }
 fillMeRow("#m-host", "falcon"); fillMeRow("#m-join", "dhow");
+
+// ---------------------------------------------------------------- character picker ("اختر شخصيتك")
+function openCharPick(current, onPick) {
+  const box = $("#charpick"), grid = box.querySelector(".cp-grid");
+  let pick = current;
+  grid.innerHTML = Object.keys(TOKENS).map((k, i) => `<button type="button" role="option" class="ch${k === pick ? " on" : ""}" data-k="${k}" style="--c:${PLAYER_COLORS[0]};--d:${i * 30}ms" aria-selected="${k === pick}">${chCell(k)}</button>`).join("");
+  grid.onclick = (e) => { const b = e.target.closest(".ch"); if (!b) return; pick = b.dataset.k; sfx("click"); grid.querySelectorAll(".ch").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); }); };
+  box.querySelector(".cp-go").onclick = () => { box.hidden = true; if (pick) onPick(pick); };
+  box.hidden = false;
+}
+function setTok(sel, k) { if (!sel || sel.value === k) return; sel.value = k; sel.dispatchEvent(new Event("change")); }
+function pickMine() { openCharPick(setup.me, (k) => { setup.me = k; renderSetup(); setTok($("#m-host .tok"), k); setTok($("#m-join .tok"), k); }); }
+const firstPick = pickMine;   // at the start, right after the splash
+$("#meAv").onclick = $("#meChange").onclick = pickMine;
+document.querySelectorAll(".me-row .tokic").forEach((ic) => ic.onclick = () => { const sel = ic.parentElement.querySelector(".tok"); openCharPick(sel.value, (k) => setTok(sel, k)); });
+document.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => setMode(b.dataset.go));
+$("#rulesBtn").onclick = () => { $("#rulesSheet").hidden = false; sfx("click"); };
+$("#rulesSheet").onclick = (e) => { if (e.target.id === "rulesSheet" || e.target.closest("[data-close]")) $("#rulesSheet").hidden = true; };
 function setMode(m) {
   mode = m;
   document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
   $("#m-local").hidden = m !== "local"; $("#m-host").hidden = m !== "host"; $("#m-join").hidden = m !== "join";
   $("#start").hidden = m === "join"; $("#rounds").closest("label").hidden = m === "join";
-  $("#start").disabled = m === "host" && !(NET && NET.seats && NET.seats.length >= 2);
+  $("#start").disabled = m === "host" ? !(NET && NET.seats && NET.seats.length >= 2) : !setup.opp.length;
+  document.querySelector(".alt-row").hidden = m !== "local";
 }
+renderSetup();
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
 $("#hCreate").onclick = createRoom;
 $("#hAddAI").onclick = () => {
@@ -1240,7 +1262,7 @@ function loop(now) {
     if (show) { const h = Math.max(0.55, d * 0.019); s.scale.set(h * s.userData.aspect, h, 1); s.position.y = 1.2 + h * 0.6; }
   }
   bldGroup.traverse((o) => { if (o.userData.spin === "z") o.rotation.z = now / 500; else if (o.userData.spin) o.rotation.y = now / 700; });
-  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = 2.5 + Math.sin(now / 350 + i) * 0.2; t.userData.pin.rotation.y = now / 600; });
+  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = (t.userData.pinY || 2.5) + Math.sin(now / 350 + i) * 0.2; if (t.userData.face) t.userData.face.rotation.y = Math.atan2(camera.position.x - t.position.x, camera.position.z - t.position.z) - t.rotation.y; t.userData.pin.rotation.y = now / 600; });
   { const tx = sun.shadow.camera.right * 2 / sun.shadow.mapSize.x, sx = Math.round(controls.target.x / tx) * tx, sz = Math.round(controls.target.z / tx) * tx;   // snap to shadow texels: no shimmering edges
     sun.target.position.set(sx, controls.target.y, sz); sun.position.copy(sun.target.position).add(SUN_OFF); sun.target.updateMatrixWorld(); }
   const sh = Math.min(150, Math.max(30, dist * 0.55)); const sc = sun.shadow.camera;
@@ -1272,8 +1294,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=74")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=74")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=75")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=75")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
@@ -1291,7 +1313,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   base.rotation.x = -Math.PI / 2; base.position.y = -0.02; base.receiveShadow = true; scene.add(base);
   progress(84); await nextFrame();
   buildPlots(); progress(90); await nextFrame();
-  scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1, (p) => p.type === "حكومي" || p.type === "تعليمي"));
+  scene.add(buildScenery(data, mask, toWorld, S, MOBILE ? 0.55 : 1, (p) => p.type === "حكومي" || p.type === "تعليمي" || p.state));
   boats = makeBoats(mask, toWorld); scene.add(boats.group);
   scene.add(makeMarinas(data, mask, toWorld));
   progress(97); await nextFrame();
@@ -1305,7 +1327,7 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   const sp = document.getElementById("splash");
   const vid = sp.querySelector(".sp-vid");
   if (vid) { const on = () => { if (vid.currentTime > 0) vid.classList.add("on"); }; vid.addEventListener("timeupdate", on); on(); vid.play?.().catch(() => {}); }
-  const go = () => { unlockAudio(); sp.classList.add("hide"); document.documentElement.classList.remove("splashing"); setTimeout(() => { if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); } sp.remove(); }, 400); };
+  const go = () => { if (go.done) return; go.done = true; unlockAudio(); firstPick(); sp.classList.add("hide"); document.documentElement.classList.remove("splashing"); setTimeout(() => { if (vid) { vid.pause(); vid.removeAttribute("src"); vid.load(); } sp.remove(); }, 400); };
   document.getElementById("spGo").addEventListener("click", go);
   sp.addEventListener("click", (e) => { if (e.target === sp) go(); });
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });

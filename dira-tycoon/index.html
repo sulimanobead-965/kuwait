@@ -28,8 +28,8 @@
 <link rel="icon" type="image/jpeg" href="game/assets/icon2.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&family=Poppins:wght@900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=74">
-<link rel="stylesheet" href="game/themes.css?v=74">
+<link rel="stylesheet" href="game/style.css?v=75">
+<link rel="stylesheet" href="game/themes.css?v=75">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -56,8 +56,8 @@
 
 <section id="splash" aria-label="شاشة البداية">
   <div class="sp-box">
-    <img class="sp-img" src="game/assets/splash.jpg?v=74" alt="Tycoon" width="900" height="1608" decoding="async" fetchpriority="high">
-    <video class="sp-img sp-vid" src="game/assets/splash.mp4" poster="game/assets/splash.jpg?v=74" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+    <img class="sp-img" src="game/assets/splash.jpg?v=75" alt="Tycoon" width="900" height="1608" decoding="async" fetchpriority="high">
+    <video class="sp-img sp-vid" src="game/assets/splash.mp4" poster="game/assets/splash.jpg?v=75" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
     <button id="spGo" type="button">ابدأ اللعب</button>
   </div>
 </section>
@@ -65,17 +65,19 @@
 <section id="setup" class="modal" hidden>
   <div class="card">
     <div class="title"><img class="cover" src="game/assets/cover2.jpg" alt="" width="900" height="450"><h1 class="logo" dir="ltr">Tycoon</h1></div>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" hidden>
       <button data-mode="local" class="on" role="tab">على جهاز واحد</button>
       <button data-mode="host" role="tab">دعوة لاعب</button>
       <button data-mode="join" role="tab">الانضمام للعبة</button>
     </div>
     <div id="m-local">
-      <h3>اللاعبون</h3>
-      <div id="setup-rows"></div>
-      <button id="addp" class="ghost">+ إضافة لاعب</button>
+      <div class="me-pick"><button id="meAv" type="button" class="av-big" aria-label="غيّر شخصيتك"></button><div><small>شخصيتك</small><b id="meName"></b><button id="meChange" type="button" class="link">غيّر الشخصية</button></div></div>
+      <h3>من يلعب معك؟</h3>
+      <div id="oppGrid" class="ch-grid"></div>
+      <div id="setup-rows" hidden></div>
     </div>
     <div id="m-host" hidden>
+      <button class="back" type="button" data-go="local">→ رجوع</button>
       <p class="hint">العب مع أصدقائك كل واحد من جهازه: أرسل لهم الرمز أو رابط الدعوة.</p>
       <div class="me-row"><span class="tokic"></span><input class="nm" value="" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
       <button id="hCreate" class="btn-play end">دعوة لاعب</button>
@@ -89,12 +91,30 @@
       <p class="hint st" id="hStatus"></p>
     </div>
     <div id="m-join" hidden>
+      <button class="back" type="button" data-go="local">→ رجوع</button>
       <div class="me-row"><span class="tokic"></span><input class="nm" value="" maxlength="14" aria-label="اسمك"><select class="tok" aria-label="قطعتك"></select></div>
       <input id="jCode" class="codein num" placeholder="رمز الدعوة" maxlength="4" autocomplete="off" aria-label="رمز الدعوة">
       <button id="jGo" class="btn-play end">انضم</button>
       <p class="hint st" id="jStatus"></p>
       <div id="jSeats" class="seats"></div>
     </div>
+    <button id="start" class="btn-play"><span data-ic="play" data-s="30"></span>ابدأ اللعب</button>
+    <div class="alt-row"><button type="button" class="ghost" data-go="host">دعوة لاعب</button><button type="button" class="ghost" data-go="join">الانضمام للعبة</button></div>
+  </div>
+  <button id="rulesBtn" class="sq" type="button" aria-label="القوانين وطريقة اللعب"><span data-ic="scroll" data-s="34"></span></button>
+</section>
+
+<section id="charpick" class="modal" hidden aria-label="اختر شخصيتك">
+  <div class="card">
+    <h2 class="cp-title">اختر شخصيتك</h2>
+    <div class="ch-grid cp-grid" role="listbox" aria-label="الشخصيات"></div>
+    <button class="btn-play cp-go" type="button">التالي</button>
+  </div>
+</section>
+
+<section id="rulesSheet" class="modal" hidden aria-label="القوانين وطريقة اللعب">
+  <div class="card">
+    <div class="rs-head"><h2>القوانين وطريقة اللعب</h2><button class="x" type="button" data-close aria-label="إغلاق"><span data-ic="close" data-s="18"></span></button></div>
     <label class="rounds">عدد الجولات
       <select id="rounds"><option selected>5</option><option>10</option><option>20</option><option>30</option></select>
     </label>
@@ -120,7 +140,7 @@
     <details class="rules">
       <summary>كيف تلعب؟</summary>
       <ul>
-        <li>اختر قطعتك الكويتية: الصقّار، النوخذة، الغوّاص، القهوجي، راعي البل، أو الحدّاق.</li>
+        <li>اختر شخصيتك الكويتية: الصقّار، النوخذة، الغوّاص، القهوجي، راعي البل، الحدّاق وغيرهم، ثم اختر من يلعب معك.</li>
         <li><b>القرعة الإلكترونية:</b> اضغط «اسحب القرعة» فتدور أسماء المناطق القريبة منك، وتتوقف عشوائياً على اسم المنطقة التي تنتقل إليها.</li>
         <li><b>الشراء:</b> تستطيع شراء المنطقة التي تنزل فيها إن كانت متاحة. وإن نزلت في أرض غيرك تدفع له الإيجار.</li>
         <li><b>بطاقات الحظ:</b> أحياناً تسحب بطاقة: جائزة، منحة، مخالفة، حجز في المخفر، أو انتقال مفاجئ.</li>
@@ -136,7 +156,6 @@
         <li><b>الفوز:</b> أعلى ثروة (النقد + قيمة الأراضي والمباني، الرقم بجانب أيقونة المباني) بعد آخر جولة، أو 3 محافظات كاملة، أو 60% من قيمة الأراضي، أو إفلاس الجميع.</li>
       </ul>
     </details>
-    <button id="start" class="btn-play"><span data-ic="play" data-s="30"></span>ابدأ اللعب</button>
   </div>
 </section>
 
@@ -217,7 +236,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "74";
+  window.DIRA_BUILD = "75";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -232,6 +251,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=74"></script>
+<script type="module" src="game/main.js?v=75"></script>
 </body>
 </html>

@@ -66,7 +66,7 @@ export class Game {
     this.plots = {};
     for (const p of data.plots) {
       const inactive = !on.has(p.gov);
-      this.plots[p.id] = { ...p, price: p.price, owner: null, level: 0, inactive, buyable: p.type !== "حكومي" && !inactive };
+      this.plots[p.id] = { ...p, price: p.price, owner: null, level: 0, inactive, buyable: p.type !== "حكومي" && !p.state && !inactive };
     }
     this.ids = Object.keys(this.plots);
     this.govPlots = {};
