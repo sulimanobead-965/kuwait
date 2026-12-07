@@ -1,13 +1,13 @@
 // Building catalogue: the models players choose from when they build. All are generated in code
 // (kuwait.js: Kuwaiti villas, apartment blocks, towers and big facilities; d1..d4 are the hand-made dioramas).
-import * as THREE from "./vendor/three.module.min.js?v=81";
-import { dioramaBuilding, dioramaTile, TILE_TOP } from "./diorama.js?v=81";
-import { KW, kuwaitBuilding } from "./kuwait.js?v=81";
+import * as THREE from "./vendor/three.module.min.js?v=82";
+import { dioramaBuilding, dioramaTile, TILE_TOP } from "./diorama.js?v=82";
+import { KW, kuwaitBuilding } from "./kuwait.js?v=82";
 
 // ids: "k" + level + variant (k10 = first villa), per building level (1 houses, 2 apartment block, 3 tower, 4 big facility)
 export const CATALOG = Object.fromEntries([1, 2, 3, 4].map((l) => [l, ["d" + l, ...KW[l].map((_, i) => "k" + l + i)]]));
 export const CAT_SRC = () => "Tycoon";
-export const thumbURL = (id) => `game/assets/catalog/thumbs/${id}.jpg?v=81`;
+export const thumbURL = (id) => `game/assets/catalog/thumbs/${id}.jpg?v=82`;
 export const validModel = (id, level) => typeof id === "string" && (CATALOG[level] || []).includes(id);
 export const randomModel = (level) => { const l = CATALOG[level] || []; return l[Math.floor(Math.random() * l.length)] || null; };
 export const catalogReady = () => true;
