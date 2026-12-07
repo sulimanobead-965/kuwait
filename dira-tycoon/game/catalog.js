@@ -1,6 +1,6 @@
 // Building catalogue: the models players choose from when they build (CC0 packs, see assets/catalog/LICENSE.txt).
-import * as THREE from "./vendor/three.module.min.js?v=65";
-import { dioramaBuilding, dioramaTile, TILE_TOP } from "./diorama.js?v=65";
+import * as THREE from "./vendor/three.module.min.js?v=66";
+import { dioramaBuilding, dioramaTile, TILE_TOP } from "./diorama.js?v=66";
 
 const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => "m" + (a + i));
 // ids per building level (1 houses, 2 apartment block, 3 tower, 4 mall / big facility); d1..d4 are the hand-made dioramas
@@ -14,7 +14,7 @@ export const CAT_SRC = (id) => {
   const n = +id.slice(1); if (id[0] === "d") return "Tycoon";
   return n <= 9 ? "KayKit" : n <= 30 ? "Kenney" : n <= 51 ? "Kenney" : n <= 74 ? "Kenney" : "Quaternius";
 };
-export const thumbURL = (id) => `game/assets/catalog/thumbs/${id}.jpg?v=65`;
+export const thumbURL = (id) => `game/assets/catalog/thumbs/${id}.jpg?v=66`;
 export const validModel = (id, level) => typeof id === "string" && (CATALOG[level] || []).includes(id);
 export const randomModel = (level) => { const l = CATALOG[level] || []; return l[Math.floor(Math.random() * l.length)] || null; };
 
@@ -23,12 +23,12 @@ export const catalogReady = () => !!LIB;
 export function loadCatalog(base = "game/assets/catalog/") {
   if (loading) return loading;
   loading = (async () => {
-    const meta = await (await fetch(base + "catalog.json?v=65")).json();
-    const bin = await (await fetch(base + "catalog.bin?v=65")).arrayBuffer();
+    const meta = await (await fetch(base + "catalog.json?v=66")).json();
+    const bin = await (await fetch(base + "catalog.bin?v=66")).arrayBuffer();
     const mats = {};
     for (const [kit, file] of Object.entries(meta.kits)) {
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-      if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=65"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+      if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=66"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
       mats[kit] = m;
     }
     const lib = {};

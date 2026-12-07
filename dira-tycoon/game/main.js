@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=65";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=65";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=65";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=65";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=65";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=65";
-import { icon } from "./icons.js?v=65";
-import { hostRoom, joinRoom } from "./net.js?v=65";
+import * as THREE from "./vendor/three.module.min.js?v=66";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=66";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=66";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=66";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=66";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=66";
+import { icon } from "./icons.js?v=66";
+import { hostRoom, joinRoom } from "./net.js?v=66";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=65";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=65";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, BILL } from "./scenery.js?v=65";
+import { dioramaKuwaitTowers } from "./diorama.js?v=66";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=66";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, BILL } from "./scenery.js?v=66";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -166,13 +166,24 @@ function refreshBuilding(id) {
   }
   emblems = Object.values(buildings).filter(Boolean).map((b) => b.userData.gem);
 }
+// owner outline drawn just inside the area (past the sidewalk), so the colour never spills onto the street or the neighbour
 function plotBorder(p, color) {
-  const segs = [];
-  for (const poly of p.polys) for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; segs.push([...toWorld(a[0], a[1]), ...toWorld(b[0], b[1])]); }
+  const line = [], glow = [];
+  for (const poly of p.polys) {
+    const pts = poly.map(([x, y]) => toWorld(x, y)); let area = 0;
+    for (let i = 0; i < pts.length; i++) { const [x1, z1] = pts[i], [x2, z2] = pts[(i + 1) % pts.length]; area += x1 * z2 - x2 * z1; }
+    const sg = area > 0 ? 1 : -1;
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length], L = Math.hypot(bx - ax, bz - az); if (L < 1e-4) continue;
+      const nx = (-(bz - az) / L) * sg, nz = ((bx - ax) / L) * sg;
+      const off = (d) => [ax + nx * d, az + nz * d, bx + nx * d, bz + nz * d];
+      line.push(off(0.38)); glow.push(off(0.62));
+    }
+  }
   const g = new THREE.Group();
-  const halo = new THREE.Mesh(ribbonGeometry(segs, 0.7, TOP + 0.03), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, depthWrite: false }));
-  const line = new THREE.Mesh(ribbonGeometry(segs, 0.2, TOP + 0.04), new THREE.MeshBasicMaterial({ color }));
-  g.add(halo, line); return g;
+  const halo = new THREE.Mesh(ribbonGeometry(glow, 0.3, TOP + 0.012), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.35, depthWrite: false }));
+  const edge = new THREE.Mesh(ribbonGeometry(line, 0.18, TOP + 0.016), new THREE.MeshBasicMaterial({ color }));
+  g.add(halo, edge); return g;
 }
 // sounds for changes seen on any device (host, guest or single device)
 const seen = { owner: {}, level: {} }; let quiet = true;
@@ -189,7 +200,7 @@ function refreshOwner(id) {
   if (labels[id]) labels[id].material.opacity = p.inactive ? 0.3 : 1;
   if (p.inactive) mat.color.set("#5d6a72");
   else if (p.owner == null) mat.color.copy(govTint(p.gov));
-  else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.38).lerp(new THREE.Color("#8d949b"), p.mortgaged ? 0.6 : 0);
+  else mat.color.set("#ffffff").lerp(new THREE.Color(PLAYER_COLORS[p.owner]), 0.85).lerp(new THREE.Color("#8d949b"), p.mortgaged ? 0.6 : 0);
   if (flags[id]) { bldGroup.remove(flags[id]); flags[id] = null; }
   if (borders[id]) { bldGroup.remove(borders[id]); borders[id] = null; }
   if (p.owner != null) { borders[id] = plotBorder(p, p.mortgaged ? "#8d949b" : PLAYER_COLORS[p.owner]); bldGroup.add(borders[id]); }
@@ -1238,8 +1249,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=65")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=65")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=66")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=66")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
@@ -1277,4 +1288,4 @@ const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTime
   addEventListener("keydown", function k(e) { if (e.key === "Enter" || e.key === " ") { go(); removeEventListener("keydown", k); } });
 }
 // test hook (only with ?dbg in the URL)
-if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { scene, renderer, get game() { return game; }, showWin, showEvent, refreshBuilding, openPicker, select, refreshAll, camera, controls, get data() { return data; } };
+if (/[?&]dbg\b/.test(location.search)) window.__tycoon = { scene, renderer, refreshOwner, get game() { return game; }, showWin, showEvent, refreshBuilding, openPicker, select, refreshAll, camera, controls, get data() { return data; } };
