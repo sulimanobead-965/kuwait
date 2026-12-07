@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=57";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=57";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=57";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=57";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=57";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=57";
-import { icon } from "./icons.js?v=57";
-import { hostRoom, joinRoom } from "./net.js?v=57";
+import * as THREE from "./vendor/three.module.min.js?v=58";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=58";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=58";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=58";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=58";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=58";
+import { icon } from "./icons.js?v=58";
+import { hostRoom, joinRoom } from "./net.js?v=58";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=57";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=57";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=57";
+import { dioramaKuwaitTowers } from "./diorama.js?v=58";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=58";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=58";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -889,11 +889,13 @@ async function runAI() {
 
 // ---------------------------------------------------------------- setup
 const setupRows = $("#setup-rows");
+const NAME_TOKEN = { "أم سالم": "jadda", "أم خالد": "tajra" };
 function addRow(name, ai) {
   const i = setupRows.children.length; if (i >= 6) return;
   const row = document.createElement("div"); row.className = "srow"; row.style.setProperty("--c", PLAYER_COLORS[i]);
   const keys = Object.keys(TOKENS), used = [...setupRows.querySelectorAll(".tok")].map((s) => s.value);
-  const tk = keys.find((k) => !used.includes(k)) || keys[i % keys.length];
+  const pref = NAME_TOKEN[name];
+  const tk = (pref && !used.includes(pref) ? pref : null) || keys.find((k) => !used.includes(k)) || keys[i % keys.length];
   row.innerHTML = `<span class="tokic">${icon(tk, 40)}</span><input value="${name}" maxlength="14" aria-label="اسم اللاعب">
     <select class="tok" aria-label="القطعة">${keys.map((k) => `<option value="${k}" ${k === tk ? "selected" : ""}>${TOKENS[k]}</option>`).join("")}</select>
     <select class="typ" aria-label="نوع اللاعب"><option value="h" ${ai ? "" : "selected"}>لاعب حقيقي</option><option value="ai" ${ai ? "selected" : ""}>كمبيوتر</option></select>
@@ -1150,7 +1152,8 @@ $("#hCreate").onclick = createRoom;
 $("#hAddAI").onclick = () => {
   if (NET.seats.length >= 6) return;
   const names = ["بو فهد", "أم سالم", "التاجر", "بو ناصر", "أم خالد"], used = NET.seats.map((s) => s.name);
-  NET.seats.push({ name: names.find((n) => !used.includes(n)) || "كمبيوتر", token: freeToken(""), ai: true, remote: null }); renderSeats();
+  const nm = names.find((n) => !used.includes(n)) || "كمبيوتر", pref = NAME_TOKEN[nm];
+  NET.seats.push({ name: nm, token: pref && !NET.seats.some((s) => s.token === pref) ? pref : freeToken(""), ai: true, remote: null }); renderSeats();
 };
 // preload the picture so sharing stays inside the tap (Safari requires it)
 let shareFile = null;
@@ -1221,8 +1224,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=57")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=57")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=58")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=58")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();

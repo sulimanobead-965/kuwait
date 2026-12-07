@@ -1,11 +1,12 @@
 // قطع اللعب الكويتية: صقر، بوم (نوخذة)، محارة ولؤلؤة (غوّاص)، دلّة (قهوجي)، جمل (راعي بل)، قرقور وسمكة (حدّاق)
 // مجسّمات معدنية فضية على قاعدة بلون اللاعب — كلها مبنية بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=57";
+import * as THREE from "./vendor/three.module.min.js?v=58";
 
-let silver, pearlMat, sailMat;
+let silver, pearlMat, sailMat, goldMat;
 export function initTokenMaterials(envMap) {
   silver = new THREE.MeshStandardMaterial({ color: "#eef1f5", metalness: 0.75, roughness: 0.28, envMap, envMapIntensity: 2.2 });
   pearlMat = new THREE.MeshStandardMaterial({ color: "#fffaf0", metalness: 0.1, roughness: 0.15, envMap, envMapIntensity: 1.5 });
+  goldMat = new THREE.MeshStandardMaterial({ color: "#ffd36a", metalness: 0.85, roughness: 0.25, envMap, envMapIntensity: 2 });
   sailMat = new THREE.MeshStandardMaterial({ color: "#eef0f2", metalness: 0.6, roughness: 0.3, envMap, side: THREE.DoubleSide });
 }
 const mesh = (geo, mat = silver) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m; };
@@ -79,7 +80,55 @@ function qarqoor() {
   fish.position.set(0, 1.0, 0); fish.rotation.z = 0.2; g.add(fish);
   return g;
 }
-const BUILD = { falcon, dhow, pearl, dallah, camel, qarqoor };
+function tajra() { // gold key leaning on a rising bar chart
+  const g = new THREE.Group();
+  [0.3, 0.55, 0.85].forEach((h, k) => { const b = mesh(new THREE.BoxGeometry(0.18, h, 0.18)); b.position.set(-0.28 + k * 0.24, h / 2, -0.08); g.add(b); });
+  const key = new THREE.Group();
+  const bow = mesh(new THREE.TorusGeometry(0.16, 0.05, 10, 24), goldMat); bow.position.y = 1.02; key.add(bow);
+  const shaft = mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.78, 10), goldMat); shaft.position.y = 0.48; key.add(shaft);
+  for (const [y, w] of [[0.16, 0.18], [0.3, 0.13]]) { const t = mesh(new THREE.BoxGeometry(w, 0.07, 0.06), goldMat); t.position.set(w / 2, y, 0); key.add(t); }
+  key.position.set(0.12, 0, 0.16); key.rotation.z = -0.18; g.add(key);
+  return g;
+}
+function jadda() { // mabkhara (incense burner) with a curl of smoke
+  const g = new THREE.Group();
+  const base = mesh(new THREE.BoxGeometry(0.46, 0.12, 0.46)); base.position.y = 0.06; g.add(base);
+  g.add(mesh(lathe([[0, 0.12], [0.16, 0.12], [0.1, 0.3], [0.09, 0.5], [0.14, 0.56], [0.2, 0.62]])));
+  const bowl = mesh(lathe([[0, 0.6], [0.3, 0.62], [0.36, 0.78], [0.32, 0.84], [0.26, 0.8], [0, 0.8]])); g.add(bowl);
+  const coal = mesh(new THREE.SphereGeometry(0.12, 14, 10), new THREE.MeshStandardMaterial({ color: "#3a2a20", emissive: "#ff6a2a", emissiveIntensity: 0.6, roughness: 0.8 })); coal.position.y = 0.84; coal.scale.y = 0.6; g.add(coal);
+  const smoke = new THREE.MeshStandardMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, roughness: 1 });
+  [[0, 1.02, 0.1], [0.08, 1.2, 0.08], [-0.02, 1.38, 0.065], [0.06, 1.52, 0.05]].forEach(([x, y, r]) => { const p = mesh(new THREE.SphereGeometry(r, 12, 8), smoke); p.position.set(x, y, 0); p.castShadow = false; g.add(p); });
+  return g;
+}
+function sadu() { // a small Al Sadu loom with a patterned weave
+  const g = new THREE.Group();
+  for (const x of [-0.36, 0.36]) { const p = mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.1, 8)); p.position.set(x, 0.55, 0); g.add(p); }
+  const bar = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.86, 8)); bar.rotation.z = Math.PI / 2; bar.position.y = 1.08; g.add(bar);
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.86), new THREE.MeshStandardMaterial({ map: saduTex(), roughness: 0.9, side: THREE.DoubleSide }));
+  cloth.position.set(0, 0.62, 0); cloth.castShadow = true; g.add(cloth);
+  return g;
+}
+let _sadu;
+function saduTex() {
+  if (_sadu) return _sadu;
+  const c = document.createElement("canvas"); c.width = 64; c.height = 96; const x = c.getContext("2d");
+  const rows = ["#b3202a", "#1b1b1b", "#f3ead8", "#b3202a", "#1b1b1b", "#f3ead8"];
+  rows.forEach((col, i) => { x.fillStyle = col; x.fillRect(0, i * 16, 64, 16); });
+  x.fillStyle = "#f3ead8"; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(8 + k * 16, 24); x.lineTo(16 + k * 16, 16); x.lineTo(24 + k * 16, 24); x.lineTo(16 + k * 16, 32); x.fill(); }
+  x.fillStyle = "#b3202a"; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(8 + k * 16, 72); x.lineTo(16 + k * 16, 64); x.lineTo(24 + k * 16, 72); x.lineTo(16 + k * 16, 80); x.fill(); }
+  _sadu = new THREE.CanvasTexture(c); _sadu.colorSpace = THREE.SRGBColorSpace; return _sadu;
+}
+function muhandisa() { // safety helmet on top of a mini skyscraper
+  const g = new THREE.Group();
+  g.add(mesh(lathe([[0, 0], [0.24, 0], [0.22, 0.5], [0.16, 0.8], [0.1, 0.95], [0, 0.98]], 6)));
+  const roll = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 12), new THREE.MeshStandardMaterial({ color: "#e9f0ff", roughness: 0.6 })); roll.rotation.z = Math.PI / 2; roll.position.set(0, 0.1, 0.3); g.add(roll);
+  const helm = new THREE.MeshStandardMaterial({ color: "#ffcc1a", metalness: 0.2, roughness: 0.35, envMap: silver.envMap });
+  const dome = mesh(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), helm); dome.position.y = 1.0; g.add(dome);
+  const brim = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.035, 24), helm); brim.position.y = 1.0; brim.scale.z = 0.85; g.add(brim);
+  const ridge = mesh(new THREE.BoxGeometry(0.06, 0.08, 0.5), helm); ridge.position.y = 1.25; g.add(ridge);
+  return g;
+}
+const BUILD = { falcon, dhow, pearl, dallah, camel, qarqoor, tajra, jadda, sadu, muhandisa };
 
 // A complete piece: coloured base + silver figure; ~1.6 units tall.
 export function makeToken(kind, color) {

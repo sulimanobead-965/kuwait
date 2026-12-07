@@ -12,6 +12,7 @@ export const CFG = { startCash: 1500, rounds: 20, reserveAI: 120, cardChance: 0.
 // Kuwaiti playing pieces
 export const TOKENS = {
   falcon: "الصقّار", dhow: "النوخذة", pearl: "الغوّاص", dallah: "القهوجي", camel: "راعي البل", qarqoor: "الحدّاق",
+  tajra: "التاجرة", jadda: "الجدّة", sadu: "صاحبة السدو", muhandisa: "المهندسة",
 };
 // diwaniya cards (drawn on some landings)
 export const CARDS = [
