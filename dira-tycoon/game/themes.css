@@ -594,3 +594,10 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 #tour .tr-dots{margin-top:10px}
 #tour .tr-foot{margin-top:10px;gap:10px}
 #tour .tr-skip2{border:0;background:none;padding:8px 4px;font:800 14px Tajawal,sans-serif;color:rgba(255,255,255,.75);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+/* card examples in the tutorial's "your cards" step: a small fanned hand */
+#tour .tr-cards{display:flex;justify-content:center;gap:10px;margin:12px 0 4px}
+#tour .tr-cards figure{margin:0;width:31%;max-width:96px;text-align:center}
+#tour .tr-cards img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;border:2px solid rgba(255,211,90,.85);box-shadow:0 6px 14px rgba(0,0,0,.45)}
+#tour .tr-cards figure:nth-child(1){transform:rotate(7deg) translateY(6px)}
+#tour .tr-cards figure:nth-child(3){transform:rotate(-7deg) translateY(6px)}
+#tour .tr-cards figcaption{font:800 12px Tajawal,sans-serif;color:#ffe9a8;margin-top:5px;white-space:nowrap}

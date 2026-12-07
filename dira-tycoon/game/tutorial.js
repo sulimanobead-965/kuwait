@@ -6,7 +6,7 @@ const STEPS = [
   { at: null, title: "هلا والله! 👋", text: "أنا النوخذة، بعلمك اللعبة في ثواني.<br>هدفك: تجمع أكبر ثروة قبل ما تخلص الجولات." },
   { at: "#roll", title: "زر اللعب", text: "اضغط ▶ وتطلع لك 3 بطاقات، اختر وحدة منها وتنقلك لمنطقة جديدة." },
   { at: "map", title: "المنطقة", text: "إذا المنطقة فاضية تقدر تشتريها أو تطرحها للمزاد. وكل ما بنيت عليها زاد دخلك كل جولة." },
-  { at: "#cardsbtn", title: "بطاقاتك", text: "بطاقات مثل الإيجار والمضاعفة، استخدمها في دورك عشان تكسب أكثر." },
+  { at: "#cardsbtn", title: "بطاقاتك", cards: [["rent", "الإيجار"], ["double", "المضاعفة"], ["sly", "الصفقة"]], text: "استخدم بطاقاتك في دورك عشان تكسب أكثر." },
   { at: "#endturn", end: true, title: "إنهاء الدور", text: "خلصت؟ اضغط ⏭ عشان تنهي دورك.<br>الحلقة حوله تعد 30 ثانية، وبعدها ينتهي دورك تلقائياً." },
   { at: "#players", title: "اللاعبين", text: "هنا رصيد كل لاعب. بعد آخر جولة يفوز صاحب أكبر ثروة." },
   { at: "#home", title: "وين قطعتي؟", text: "إذا ضعت في الخريطة، هذا الزر يرجعك لمكان قطعتك." },
@@ -20,7 +20,7 @@ export function startTour() {
   if (document.getElementById("tour")) return;
   const root = document.createElement("div"); root.id = "tour";
   root.innerHTML = `<div class="tr-hole"></div><div class="tr-ring"></div>
-    <div class="tr-card"><img class="tr-guide" src="${GUIDE}" alt=""><div class="tr-body"><b class="tr-title"></b><p class="tr-text"></p>
+    <div class="tr-card"><img class="tr-guide" src="${GUIDE}" alt=""><div class="tr-body"><b class="tr-title"></b><div class="tr-cards"></div><p class="tr-text"></p>
     <div class="tr-dots">${STEPS.map(() => "<i></i>").join("")}</div><div class="tr-foot"><button type="button" class="tr-next"></button><button type="button" class="tr-skip2">تخطي الشرح</button></div></div></div>
     <button type="button" class="tr-skip">تخطي ✕</button>`;
   document.body.appendChild(root);
@@ -44,6 +44,8 @@ export function startTour() {
     const s = STEPS[i]; swapEnd(!!s.end); const r = rectOf(s);
     root.querySelector(".tr-title").textContent = s.title;
     root.querySelector(".tr-text").innerHTML = s.text;
+    const cards = root.querySelector(".tr-cards"); cards.hidden = !s.cards;
+    cards.innerHTML = s.cards ? s.cards.map(([k, n]) => `<figure><img src="game/assets/cards/${k}.jpg" alt=""><figcaption>${n}</figcaption></figure>`).join("") : "";
     root.querySelector(".tr-next").textContent = i === STEPS.length - 1 ? "ابدأ" : "التالي";
     root.querySelector(".tr-skip2").hidden = i === STEPS.length - 1;
     root.querySelectorAll(".tr-dots i").forEach((d, k) => d.classList.toggle("on", k === i));

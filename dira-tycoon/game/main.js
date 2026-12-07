@@ -1,18 +1,18 @@
-import * as THREE from "./vendor/three.module.min.js?v=82";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=82";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=82";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=82";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=82";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=82";
-import { icon } from "./icons.js?v=82";
-import { hostRoom, joinRoom } from "./net.js?v=82";
+import * as THREE from "./vendor/three.module.min.js?v=83";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=83";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=83";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=83";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=83";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=83";
+import { icon } from "./icons.js?v=83";
+import { hostRoom, joinRoom } from "./net.js?v=83";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=82";
-import { landmarkIcon } from "./landmarks.js?v=82";
-import { startTour, tourSeen } from "./tutorial.js?v=82";
-import { CATALOG, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=82";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=82";
+import { dioramaKuwaitTowers } from "./diorama.js?v=83";
+import { landmarkIcon } from "./landmarks.js?v=83";
+import { startTour, tourSeen } from "./tutorial.js?v=83";
+import { CATALOG, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=83";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=83";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -422,7 +422,7 @@ function renderPanel() {
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div>${watch ? "" : `<button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button>`}</div>
-    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark || p.art ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg?v=82" alt="${p.landmark || p.name}" onerror="this.remove()">` : ""}
+    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark || p.art ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg?v=83" alt="${p.landmark || p.name}" onerror="this.remove()">` : ""}
     <dl>
       <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
       <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
@@ -1307,8 +1307,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=82")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=82")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=83")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=83")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
