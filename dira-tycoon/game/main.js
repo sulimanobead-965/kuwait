@@ -1,17 +1,17 @@
-import * as THREE from "./vendor/three.module.min.js?v=75";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=75";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=75";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=75";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=75";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=75";
-import { icon } from "./icons.js?v=75";
-import { hostRoom, joinRoom } from "./net.js?v=75";
+import * as THREE from "./vendor/three.module.min.js?v=76";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=76";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=76";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=76";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=76";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=76";
+import { icon } from "./icons.js?v=76";
+import { hostRoom, joinRoom } from "./net.js?v=76";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=75";
-import { landmarkIcon } from "./landmarks.js?v=75";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=75";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=75";
+import { dioramaKuwaitTowers } from "./diorama.js?v=76";
+import { landmarkIcon } from "./landmarks.js?v=76";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=76";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=76";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -112,7 +112,7 @@ function makeLabel(text) {
   ctx.fillStyle = "rgba(255,255,255,0.88)"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(2, 6, w - 4, 52, 26); else ctx.rect(2, 6, w - 4, 52); ctx.fill();
   ctx.fillStyle = "#2b2620"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, w / 2, 34);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
   s.userData.aspect = w / 64; s.renderOrder = 10;
   return s;
 }
@@ -419,7 +419,7 @@ function renderPanel() {
   }
   el.innerHTML = `
     <div class="head">${icon(p.level > 0 ? "city" : "house", 34)}<div class="nm">${p.name}</div>${watch ? "" : `<button class="x" data-act="close" aria-label="إغلاق">${icon("close", 18)}</button>`}</div>
-    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark || p.art ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg?v=75" alt="${p.landmark || p.name}" onerror="this.remove()">` : ""}
+    <div class="tags"><span style="background:${GOV[p.gov].color}">${GOV[p.gov].name}</span><span>${p.type}</span>${p.landmark ? `<span>⭐ ${p.landmark}</span>` : ""}</div>${p.landmark || p.art ? `<img class="lmart" src="game/assets/landmarks/${p.id}.jpg?v=76" alt="${p.landmark || p.name}" onerror="this.remove()">` : ""}
     <dl>
       <dt>${icon("user", 20)}المالك</dt><dd>${p.owner != null ? `<i class="dot" style="background:${PLAYER_COLORS[p.owner]}"></i>` : ""}${owner}</dd>
       <dt>${icon("coin", 20)}السعر</dt><dd><span class="num">${fmt(p.price)}</span> ألف د.ك</dd>
@@ -1213,7 +1213,7 @@ function setMode(m) {
   $("#m-local").hidden = m !== "local"; $("#m-host").hidden = m !== "host"; $("#m-join").hidden = m !== "join";
   $("#start").hidden = m === "join"; $("#rounds").closest("label").hidden = m === "join";
   $("#start").disabled = m === "host" ? !(NET && NET.seats && NET.seats.length >= 2) : !setup.opp.length;
-  document.querySelector(".alt-row").hidden = m !== "local";
+  document.querySelectorAll(".foot-row [data-go]").forEach((b) => b.hidden = m !== "local");
 }
 renderSetup();
 document.querySelectorAll(".tabs button").forEach((b) => b.onclick = () => { if (!b.disabled) setMode(b.dataset.mode); });
@@ -1262,7 +1262,7 @@ function loop(now) {
     if (show) { const h = Math.max(0.55, d * 0.019); s.scale.set(h * s.userData.aspect, h, 1); s.position.y = 1.2 + h * 0.6; }
   }
   bldGroup.traverse((o) => { if (o.userData.spin === "z") o.rotation.z = now / 500; else if (o.userData.spin) o.rotation.y = now / 700; });
-  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = (t.userData.pinY || 2.5) + Math.sin(now / 350 + i) * 0.2; if (t.userData.face) t.userData.face.rotation.y = Math.atan2(camera.position.x - t.position.x, camera.position.z - t.position.z) - t.rotation.y; t.userData.pin.rotation.y = now / 600; });
+  tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = (t.userData.pinY || 2.5) + Math.sin(now / 350 + i) * 0.2; if (t.userData.face) { const f = t.userData.face, dx = camera.position.x - t.position.x, dz = camera.position.z - t.position.z; f.rotation.y = Math.atan2(dx, dz) - t.rotation.y; if (t.userData.lean) f.rotation.x = -Math.min(0.85, Math.max(0, Math.atan2(camera.position.y - t.position.y, Math.hypot(dx, dz)) * 0.8 - 0.1)); } t.userData.pin.rotation.y = now / 600; });
   { const tx = sun.shadow.camera.right * 2 / sun.shadow.mapSize.x, sx = Math.round(controls.target.x / tx) * tx, sz = Math.round(controls.target.z / tx) * tx;   // snap to shadow texels: no shimmering edges
     sun.target.position.set(sx, controls.target.y, sz); sun.position.copy(sun.target.position).add(SUN_OFF); sun.target.updateMatrixWorld(); }
   const sh = Math.min(150, Math.max(30, dist * 0.55)); const sc = sun.shadow.camera;
@@ -1294,8 +1294,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=75")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=75")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=76")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=76")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();

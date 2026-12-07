@@ -1,9 +1,11 @@
 // قطع اللعب الكويتية: صقر، بوم (نوخذة)، محارة ولؤلؤة (غوّاص)، دلّة (قهوجي)، جمل (راعي بل)، قرقور وسمكة (حدّاق)
 // مجسّمات معدنية فضية على قاعدة بلون اللاعب — كلها مبنية بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=75";
+import * as THREE from "./vendor/three.module.min.js?v=76";
+import { figure, hasFigure, initFigureEnv } from "./figures.js?v=76";
 
 let silver, pearlMat, sailMat, goldMat;
 export function initTokenMaterials(envMap) {
+  initFigureEnv(envMap);
   silver = new THREE.MeshStandardMaterial({ color: "#eef1f5", metalness: 0.75, roughness: 0.28, envMap, envMapIntensity: 2.2 });
   pearlMat = new THREE.MeshStandardMaterial({ color: "#fffaf0", metalness: 0.1, roughness: 0.15, envMap, envMapIntensity: 1.5 });
   goldMat = new THREE.MeshStandardMaterial({ color: "#ffd36a", metalness: 0.85, roughness: 0.25, envMap, envMapIntensity: 2 });
@@ -130,33 +132,16 @@ function muhandisa() { // safety helmet on top of a mini skyscraper
 }
 const BUILD = { falcon, dhow, pearl, dallah, camel, qarqoor, tajra, jadda, sadu, muhandisa };
 
-// a player's character: their round portrait badge standing on a short silver post (turned to face the camera every frame)
-const texCache = {};
-function character(kind, color) {
-  const g = new THREE.Group();
-  const post = mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.42, 12)); post.position.y = 0.21; g.add(post);
-  const tex = texCache[kind] || (texCache[kind] = new THREE.TextureLoader().load(`game/assets/chars/${kind}.jpg`));
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const face = new THREE.Group(); face.position.y = 0.42 + 0.78; g.add(face); g.userData.face = face;
-  const R = 0.7;
-  const pic = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); face.add(pic);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R + 0.03, 0.07, 10, 48), new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.35, emissive: color, emissiveIntensity: 0.25 })); face.add(rim);
-  const rim2 = new THREE.Mesh(new THREE.TorusGeometry(R + 0.12, 0.025, 8, 48), goldMat.clone()); face.add(rim2);
-  // drawn above the area-name labels (renderOrder 10) so the piece is never hidden
-  rim2.renderOrder = 20; rim.renderOrder = 21; pic.renderOrder = 22;
-  for (const m of [pic, rim, rim2]) { m.material.depthTest = false; m.material.transparent = true; }
-  return g;
-}
-
 // A complete piece: coloured base + silver figure; ~1.6 units tall.
 export function makeToken(kind, color) {
   const g = new THREE.Group();
   const baseMat = new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.35, emissive: color, emissiveIntensity: 0.15 });
   const base = mesh(new THREE.CylinderGeometry(0.5, 0.56, 0.14, 32), baseMat); base.position.y = 0.07; g.add(base);
   const rim = mesh(new THREE.TorusGeometry(0.5, 0.035, 8, 32), silver); rim.rotation.x = Math.PI / 2; rim.position.y = 0.14; g.add(rim);
-  const isChar = kind in BUILD;
-  const fig = isChar ? character(kind, color) : falcon(); fig.position.y = 0.14; g.add(fig);
-  if (isChar) { g.userData.face = fig.userData.face; g.userData.pinY = 3; }
+  // the character as a 3D toy figure, turned to face the camera every frame
+  const fig = hasFigure(kind) ? figure(kind) : (BUILD[kind] || falcon)(); fig.position.y = 0.14; fig.scale.multiplyScalar(1.65); g.add(fig);
+  if (hasFigure(kind)) { fig.rotation.order = "YXZ"; g.userData.lean = true; }   // leans toward the (high) camera so the face reads
+  g.userData.face = fig; g.userData.pinY = 3.4;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 0.9, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring); g.userData.ring = ring;
   const pin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 4), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.4 }));
