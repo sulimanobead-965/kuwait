@@ -1,7 +1,7 @@
 // Player buildings and landmarks as small isometric "diorama" models: cream walls, teal glass,
 // wooden pergolas, palms and planters on a paved tile. Each model is merged into one mesh per material.
-import * as THREE from "./vendor/three.module.min.js?v=71";
-import { MAT } from "./scenery.js?v=71";
+import * as THREE from "./vendor/three.module.min.js?v=72";
+import { MAT } from "./scenery.js?v=72";
 
 const BASE = 0.12;                  // height of the paved tile; buildings stand on it
 let M = null;
@@ -336,7 +336,7 @@ export function dioramaKuwaitTowers() {
 // paved tile with a few planters, used under catalogue models
 export function dioramaTile(color) {
   mats(); const k = new Kit(); k.extra.accent = new THREE.MeshStandardMaterial({ color, roughness: 0.55 });
-  tile(k); planter(k, -0.95, 1.05, 0.4); planter(k, 0.95, 1.05, 0.4);
+  tile(k);
   k.box(2.5, 0.02, 0.08, k.extra.accent, 0, BASE - 0.02, 1.25);
   return k.build();
 }

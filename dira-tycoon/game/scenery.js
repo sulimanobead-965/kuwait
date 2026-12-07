@@ -1,5 +1,6 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=71";
+import * as THREE from "./vendor/three.module.min.js?v=72";
+import { KW as KWB, bakeKuwait } from "./kuwait.js?v=72";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +91,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=71")).json();
-  const bin = await fetchBytes(base + "models.bin?v=71", onProgress);
+  const meta = await (await fetch(base + "models.json?v=72")).json();
+  const bin = await fetchBytes(base + "models.bin?v=72", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=71"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=72"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -111,6 +112,15 @@ export async function loadModels(base, onProgress = () => {}) {
   LIB = lib;
   return lib;
 }
+// Kuwaiti buildings (kuwait.js) baked once for instancing: villas, apartment blocks and towers
+let KLIB = null;
+function kuwaitLib() {
+  if (KLIB) return KLIB;
+  KLIB = {};
+  for (const l of [1, 2, 3]) KWB[l].forEach((_, i) => { KLIB["kw" + l + i] = bakeKuwait(l, i, true); });
+  return KLIB;
+}
+const KSET = (l, only) => (only || KWB[l].map((_, i) => i)).map((i) => "kw" + l + i);
 const names = (prefix, letters) => letters.split("").map((c) => prefix + c);
 const SETS = {
   apt: names("building-", "abcdefghijklmn"),
@@ -473,12 +483,12 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   // rooftop details: AC units and water tanks on homes, crowns / setbacks / antennas on towers
   Object.assign(I, { ac: [], roofTank: [], crown: [], antenna: [], towerUp: [], glassUp: [] });
   const off = (a, ox, oz) => { const c = Math.cos(a[5]), s2 = Math.sin(a[5]); return [a[0] + ox * c + oz * s2, a[1] - ox * s2 + oz * c]; };
-  for (const a of LIB ? I.villa : [...I.villa, ...I.apt]) {
+  for (const a of []) {
     const top = TOP + a[3];
     if (R() < 0.7) { const [x, z] = off(a, a[2] * 0.22, a[4] * 0.2); I.ac.push([x, z, 0.12, 0.08, 0.12, a[5], top, a[7]]); }
     if (R() < 0.6) { const [x, z] = off(a, -a[2] * 0.25, -a[4] * 0.18); I.roofTank.push([x, z, 0.06, 0.12, 0.06, 0, top, a[7]]); }
   }
-  if (!LIB) for (const [list, up] of [[I.tower, I.towerUp], [I.glass, I.glassUp]]) for (const a of list) {
+  for (const [list, up] of []) for (const a of list) {
     let top = TOP + a[3];
     if (R() < 0.4) { const h = a[3] * 0.35; up.push([a[0], a[1], a[2] * 0.68, h, a[4] * 0.68, a[5], top, a[7]]); top += h; }
     I.crown.push([a[0], a[1], a[2] * 0.5, 0.18, a[4] * 0.5, a[5], top, a[7]]);
@@ -495,37 +505,41 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   };
   const unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
   const tint = (cols) => { const r = rng(5); const c = new THREE.Color(); return () => c.set(cols[Math.floor(r() * cols.length)]); };
-  inst(unitBox, [MAT.villaWall, MAT.villaWall, MAT.villaRoof, MAT.villaRoof, MAT.villaWall, MAT.villaWall], I.villa, TOP, true, tint(["#ffffff", "#fff6e6", "#f6ead2", "#fdf1dc"]));
+
   // Kenney models: one InstancedMesh per model variant, scaled to the slot's footprint or height
   const instModels = (set, list, mode, mul = 1, shadow = true) => {
     const groups = new Map(); const r = rng(list.length * 13 + set.length);
     for (const a of list) { const n = set[Math.floor(r() * set.length)]; if (!groups.has(n)) groups.set(n, []); groups.get(n).push(a); }
     for (const [n, items] of groups) {
-      const md = LIB[n]; if (!md) continue;
+      const md = (KLIB && KLIB[n]) || (LIB && LIB[n]); if (!md) continue;
       const foot = Math.max(md.size[0], md.size[2]);
-      const m = new THREE.InstancedMesh(md.geo, md.mat, items.length);
-      items.forEach((a, i) => {
-        const s = (mode === "height" ? Math.min(a[3] / md.size[1], (a[2] * 1.15) / foot) : a[2] / foot) * mul;
-        e.set(0, a[5], 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(a[0], a[6] ?? TOP, a[1]), q, sc.set(s, s, s)));
-        reg(a[7], m, i);
-      });
-      m.castShadow = shadow; m.receiveShadow = true; root.add(m);
+      for (const part of md.parts || [md]) {
+        const m = new THREE.InstancedMesh(part.geo, part.mat, items.length);
+        items.forEach((a, i) => {
+          const s = (mode === "height" ? Math.min(a[3] / md.size[1], (a[2] * 1.15) / foot) : a[2] / foot) * mul;
+          e.set(0, a[5], 0); q.setFromEuler(e); m.setMatrixAt(i, m4.compose(ps.set(a[0], a[6] ?? TOP, a[1]), q, sc.set(s, s, s)));
+          reg(a[7], m, i);
+        });
+        m.castShadow = shadow; m.receiveShadow = true; root.add(m);
+      }
     }
   };
+  kuwaitLib();
+  {
+    const mobile = density < 1;
+    instModels(mobile ? KSET(1, [0, 2, 4, 5, 7]) : KSET(1), I.villa, "foot", 1.05, !mobile);
+    instModels(KSET(2), I.apt, "foot", 1, !mobile);
+    instModels(KSET(3, [2, 3, 5]), I.tower, "height", 0.85);
+    instModels(KSET(3, [0, 1, 4]), I.glass, "height", 0.9);
+  }
   if (LIB) {
     const mobile = density < 1;
-    instModels(mobile ? SETS.aptLow : SETS.apt, I.apt, "foot", 1, !mobile);
-    instModels(SETS.tower, I.tower, "height", 0.85);
-    instModels(SETS.glass, I.glass, "height", 0.9);
     instModels(mobile ? SETS.wareLow : SETS.ware, I.ware, "foot", 1, !mobile);
     instModels(SETS.tank, I.tank, "foot", 1);
     instModels(SETS.container, I.container, "foot", 1, false);
     const SR = rng(17), rocks = I.shrub.filter(() => SR() >= 0.55);   // trees, plants and farm patches removed; only scattered rocks remain
     instModels(SETS.shrub.filter((n) => n.startsWith("rock")), rocks, "foot", 0.9, false);
   } else {
-    inst(unitBox, [MAT.aptWall, MAT.aptWall, MAT.aptRoof, MAT.aptRoof, MAT.aptWall, MAT.aptWall], I.apt, TOP, true, tint(["#ffffff", "#f8eedd", "#efe4cf"]));
-    inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.tower);
-    inst(unitBox, [MAT.glass, MAT.glass, MAT.roofTop, MAT.roofTop, MAT.glass, MAT.glass], I.glass);
     inst(unitBox, MAT.warehouse, I.ware);
   }
   inst(unitBox, [MAT.towerWall, MAT.towerWall, MAT.roofTop, MAT.roofTop, MAT.towerWall, MAT.towerWall], I.towerUp);
