@@ -1,16 +1,17 @@
-import * as THREE from "./vendor/three.module.min.js?v=69";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=69";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=69";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=69";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=69";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=69";
-import { icon } from "./icons.js?v=69";
-import { hostRoom, joinRoom } from "./net.js?v=69";
+import * as THREE from "./vendor/three.module.min.js?v=70";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=70";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=70";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=70";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=70";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=70";
+import { icon } from "./icons.js?v=70";
+import { hostRoom, joinRoom } from "./net.js?v=70";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=69";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=69";
-import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, BILL } from "./scenery.js?v=69";
+import { dioramaKuwaitTowers } from "./diorama.js?v=70";
+import { landmarkIcon } from "./landmarks.js?v=70";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=70";
+import { TOP, initMaterials, Mask, groundTexture, realSandTexture, skyTexture, buildScenery, kuwaitTowers, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot, edgeDist, BILL } from "./scenery.js?v=70";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -119,21 +120,43 @@ function makeLabel(text) {
 // ---------------------------------------------------------------- models
 const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
 function box(w, h, d, mat) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; return m; }
-function marker() {
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 0.2, 16), M("#c9a44c", { metalness: 0.6, roughness: 0.3 }));
-  base.position.y = 0.1; g.add(base);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.3), M("#ffd166", { emissive: "#7a5200", metalness: 0.5 }));
-  star.position.y = 0.9; star.userData.spin = true; g.add(star);
-  return g;
+// a spot inside the area, clear of the border roads, the building lot and the name label
+function landmarkSpot(p) {
+  const pts = p.polys.flat(), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), n = 36;
+  const [lx, ly] = lotSpot(p.polys), lotR = Math.min(p.fit, 2.4) / S, R = 8;   // icon radius ~0.8 world units at scale 1
+  const tx = p.anchor[0], ty = p.anchor[1] + 6;                        // just in front of (below) the name label
+  const cand = [];
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+    const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * j / n;
+    if (!pointIn(p.polys, x, y)) continue;
+    const e = edgeDist(p.polys, x, y) - 3.5, room = Math.min(e, Math.hypot(x - lx, y - ly) - lotR);
+    if (e > 0) cand.push([x, y, room, Math.hypot(x - tx, y - ty), e]);
+  }
+  // prefer clear of the building lot; tiny areas fall back to just clear of the roads
+  for (const [sc, k] of [[1.8, 2], [1.5, 2], [1.2, 2], [1, 2], [0.75, 2], [0.55, 2], [0.4, 2], [0.5, 4], [0.4, 4]]) {
+    const ok = cand.filter((c) => c[k] >= R * sc); if (!ok.length) continue;
+    const c = ok.reduce((m, c) => (c[3] < m[3] ? c : m));
+    const [wx, wz] = toWorld(c[0], c[1]);
+    return { pos: new THREE.Vector3(wx, TOP, wz), scale: sc };
+  }
+  return null;
+}
+function pointIn(polys, x, y) {
+  let c = false;
+  for (const poly of polys) for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [ax, ay] = poly[j], [bx, by] = poly[i];
+    if ((ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) c = !c;
+  }
+  return c;
 }
 function addLandmarks() {
   for (const p of data.plots) {
     if (!p.landmark || p.id === "C02") continue;   // Liberation Tower model removed (the area keeps its landmark info)
-    const o = p.id === "C01" ? dioramaKuwaitTowers() : marker();
-    o.position.copy(p.world);
-    if (p.id === "C01") { o.scale.setScalar(Math.min(0.85, Math.max(0.55, p.fit / 1.05))); o.position.copy(p.lot); }
-    else o.position.x += 0.9;
+    if (p.id === "C01") { const o = dioramaKuwaitTowers(); o.scale.setScalar(Math.min(0.85, Math.max(0.55, p.fit / 1.05))); o.position.copy(p.lot); bldGroup.add(o); continue; }
+    const o = landmarkIcon(p.id), at = o && landmarkSpot(p); if (!at) continue;
+    o.position.copy(at.pos); o.scale.setScalar(at.scale); o.rotation.y = 0.5; o.name = "lm_" + p.id;
+    o.traverse((m) => { m.matrixAutoUpdate = !!m.userData.spin; if (!m.userData.spin) m.updateMatrix(); });
     bldGroup.add(o);
   }
 }
@@ -1216,7 +1239,7 @@ function loop(now) {
     s.visible = show;
     if (show) { const h = Math.max(0.55, d * 0.019); s.scale.set(h * s.userData.aspect, h, 1); s.position.y = 1.2 + h * 0.6; }
   }
-  bldGroup.traverse((o) => { if (o.userData.spin) o.rotation.y = now / 700; });
+  bldGroup.traverse((o) => { if (o.userData.spin === "z") o.rotation.z = now / 500; else if (o.userData.spin) o.rotation.y = now / 700; });
   tokens.forEach((t, i) => { if (game && i === game.turn) t.userData.ring.rotation.z = now / 500; t.userData.pin.position.y = 2.5 + Math.sin(now / 350 + i) * 0.2; t.userData.pin.rotation.y = now / 600; });
   { const tx = sun.shadow.camera.right * 2 / sun.shadow.mapSize.x, sx = Math.round(controls.target.x / tx) * tx, sz = Math.round(controls.target.z / tx) * tx;   // snap to shadow texels: no shimmering edges
     sun.target.position.set(sx, controls.target.y, sz); sun.position.copy(sun.target.position).add(SUN_OFF); sun.target.updateMatrixWorld(); }
@@ -1249,8 +1272,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=69")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=69")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=70")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=70")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
