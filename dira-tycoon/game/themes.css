@@ -364,3 +364,15 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 @media (prefers-reduced-motion:reduce){#win .conf{display:none}#win .wav,#win .wav .crown,#evbox.go .evc{animation:none}}
 .t-glass #win li .ic{width:30px!important;height:30px!important;margin:0;flex:none}
 #win li{gap:6px}
+/* play button: red with gold rim (build 59) */
+.btn-round{width:80px;height:80px;margin-top:-32px;color:#fff;font-size:22px;text-shadow:0 2px 0 #6b0a0f;
+  background:radial-gradient(circle at 50% 30%,#ff6b6b 0,#e5252b 50%,#a5121a 100%);
+  box-shadow:0 0 0 5px #e8b53a,0 0 0 8px #fff3c4,0 0 0 10px #b9862a,0 6px 0 10px #8a5f17,0 14px 24px 8px rgba(0,0,0,.35);animation:goldPulse 2s ease-in-out infinite}
+.btn-round::before{inset:6px 14px auto;height:34%;opacity:.4}
+.btn-round:active:not(:disabled){transform:translateY(4px);box-shadow:0 0 0 5px #e8b53a,0 0 0 8px #fff3c4,0 0 0 10px #b9862a,0 2px 0 10px #8a5f17,0 6px 12px 8px rgba(0,0,0,.3)}
+@keyframes goldPulse{50%{filter:brightness(1.12)}}
+@media (max-width:640px){.btn-round{width:74px;height:74px;font-size:21px;margin:-28px 8px 0}}
+#ap .av{display:inline-flex;flex:none;border-radius:50%;margin-block:-14px;box-shadow:0 0 0 4px #e8b53a,0 0 0 7px #fff3c4,0 0 0 8px #b9862a,0 6px 14px rgba(0,0,0,.35)}
+#ap .av .ic{width:58px!important;height:58px!important;border-radius:50%}
+@media (max-width:640px){#ap .av .ic{width:54px!important;height:54px!important}}
+@media (min-width:641px){.turn{flex-direction:row;align-items:center;gap:12px}#ap{order:-1}}

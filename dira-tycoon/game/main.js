@@ -1,16 +1,16 @@
-import * as THREE from "./vendor/three.module.min.js?v=58";
-import { OrbitControls } from "./vendor/OrbitControls.js?v=58";
-import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=58";
-import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=58";
-import { makeToken, initTokenMaterials } from "./tokens.js?v=58";
-import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=58";
-import { icon } from "./icons.js?v=58";
-import { hostRoom, joinRoom } from "./net.js?v=58";
+import * as THREE from "./vendor/three.module.min.js?v=59";
+import { OrbitControls } from "./vendor/OrbitControls.js?v=59";
+import { Game, GOV, LEVELS, CFG, TOKENS, RULES, DEALS } from "./logic.js?v=59";
+import { sfx, setMusic, setSfx, audio, unlockAudio } from "./sound.js?v=59";
+import { makeToken, initTokenMaterials } from "./tokens.js?v=59";
+import { RoomEnvironment } from "./vendor/RoomEnvironment.js?v=59";
+import { icon } from "./icons.js?v=59";
+import { hostRoom, joinRoom } from "./net.js?v=59";
 // theme class is set in index.html before this module runs (glass by default)
 document.querySelectorAll("[data-ic]").forEach((el) => { el.outerHTML = icon(el.dataset.ic, +(el.dataset.s || 32)); });
-import { dioramaKuwaitTowers } from "./diorama.js?v=58";
-import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=58";
-import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=58";
+import { dioramaKuwaitTowers } from "./diorama.js?v=59";
+import { CATALOG, CAT_SRC, thumbURL, validModel, randomModel, loadCatalog, catalogBuilding } from "./catalog.js?v=59";
+import { TOP, initMaterials, Mask, groundTexture, sandTexture, skyTexture, buildScenery, kuwaitTowers, liberationTower, playerBuilding, flag, makeBoats, applyWater, makeMarinas, loadModels, setPlotScenery, ribbonGeometry, lotSpot } from "./scenery.js?v=59";
 
 const $ = (s) => document.querySelector(s);
 const PLAYER_COLORS = ["#e63946", "#1d8cf8", "#f4a100", "#2ec4b6", "#9b5de5", "#ff6fb5"];
@@ -324,7 +324,7 @@ function renderHUD() {
   }).join("");
   if (pcard.open) renderPlayerCard(pcard.i);
   const pl = game.cur();
-  $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `${icon(pl.token, 24)}<span>${TOKENS[pl.token] || ""}</span>`;
+  $("#ap").innerHTML = lastRoll && lastRoll.p === pl.idx ? `${icon("pin", 22)}<span>${game.P(lastRoll.target).name}</span>` : `<i class="av">${icon(pl.token, 64)}</i><span>${TOKENS[pl.token] || ""}</span>`;
   $("#turnname").textContent = pl.name; $("#turnname").style.color = PLAYER_COLORS[pl.idx];
   const L = game.rules.actionLimit;
   if (L && isHuman() && pl.rolled) $("#ap").innerHTML += `<span class="acts" title="الأفعال المتبقية">⚡ ${game.actsLeft()}/${L}</span>`;
@@ -1224,8 +1224,8 @@ const progress = (p) => window.diraProgress && window.diraProgress(p);
 const nextFrame = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 60); });
 (async () => {
   progress(14);
-  data = await (await fetch("map/plots.json?v=58")).json(); progress(18);
-  try { data.net = await (await fetch("map/roads.json?v=58")).json(); } catch (e) { console.warn("roads.json missing", e); }
+  data = await (await fetch("map/plots.json?v=59")).json(); progress(18);
+  try { data.net = await (await fetch("map/roads.json?v=59")).json(); } catch (e) { console.warn("roads.json missing", e); }
   W = data.width; H = data.height;
   const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("map image")); i.src = "map/kuwait_base.png"; });
   progress(24); initMaterials();
