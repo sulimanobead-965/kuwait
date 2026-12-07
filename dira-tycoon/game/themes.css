@@ -522,3 +522,25 @@ img.ic.chr{border-radius:50%;object-fit:cover;display:block;flex:none;box-shadow
 #auction .au-cash b{color:#fff;margin-inline-start:4px}
 #auction .au-wait{margin:6px 0 4px;text-align:center;font:800 16px Tajawal,sans-serif;color:#fff}
 @keyframes auNow{50%{box-shadow:0 0 0 7px rgba(255,85,68,.15)}}
+
+/* end-turn: same glass ring as play, green core with a "next" symbol; the ring counts down the idle timer */
+#hud #endturn.gp{position:relative;width:92px;height:92px;margin:0;margin-inline-start:auto;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:rgba(255,255,255,.2);backdrop-filter:blur(12px) saturate(1.4);-webkit-backdrop-filter:blur(12px) saturate(1.4);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1.5px rgba(255,255,255,.5),0 12px 28px rgba(0,0,0,.3)}
+#hud #endturn.gp[hidden]{display:none}
+#hud #endturn.gp .gp-ring{position:absolute;inset:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
+#hud #endturn.gp #endRing{transition:stroke-dashoffset 1s linear,stroke .3s}
+#hud #endturn.gp .gp-core{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;
+  background:linear-gradient(160deg,#3be0a6,#17b07f 55%,#0e8a63);box-shadow:0 6px 16px rgba(23,176,127,.5),inset 0 2px 0 rgba(255,255,255,.45)}
+#hud #endturn.gp .gp-core svg{width:38px;height:38px;filter:drop-shadow(0 2px 2px rgba(0,60,40,.35))}
+#hud #endturn.gp .cd{position:absolute;top:-6px;inset-inline-end:-6px;margin:0;min-width:30px;height:30px;padding:0 6px;border-radius:999px;display:grid;place-items:center;
+  background:#fff;color:#0e8a63;font:900 14px Tajawal,sans-serif;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+#hud #endturn.gp .cd[hidden]{display:none}
+#hud #endturn.gp.hurry #endRing{stroke:#ff6a4d}
+#hud #endturn.gp.hurry .cd{color:#e0261f}
+#hud #endturn.gp:active:not(:disabled){transform:scale(.94)}
+#hud #endturn.gp:disabled{filter:grayscale(.6);opacity:.7}
+/* building picker: clear, uncropped thumbnails with room for the focus outline */
+#picker .pk-grid{padding:6px;gap:12px}
+#picker .pk-grid img{object-fit:contain;background:#f3ece0}
+#picker .pk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}

@@ -28,8 +28,8 @@
 <link rel="icon" type="image/jpeg" href="game/assets/icon2.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Cairo:wght@500;700;800&family=Baloo+Bhaijaan+2:wght@600;800&family=Poppins:wght@900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="game/style.css?v=79">
-<link rel="stylesheet" href="game/themes.css?v=79">
+<link rel="stylesheet" href="game/style.css?v=80">
+<link rel="stylesheet" href="game/themes.css?v=80">
 </head>
 <body class="t-glass">
 <canvas id="scene"></canvas>
@@ -56,8 +56,8 @@
 
 <section id="splash" aria-label="شاشة البداية">
   <div class="sp-box">
-    <img class="sp-img" src="game/assets/splash.jpg?v=79" alt="Tycoon" width="900" height="1608" decoding="async" fetchpriority="high">
-    <video class="sp-img sp-vid" src="game/assets/splash.mp4" poster="game/assets/splash.jpg?v=79" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+    <img class="sp-img" src="game/assets/splash.jpg?v=80" alt="Tycoon" width="900" height="1608" decoding="async" fetchpriority="high">
+    <video class="sp-img sp-vid" src="game/assets/splash.mp4" poster="game/assets/splash.jpg?v=80" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
     <button id="spGo" type="button">ابدأ اللعب</button>
   </div>
 </section>
@@ -177,7 +177,7 @@
       <button id="menu" class="sq" title="التحكم" aria-label="التحكم"><span data-ic="gear"></span></button>
       <button id="cardsbtn" class="sq" title="بطاقاتي" aria-label="بطاقاتي" hidden><span data-ic="cards"></span><span class="unread num" id="handN"></span></button>
       <button id="roll" class="btn-round gp" aria-label="العب" title="العب"><svg class="gp-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="190 400" stroke-linecap="round" transform="rotate(-90 50 50)"/></svg><span class="gp-core"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M34 22 L80 50 L34 78 Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/></svg></span></button>
-      <button id="endturn" class="btn-play end" hidden><span data-ic="play" data-s="24"></span>إنهاء الجولة<span class="cd" id="endCd" hidden></span></button>
+      <button id="endturn" class="gp gp-end" aria-label="إنهاء الجولة" title="إنهاء الجولة" hidden><svg class="gp-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46.5" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3"/><circle id="endRing" cx="50" cy="50" r="46.5" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="292.2" stroke-dashoffset="0" transform="rotate(-90 50 50)"/></svg><span class="gp-core"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M24 24 L58 50 L24 76 Z" fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><rect x="66" y="22" width="12" height="56" rx="5" fill="#fff"/></svg></span><span class="cd" id="endCd" hidden></span></button>
     </div>
   </footer>
   <div id="draw" hidden>
@@ -239,7 +239,7 @@
   // theme: glass is built in; ?theme=classic or ?theme=clay switch before anything renders
   (function () { var t = new URLSearchParams(location.search).get("theme"); if (t === "classic") document.body.classList.remove("t-glass"); if (t === "clay") { document.body.classList.remove("t-glass"); document.body.classList.add("t-clay"); } })();
   // stale copy guard: if a newer build is online, reload it once with a fresh URL
-  window.DIRA_BUILD = "79";
+  window.DIRA_BUILD = "80";
   fetch("game/version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
     if (v && v.build && v.build !== window.DIRA_BUILD) {
       var u = new URL(location.href);
@@ -254,6 +254,6 @@
   window.addEventListener("unhandledrejection", function (e) { diraFail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!window.diraReady) diraFail("المتصفح لم يُكمل تحميل اللعبة. جرّب تحديث iOS أو فتح الرابط في Chrome."); }, 30000);
 </script>
-<script type="module" src="game/main.js?v=79"></script>
+<script type="module" src="game/main.js?v=80"></script>
 </body>
 </html>
