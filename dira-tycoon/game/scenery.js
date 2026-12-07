@@ -1,5 +1,5 @@
 // المشهد البصري: الأرض والبحر والطرق والمدينة والنخيل والقوارب — كلها مولّدة بالكود.
-import * as THREE from "./vendor/three.module.min.js?v=67";
+import * as THREE from "./vendor/three.module.min.js?v=68";
 
 export const TOP = 0.25;            // height of plot surface
 const SEA = 0, KW = 1, NB = 2;      // mask classes: sea, Kuwait land, neighbouring land
@@ -90,12 +90,12 @@ async function fetchBytes(url, onProgress) {
 // ---------------------------------------------------------------- Kenney model library (CC0, packed by tools/pack_models.mjs)
 export let LIB = null;
 export async function loadModels(base, onProgress = () => {}) {
-  const meta = await (await fetch(base + "models.json?v=67")).json();
-  const bin = await fetchBytes(base + "models.bin?v=67", onProgress);
+  const meta = await (await fetch(base + "models.json?v=68")).json();
+  const bin = await fetchBytes(base + "models.bin?v=68", onProgress);
   const mats = {};
   for (const [kit, file] of Object.entries(meta.kits)) {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 });
-    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=67"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
+    if (file) { const t = await new THREE.TextureLoader().loadAsync(base + file + "?v=68"); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.magFilter = THREE.NearestFilter; m.map = t; }
     mats[kit] = m;
   }
   const lib = {};
@@ -387,14 +387,7 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   const corn = new THREE.Mesh(ribbonGeometry(cornicheSegs, 0.55, TOP + 0.038), MAT.corniche); corn.receiveShadow = true;
   root.add(roads, marks, corn);
 
-  // roundabouts where 3+ areas meet
-  const JR = rng(9); const junctions = netJunctions || [...vbucket.values()].filter((v) => v.ids.size >= 3 && mask.at(v.x, v.y) === KW && JR() < 0.45);
-  const ringG = new THREE.CylinderGeometry(0.46, 0.46, 0.05, 24), islandG = new THREE.CylinderGeometry(0.26, 0.26, 0.06, 24);
-  const ringMat = MAT.asphalt.clone(); ringMat.polygonOffset = false;
-  const ring = new THREE.InstancedMesh(ringG, ringMat, junctions.length), island = new THREE.InstancedMesh(islandG, MAT.grass, junctions.length);
   const m4 = new THREE.Matrix4();
-  junctions.forEach((j, i) => { const [x, z] = toWorld(j.x, j.y); m4.makeTranslation(x, TOP + 0.026, z); ring.setMatrixAt(i, m4); m4.makeTranslation(x, TOP + 0.05, z); island.setMatrixAt(i, m4); });
-  island.receiveShadow = true; root.add(ring, island);
 
   // collect instances
   const I = { villa: [], apt: [], tower: [], glass: [], ware: [], palm: [], park: [], shrub: [], pump: [], tank: [], farm: [], container: [] };
@@ -544,7 +537,6 @@ export function buildScenery(data, mask, toWorld, S, density = 1, keep = () => t
   for (const a of I.palm) (PR() < 0.22 ? sidrs : palms).push(a);
   sprites("palm", palms, 338 / 512, 1.75);
   sprites("sidr", sidrs, 512 / 436, 1.25);
-  inst(new THREE.CylinderGeometry(1, 1, 0.04, 20), MAT.grass, I.park, TOP + 0.02, false);
   if (!LIB) inst(new THREE.IcosahedronGeometry(1, 0), MAT.shrub, I.shrub, TOP + 0.05);
   inst(pumpjackGeometry(), MAT.steel, I.pump);
   const tankG = new THREE.CylinderGeometry(0.5, 0.5, 1, 16); tankG.translate(0, 0.5, 0); if (!LIB) inst(tankG, MAT.tank, I.tank);
