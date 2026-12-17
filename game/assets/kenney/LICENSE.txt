@@ -1,0 +1,6 @@
+3D models in this folder (models.bin, *.png) come from these Kenney packs:
+  City Kit Commercial 2.1, City Kit Industrial 2.0, Watercraft Kit 2.1, Nature Kit 2.1
+Created/distributed by Kenney (www.kenney.nl)
+License: Creative Commons Zero, CC0 — http://creativecommons.org/publicdomain/zero/1.0/
+Attribution is not required; credited here with thanks.
+Packed (selected, re-encoded) with tools/pack_models.mjs.

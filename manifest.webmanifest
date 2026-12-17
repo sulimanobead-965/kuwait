@@ -1,0 +1,16 @@
+{
+  "name": "Tycoon",
+  "short_name": "Tycoon",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#6d779a",
+  "theme_color": "#6d779a",
+  "icons": [
+    { "src": "game/assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "game/assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
