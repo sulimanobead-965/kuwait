@@ -46,6 +46,7 @@
     return r;
   }
 
+  var GLOBE = '<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M2.8 12h18.4M12 2.8c2.6 2.6 3.9 5.6 3.9 9.2s-1.3 6.6-3.9 9.2M12 2.8C9.4 5.4 8.1 8.4 8.1 12s1.3 6.6 3.9 9.2M4.6 7h14.8M4.6 17h14.8"/></svg>';
   var ATTRS = ["aria-label", "title", "placeholder", "alt"];
   var origText = new WeakMap(), setText = new WeakMap(), origAttr = new WeakMap();
   function skip(node) {
@@ -90,7 +91,7 @@
     var h = document.documentElement;
     h.lang = lang; h.dir = lang === "en" ? "ltr" : "rtl"; h.classList.toggle("lang-en", lang === "en");
     if (document.body) walk(document.body);
-    document.querySelectorAll(".langbtn").forEach(function (b) { var short = b.classList.contains("lb-setup"); b.innerHTML = (short ? '<span class="lb-globe" aria-hidden="true">🌐</span>' : "") + (lang === "en" ? (short ? "عربي" : "العربية") : (short ? "EN" : "English")); b.setAttribute("aria-label", lang === "en" ? "التبديل إلى العربية" : "Switch to English"); });
+    document.querySelectorAll(".langbtn").forEach(function (b) { var short = b.classList.contains("lb-setup"); b.innerHTML = short ? GLOBE : (lang === "en" ? "العربية" : "English"); b.setAttribute("aria-label", lang === "en" ? "التبديل إلى العربية" : "Switch to English"); });
   }
   function setLang(l) {
     lang = l === "en" ? "en" : "ar";
