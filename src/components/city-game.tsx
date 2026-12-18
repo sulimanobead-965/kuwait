@@ -211,11 +211,8 @@ export function CityGame() {
   );
   const [editPlayer, setEditPlayer] = useState(false);
   const audioRef = useRef<ReturnType<typeof createAudio> | null>(null);
-  const [tutorial, setTutorial] = useState<number>(() => {
-    if (typeof localStorage === "undefined") return -1;
-    const raw = localStorage.getItem("omdat-tutorial");
-    return raw === "done" ? -1 : Number(raw ?? 0) || 0;
-  });
+  // The start-of-game tutorial is switched off; the game opens straight onto the city.
+  const [tutorial, setTutorial] = useState<number>(-1);
   const tutorialBase = useRef<{
     roads: number;
     buildings: number;
