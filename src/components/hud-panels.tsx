@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Avatar } from "./icon3d";
+import { Avatar, Icon3d } from "./icon3d";
 import { approvalGroups } from "@/game/civic";
 import {
   Award,
@@ -9,12 +9,10 @@ import {
   Landmark,
   Lock,
   Map as MapIcon,
-  Newspaper,
   RotateCcw,
   ScrollText,
   Siren,
   Globe2,
-  Users,
   Languages,
   X,
   ShieldCheck,
@@ -110,6 +108,16 @@ export function LangPicker({ className = "" }: { className?: string }) {
 
 // ------------------------------------------------------------------ more sheet
 
+/** The player's chosen portrait (the governor until they pick). */
+function myAvatar() {
+  try {
+    const a = (JSON.parse(localStorage.getItem("omdat-player") ?? "null") as { avatar?: string } | null)?.avatar;
+    return a === "p:1" ? "p:1" : "p:0";
+  } catch {
+    return "p:0";
+  }
+}
+
 export type MoreAction =
   | "districts"
   | "companies"
@@ -134,7 +142,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "103";
+export const GAME_VERSION = "104";
 
 export function MoreSheet({
   snap,
@@ -178,13 +186,13 @@ export function MoreSheet({
             unreadVoices(snap) > 0
               ? t("التقارير وآراء الناس ({n})", { n: unreadVoices(snap) })
               : t("التقارير وآراء الناس"),
-          icon: <Newspaper size={20} />,
+          icon: <Icon3d name="chat" size={34} />,
         },
-        { id: "companies", label: t("الاستثمار"), icon: <Globe2 size={20} /> },
+        { id: "companies", label: t("الاستثمار"), icon: <Icon3d name="collect" size={34} /> },
         { id: "board", label: t("المجلس"), icon: <Landmark size={20} /> },
         { id: "disasters", label: t("الكوارث والأزمات"), icon: <Siren size={20} /> },
-        { id: "people", label: t("اللاعبون"), icon: <Users size={20} /> },
-        { id: "me", label: t("ملفي"), icon: <Award size={20} /> },
+        { id: "people", label: t("اللاعبون"), icon: <Icon3d name="people" size={34} /> },
+        { id: "me", label: t("ملفي"), icon: <Avatar value={myAvatar()} size={34} /> },
       ];
   void music;
   return (
