@@ -58,7 +58,7 @@ export function setLang(lang: Lang) {
   for (const fn of listeners) fn();
 }
 
-/** The saved choice, else English for English browsers, else Arabic. */
+/** The saved choice, else Arabic. */
 export function preferredLang(): Lang {
   try {
     const saved = localStorage.getItem(LANG_KEY);
@@ -66,8 +66,7 @@ export function preferredLang(): Lang {
   } catch {
     /* storage unavailable */
   }
-  const nav = typeof navigator !== "undefined" ? navigator.language : "";
-  return typeof window !== "undefined" && /^en\b/i.test(nav ?? "") ? "en" : "ar";
+  return "ar";
 }
 
 /** Called once on the client after hydration. */

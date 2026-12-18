@@ -740,9 +740,6 @@ export function CityHud({
           </div>
         )}
         {snap.started && (
-          <FlashEvents snap={snap} paused={!!panel || tutorial >= 0 || !!celebration} onEstate={onEstate} />
-        )}
-        {snap.started && (
           <div className="hud-left pointer-events-auto absolute flex flex-col gap-2">
             <PeopleButton unread={unreadCount(snap)} onClick={() => togglePanel("people")} />
             <span className="hud-fine flex flex-col gap-2">
@@ -776,7 +773,6 @@ export function CityHud({
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
         <div className="relative min-h-0 flex-1">
           <div className="absolute inset-x-0 top-2 flex flex-col items-center gap-1 px-16">
-            {snap.started && <CrisisBanner snap={snap} />}
             {!snap.started &&
               toasts.map((item) => (
                 <p key={item.id} className="sc-lcd text-sm">
@@ -1246,7 +1242,7 @@ export function CityHud({
         {snap.started && tutorial >= 0 && !panel && (
           <TutorialCard step={tutorial} onSkip={onTutorialSkip} />
         )}
-        {celebration && <CelebrationCard item={celebration} onClose={onCelebrationClose} />}
+        {celebration && <AutoClose onClose={onCelebrationClose} />}
       </div>
     </>
   );
@@ -2493,4 +2489,10 @@ function DilemmaCard({ snap, onEstate }: { snap: Sim; onEstate: (deal: (s: Sim) 
       )}
     </div>
   );
+}
+
+/** Achievements no longer pop up over the map; they are dismissed at once. */
+function AutoClose({ onClose }: { onClose: () => void }) {
+  useEffect(() => onClose(), [onClose]);
+  return null;
 }

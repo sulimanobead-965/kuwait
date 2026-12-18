@@ -8,8 +8,8 @@
  * 256 KiB). The account id is a hash of the phone number, and the PIN is stored only
  * as a salted PBKDF2 hash.
  *
- * Only works where the page runs inside Claude with the `db` capability; elsewhere
- * (the App Store build, a saved copy) `cloudDb()` resolves null and the feature hides.
+ * Inside Claude it uses the artifact's `db` capability; on the website and in the
+ * iPhone app it uses the game's own server (api/cloud.js, a private Vercel Blob store).
  */
 
 import { freezeSaves } from "./sim";
@@ -48,14 +48,52 @@ export class CloudFail extends Error {
 
 let dbPromise: Promise<CloudDb | null> | null = null;
 
-/** The artifact database, or null when this page is not running inside Claude. */
+/** The web/iPhone cloud: the game's own server on Vercel (see api/cloud.js). */
+const CLOUD_API = "https://almohafez.vercel.app/api/cloud";
+
+function serverDb(): CloudDb | null {
+  if (typeof window === "undefined" || typeof fetch !== "function") return null;
+  const { protocol, hostname } = window.location;
+  const web = protocol === "http:" || protocol === "https:";
+  // Local dev and the Vercel site call their own server; the iPhone app calls the site.
+  const url = web && /vercel\.app$/.test(hostname) ? "/api/cloud" : CLOUD_API;
+  const call = async (body: Record<string, unknown>) => {
+    let r: Response;
+    try {
+      r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } catch {
+      throw { code: "network" };
+    }
+    const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!r.ok) throw { code: typeof j.code === "string" ? j.code : "network" };
+    return j;
+  };
+  const key = () => loadSession()?.key;
+  return {
+    doc: (path: string) => ({
+      async get() {
+        const j = await call({ op: "get", path });
+        const d = j.data as Record<string, unknown> | undefined;
+        return { exists: Boolean(j.exists), data: () => d };
+      },
+      async set(data: Record<string, unknown>) {
+        await call({ op: "set", path, data, key: key() });
+      },
+      async delete() {
+        await call({ op: "delete", path, key: key() });
+      },
+    }),
+  };
+}
+
+/** The artifact database inside Claude, else the game's own cloud server. */
 export function cloudDb(): Promise<CloudDb | null> {
   if (dbPromise) return dbPromise;
   const host = typeof window === "undefined" ? undefined : (window as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
   dbPromise =
     host && typeof host.use === "function"
-      ? host.use("db").then((d) => (d as CloudDb | null) ?? null, () => null)
-      : Promise.resolve(null);
+      ? host.use("db").then((d) => (d as CloudDb | null) ?? serverDb(), () => serverDb())
+      : Promise.resolve(serverDb());
   return dbPromise;
 }
 

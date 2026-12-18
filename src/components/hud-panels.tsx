@@ -93,32 +93,18 @@ export function money(n: number) {
 /** Two buttons, «العربية» and "English"; switching re-renders everything in place. */
 export function LangPicker({ className = "" }: { className?: string }) {
   const lang = useLang();
+  const next = lang === "ar" ? "en" : "ar";
   return (
-    <div
-      className={`lang-picker flex gap-1 ${className}`}
-      role="radiogroup"
+    <button
+      type="button"
+      data-testid="lang-toggle"
       aria-label="اللغة / Language"
+      title={lang === "ar" ? "English" : "العربية"}
+      onClick={() => setLang(next)}
+      className={`lang-picker sc-round grid h-10 w-10 place-items-center ${className}`}
     >
-      {(
-        [
-          ["ar", "العربية"],
-          ["en", "English"],
-        ] as const
-      ).map(([id, label]) => (
-        <button
-          key={id}
-          type="button"
-          role="radio"
-          lang={id}
-          aria-checked={lang === id}
-          data-testid={`lang-${id}`}
-          onClick={() => setLang(id)}
-          className={`sc-menu h-9 flex-1 px-3 text-sm ${lang === id ? "sc-on" : ""}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+      <Globe2 size={20} />
+    </button>
   );
 }
 
@@ -148,7 +134,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "101";
+export const GAME_VERSION = "102";
 
 export function MoreSheet({
   snap,

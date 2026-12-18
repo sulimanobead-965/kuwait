@@ -15,7 +15,7 @@ const fmt = (n: number) => bigNum(n, getLang());
 
 export type Player = { name: string; avatar: string };
 
-export const AVATARS = ["p:0", "p:1", "🧔🏽", "👨🏻", "👳🏽‍♂️", "👨🏽‍💼", "👩🏽‍💼", "🧕🏽", "👩🏻", "👨🏾‍🦱", "🧑🏻‍💻", "🦅", "🐪", "⛵"];
+export const AVATARS = ["p:0", "p:1"];
 
 export function loadPlayer(): Player | null {
   try {
@@ -23,7 +23,7 @@ export function loadPlayer(): Player | null {
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<Player>;
     if (typeof p.name !== "string" || typeof p.avatar !== "string") return null;
-    return { name: p.name.slice(0, 24), avatar: p.avatar === "🧔🏽" ? "p:0" : p.avatar };
+    return { name: p.name.slice(0, 24), avatar: AVATARS.includes(p.avatar) ? p.avatar : "p:0" };
   } catch {
     return null;
   }
@@ -72,18 +72,18 @@ export function PlayerSetup({
           />
         </label>
         <p className="mt-3 text-sm font-extrabold">{t("صورتك")}</p>
-        <div className="mt-1 grid grid-cols-6 gap-1">
+        <div className="mt-1 flex justify-center gap-3">
           {AVATARS.map((a) => (
             <button
               key={a}
               type="button"
               aria-pressed={avatar === a}
               onClick={() => setAvatar(a)}
-              className={`grid h-11 place-items-center rounded-md border-2 text-2xl ${
+              className={`grid h-20 w-20 place-items-center rounded-full border-2 ${
                 avatar === a ? "border-sc-ink bg-sc-lime" : "border-transparent bg-white"
               }`}
             >
-              <Avatar value={a} size={36} />
+              <Avatar value={a} size={68} />
             </button>
           ))}
         </div>
