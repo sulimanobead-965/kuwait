@@ -147,6 +147,64 @@ class Beach {
 /** Desert sand, warm and slightly varied (the shader adds the fine detail). */
 const DESERT_TONES = ["#d6b17a", "#d2ac74", "#d9b680", "#cfa86f"];
 
+/**
+ * A tileable desert sand texture (the same recipe as Dira Tycoon's ground):
+ * layered value noise for broad tone, wind ripples bent by noise, fine grain and
+ * the odd pebble. Made once on a canvas; the terrain samples it in world space.
+ */
+let sandTex: THREE.Texture | null = null;
+function sandTexture(N = 512) {
+  if (sandTex) return sandTex;
+  let seed = 21;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const G = 64;
+  const grid = new Float32Array(G * G).map(() => rnd());
+  const vn = (x: number, y: number, f: number) => {
+    x *= (f / N) * G;
+    y *= (f / N) * G;
+    const xi = Math.floor(x),
+      yi = Math.floor(y),
+      fx = x - xi,
+      fy = y - yi;
+    const g = (a: number, b: number) => grid[(((b % G) + G) % G) * G + (((a % G) + G) % G)]!;
+    const sx = fx * fx * (3 - 2 * fx),
+      sy = fy * fy * (3 - 2 * fy);
+    return (g(xi, yi) * (1 - sx) + g(xi + 1, yi) * sx) * (1 - sy) + (g(xi, yi + 1) * (1 - sx) + g(xi + 1, yi + 1) * sx) * sy;
+  };
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const cx = cv.getContext("2d")!;
+  const img = cx.createImageData(N, N),
+    d = img.data;
+  for (let y = 0; y < N; y += 1)
+    for (let i = 0; i < N; i += 1) {
+      const big = vn(i, y, 1) * 0.55 + vn(i, y, 2) * 0.3 + vn(i, y, 4) * 0.15;
+      const mid = vn(i + 300, y, 8);
+      const warp = vn(i + 99, y + 77, 3) * 40;
+      const rip = Math.sin(((y + warp + i * 0.5) * 2 * Math.PI * 29) / N) * 0.5 + 0.5;
+      const grain = (rnd() - 0.5) * 18;
+      const peb = rnd() < 0.004 ? -40 - rnd() * 40 : 0;
+      const k = (y * N + i) * 4;
+      const t = big - 0.5,
+        rr = rip * (0.4 + mid);
+      d[k] = 214 + t * 46 + rr * 9 + grain + peb;
+      d[k + 1] = 192 + t * 40 + rr * 8 + grain + peb;
+      d[k + 2] = 150 + t * 30 + rr * 6 + grain * 0.8 + peb;
+      d[k + 3] = 255;
+    }
+  cx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  tex.generateMipmaps = true;
+  sandTex = tex;
+  return tex;
+}
+
 export function createTerrain() {
   // Per chunk: land boxes inland, and the smooth beach surface along the coast.
   const chunks = new Map<number, { tiles: BoxBatch; beach: Beach }>();
@@ -237,7 +295,9 @@ export function createTerrain() {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   // Natural desert on the tops: soft lighter and darker patches, scattered pebbles,
   // and now and then a low green shrub, all from the world position (no texture).
+  const sand = typeof document !== "undefined" ? sandTexture() : null;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSand = { value: sand };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLandW;\nvarying float vLandUp;")
       .replace(
@@ -250,6 +310,7 @@ export function createTerrain() {
         `#include <common>
         varying vec3 vLandW;
         varying float vLandUp;
+        uniform sampler2D uSand;
         float landHash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
         float landNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -262,30 +323,15 @@ export function createTerrain() {
         `#include <color_fragment>
         if (vLandUp > 0.5) {
           vec2 p = vLandW.xz;
-          // Large, soft changes of tone (pale sand, warmer sand, a reddish cast in
-          // places) from a few layers of noise, so the desert never looks flat.
-          float n1 = landNoise(p * 0.03);
-          float n2 = landNoise(p * 0.085 + 7.3);
-          float n3 = landNoise(p * 0.24 + 3.1);
-          float tone = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
-          diffuseColor.rgb *= mix(vec3(0.86, 0.82, 0.77), vec3(1.09, 1.07, 1.02), smoothstep(0.22, 0.82, tone));
-          float rust = smoothstep(0.6, 0.88, landNoise(p * 0.016 + 11.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.04, 0.9, 0.78), rust * 0.5);
-          // Wind ripples on the dunes, bent by noise, only in the open patches.
-          float warp = landNoise(p * 0.05) * 6.0;
-          float ripple = sin(p.x * 1.15 + p.y * 0.42 + warp);
-          diffuseColor.rgb *= 1.0 + 0.06 * ripple * smoothstep(0.4, 0.8, n2);
-          // Fine gravel.
-          vec2 g = floor(p * 6.0);
-          float h = landHash(g);
-          vec2 f = fract(p * 6.0) - 0.5;
-          if (h > 0.982 && dot(f, f) < 0.09) diffuseColor.rgb *= 0.8;
-          // Low desert scrub grows in clumps, not scattered one by one.
-          float scrub = smoothstep(0.74, 0.82, landNoise(p * 0.055 + 19.0));
-          vec2 sg = floor(p * 2.2);
-          vec2 sf = fract(p * 2.2) - 0.5;
-          if (scrub > 0.0 && landHash(sg + 5.0) > 0.72 && dot(sf, sf) < 0.11)
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.47, 0.5, 0.3), 0.75 * scrub);
+          // Real sand: the texture at two scales (so it never visibly repeats),
+          // normalised by its mean colour so the land keeps its own tone.
+          vec3 sA = texture2D(uSand, p * 0.022).rgb;
+          vec3 sB = texture2D(uSand, p * 0.0061 + 0.37).rgb;
+          vec3 sandC = mix(sA, sB, 0.45) / vec3(0.84, 0.753, 0.588);
+          diffuseColor.rgb *= sandC;
+          // Very broad, gentle changes of tone across the country.
+          float n1 = landNoise(p * 0.012);
+          diffuseColor.rgb *= 0.95 + 0.1 * n1;
         }`,
       );
   };
