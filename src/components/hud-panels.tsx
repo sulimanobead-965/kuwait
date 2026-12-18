@@ -11,7 +11,6 @@ import {
   Map as MapIcon,
   RotateCcw,
   ScrollText,
-  Siren,
   Globe2,
   Languages,
   X,
@@ -142,7 +141,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "104";
+export const GAME_VERSION = "105";
 
 export function MoreSheet({
   snap,
@@ -189,8 +188,8 @@ export function MoreSheet({
           icon: <Icon3d name="chat" size={34} />,
         },
         { id: "companies", label: t("الاستثمار"), icon: <Icon3d name="collect" size={34} /> },
-        { id: "board", label: t("المجلس"), icon: <Landmark size={20} /> },
-        { id: "disasters", label: t("الكوارث والأزمات"), icon: <Siren size={20} /> },
+        { id: "board", label: t("المجلس"), icon: <Icon3d name="council" size={34} /> },
+        { id: "disasters", label: t("الكوارث والأزمات"), icon: <Icon3d name="alert" size={34} /> },
         { id: "people", label: t("اللاعبون"), icon: <Icon3d name="people" size={34} /> },
         { id: "me", label: t("ملفي"), icon: <Avatar value={myAvatar()} size={34} /> },
       ];
