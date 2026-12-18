@@ -1094,9 +1094,6 @@ export function CityHud({
                   >
                     <Grid2x2 size={13} /> {t("تنظيم منطقة")}
                   </button>
-                  <span className="ms-auto shrink-0">
-                    <Rci r={dem.r} c={dem.c} i={dem.i} />
-                  </span>
                 </div>
                 <div className="flex gap-2 overflow-x-auto px-2 pb-1">
                   {cards.map((def) => {
