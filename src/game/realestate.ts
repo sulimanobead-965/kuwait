@@ -122,6 +122,8 @@ export type Estate = {
   landTaxTotal: number;
   /** Anger at under-compensated expropriations: approval points, until a game day. */
   grievance: { mood: number; until: number };
+  /** Mood from the last urgent events (positive pleases, negative angers). */
+  flash?: { mood: number; until: number };
   requests: OfferRequest[];
   /** Empty land granted and not built yet: lot → grantee, use and build-by day (0 = no limit). */
   plots: Record<string, { owner: OwnerId; kind: Kind; until: number; since: number }>;
@@ -859,6 +861,8 @@ export function loadEstate(raw: unknown): Estate {
   e.landTaxTotal = Math.max(0, num(p.landTaxTotal));
   const gv = (p.grievance ?? {}) as Partial<Estate["grievance"]>;
   e.grievance = { mood: Math.min(20, Math.max(0, num(gv.mood))), until: num(gv.until) };
+  const fl = (p.flash ?? {}) as Partial<NonNullable<Estate["flash"]>>;
+  e.flash = { mood: Math.min(15, Math.max(-15, num(fl.mood))), until: num(fl.until) };
   if (Array.isArray(p.requests))
     e.requests = p.requests
       .filter((x) => x && (x.kind === "any" || x.kind in CATALOG))
@@ -907,6 +911,7 @@ export const cloneEstate = (e: Estate | undefined): Estate | undefined =>
         requests: requestsOf(e).map((r) => ({ ...r })),
         mortgage: { ...mortgageOf(e) },
         grievance: { ...(e.grievance ?? { mood: 0, until: 0 }) },
+        flash: { ...(e.flash ?? { mood: 0, until: 0 }) },
         plots: { ...(e.plots ?? {}) },
         mukhtars: { ...(e.mukhtars ?? {}) },
         bans: { ...(e.bans ?? {}) },
@@ -1231,6 +1236,7 @@ export function estateMood(s: Sim): [string, number][] {
   // Affordable home financing pleases families; dear financing barely helps.
   if (m?.on) out.push(["التمويل العقاري", Math.max(0, Math.round(4 - m.rate / 3))]);
   if (e.grievance && e.grievance.until > s.day) out.push(["نزع الملكية", -e.grievance.mood]);
+  if (e.flash && e.flash.until > s.day && e.flash.mood) out.push(["الأحداث العاجلة", e.flash.mood]);
   return out;
 }
 

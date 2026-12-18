@@ -512,7 +512,8 @@ export function CityGame() {
         hudAcc += dt;
         if (hudAcc > 0.45) {
           hudAcc = 0;
-          notePromotion();
+          // Missions finished by the city growing on its own count too.
+          noteQuests();
           syncRef.current();
         }
       }

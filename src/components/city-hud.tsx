@@ -3,6 +3,8 @@ import { EstatePanel, OwnershipLegend } from "@/components/hud-estate";
 import { expropriateRegions, regionAt, regionCost, regionStats, valueBuyRegions } from "@/game/regions";
 import { buyListing, buyProperty, listingAt, ownerName, ownerOf, propertyValue, type EstateAct, type OwnershipMode } from "@/game/realestate";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { answerFlash, FLASH_EVENTS, FLASH_SECONDS, flashById } from "@/game/flash-events";
+import { useAfterIntro } from "@/components/use-after-intro";
 import {
   Check,
   ChevronsRight,
@@ -779,6 +781,9 @@ export function CityHud({
         )}
         {snap.started && !panel && <MissionBar snap={snap} onOpen={() => togglePanel("advisors")} />}
         {snap.started && (
+          <FlashEvents snap={snap} paused={!!panel || tutorial >= 0 || !!celebration} onEstate={onEstate} />
+        )}
+        {snap.started && (
           <div className="hud-left pointer-events-auto absolute flex flex-col gap-2">
             <PeopleButton unread={unreadCount(snap)} onClick={() => togglePanel("people")} />
             <Round label={t("تقريب")} onClick={() => onZoom(1.28)}>
@@ -1322,6 +1327,95 @@ export function CityHud({
         {celebration && <CelebrationCard item={celebration} onClose={onCelebrationClose} />}
       </div>
     </>
+  );
+}
+
+/**
+ * Urgent events: every minute or two of play a card drops in with a short
+ * decision and a countdown ring; if time runs out the cautious default happens.
+ */
+function FlashEvents({
+  snap,
+  paused,
+  onEstate,
+}: {
+  snap: Sim;
+  paused: boolean;
+  onEstate: (deal: (s: Sim) => EstateAct) => void;
+}) {
+  const ready = useAfterIntro();
+  const [ev, setEv] = useState<{ id: string; t0: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const nextAt = useRef(Date.now() + 50_000);
+  const last = useRef("");
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 200);
+    // A way to call an event at once (used by checks and the "test" console).
+    const soon = () => (nextAt.current = 0);
+    window.addEventListener("mohafez:flash", soon);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("mohafez:flash", soon);
+    };
+  }, []);
+  const running = ready && snap.speed > 0 && !paused;
+  useEffect(() => {
+    if (ev) {
+      if (now - ev.t0 >= FLASH_SECONDS * 1000) {
+        const def = flashById(ev.id);
+        if (def) onEstate((s) => answerFlash(s, ev.id, def.fallback, true));
+        setEv(null);
+        nextAt.current = now + 80_000 + Math.random() * 60_000;
+      }
+      return;
+    }
+    // Only count down to the next event while the city is actually running.
+    if (!running) {
+      nextAt.current = Math.max(nextAt.current, now + 15_000);
+      return;
+    }
+    if (now < nextAt.current) return;
+    const pool = FLASH_EVENTS.filter((e) => e.id !== last.current);
+    const pick = pool[Math.floor(Math.random() * pool.length)]!;
+    last.current = pick.id;
+    setEv({ id: pick.id, t0: now });
+  }, [now, ev, running, onEstate]);
+  const def = ev ? flashById(ev.id) : null;
+  if (!ev || !def) return null;
+  const left = Math.max(0, FLASH_SECONDS - (now - ev.t0) / 1000);
+  const frac = left / FLASH_SECONDS;
+  const answer = (i: 0 | 1) => {
+    onEstate((s) => answerFlash(s, ev.id, i));
+    setEv(null);
+    nextAt.current = Date.now() + 80_000 + Math.random() * 60_000;
+  };
+  return (
+    <div className="flash-card nv-glass pointer-events-auto absolute rounded-2xl p-3 text-white" dir={dirOf()} data-testid="flash">
+      <div className="flex items-start gap-2">
+        <span className="text-3xl leading-none">{def.icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-extrabold text-sc-gold">{t("حدث عاجل")}</p>
+          <p className="text-base font-extrabold leading-snug">{t(def.title)}</p>
+        </div>
+        <span className="flash-ring" style={{ ["--p" as string]: `${frac * 360}deg` }}>
+          <span dir="ltr">{Math.ceil(left)}</span>
+        </span>
+      </div>
+      <p className="mt-1.5 text-xs leading-relaxed text-white/90">{t(def.text)}</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {def.choices.map((c, i) => (
+          <button
+            key={c.label}
+            type="button"
+            data-testid={`flash-${i}`}
+            className={`sc-menu h-auto min-h-10 py-1.5 text-xs leading-tight ${i === 0 ? "sc-on" : ""}`}
+            onClick={() => answer(i as 0 | 1)}
+          >
+            {t(c.label)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
