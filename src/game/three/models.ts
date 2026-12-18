@@ -2710,11 +2710,19 @@ function blockModel(kind: Kind, level: number, p: ModelParts) {
     BLOCK_TINT[kind] ?? (tall ? P.deepGlass : P.limestone));
 }
 
+/** Kinds drawn from the imported premium meshes; the rest use the procedural models. */
+let PREMIUM_KINDS = new Set<string>();
+export function setPremiumKinds(kinds: string[] | "all") {
+  PREMIUM_KINDS = new Set(kinds === "all" ? ["ALL"] : kinds);
+  cache.clear();
+  heights.clear();
+}
+
 export function buildingModel(kind: Kind, level: number, detail: Detail): BuildingModel {
   const key = `${kind}:${level}:${detail}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const replacement = premiumModel(kind, level, detail);
+  const replacement = PREMIUM_KINDS.has("ALL") || PREMIUM_KINDS.has(kind) ? premiumModel(kind, level, detail) : undefined;
   if (replacement) { cache.set(key, replacement); return replacement; }
   const p = emptyParts();
   roundNow = polish && detail === 0;
