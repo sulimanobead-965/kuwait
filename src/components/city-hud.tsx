@@ -1,4 +1,5 @@
 import { BuildingPreview } from "@/components/building-preview";
+import { Avatar, Icon3d, type Icon3dName } from "./icon3d";
 import { EstatePanel, OwnershipLegend } from "@/components/hud-estate";
 import { expropriateRegions, regionAt, regionCost, regionStats, valueBuyRegions } from "@/game/regions";
 import { buyListing, buyProperty, listingAt, ownerName, ownerOf, propertyValue, type EstateAct, type OwnershipMode } from "@/game/realestate";
@@ -18,10 +19,7 @@ import {
   Pause,
   Play,
   Plus,
-  Route,
-  Trash2,
   Trophy,
-  Users,
   Building2,
   CloudRain,
   Landmark as Bank,
@@ -34,11 +32,8 @@ import {
   RotateCcw,
   RotateCw,
   Navigation2,
-  Banknote,
-  Wallet,
   Globe2,
   Map as MapIcon,
-  MoreHorizontal,
 } from "lucide-react";
 import { CATALOG, kindsIn, maxLevelOf, ROAD_COST, type Category, type Kind } from "@/game/catalog";
 import {
@@ -194,6 +189,13 @@ const groupOf = (p: Panel | null) => (p ? PANEL_GROUPS.find((g) => g.tabs.some((
 const BUDGET_GROUP: Panel[] = PANEL_GROUPS[0]!.tabs.map((tab) => tab.id);
 
 /** The build tray's tabs: every building family in one place. */
+const TAB_ICON: Record<string, Icon3dName> = {
+  housing: "housing",
+  commerce: "commerce",
+  services: "clinic",
+  industry: "industry",
+  landmarks: "landmarks",
+};
 const BUILD_TABS: [Category, string][] = [
   ["housing", "سكن"],
   ["commerce", "تجارة"],
@@ -694,7 +696,7 @@ export function CityHud({
               onClick={() => togglePanel("advisors")}
               className="hud-badge flex min-w-0 flex-1 items-center gap-1.5 text-start"
             >
-              <span className="text-2xl leading-none">{player.avatar}</span>
+              <Avatar value={player.avatar} size={34} />
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="truncate text-[13px] font-extrabold" data-testid="player-label">{player.name}</span>
                 <span className={`truncate text-[11px] font-bold ${st.happy < 40 ? "text-coral" : "glass-good"}`}>
@@ -708,11 +710,11 @@ export function CityHud({
               id="hud-coins"
               title={t(RANKS[rankOf(st.residents)]!.title)}
             >
-              <Banknote size={14} className="glass-accent" />
+              <Icon3d name="coins" size={20} />
               <span dir="ltr">{money(snap.coins)}</span>
             </span>
             <span className="hud-stat" title={t("السكان")}>
-              <Users size={14} className="glass-accent" />
+              <Icon3d name="people" size={20} />
               <span dir="ltr">{money(st.residents)}</span>
             </span>
             <button
@@ -1079,8 +1081,9 @@ export function CityHud({
                       type="button"
                       aria-pressed={cat === id}
                       onClick={() => onCategory(id)}
-                      className={`glass-chip shrink-0 ${cat === id ? "on" : ""}`}
+                      className={`glass-chip shrink-0 inline-flex items-center gap-1 ${cat === id ? "on" : ""}`}
                     >
+                      <Icon3d name={TAB_ICON[id] ?? "build"} size={20} />
                       {t(label)}
                     </button>
                   ))}
@@ -1193,7 +1196,7 @@ export function CityHud({
                 onClick={() =>
                   tray ? setTray(false) : openCat(BUILD_TABS.some(([id]) => id === cat) ? cat : "housing")
                 }
-                icon={<Building2 size={20} />}
+                icon={<Icon3d name="build" size={30} />}
               >
                 {t("بناء")}
               </Menu>
@@ -1205,7 +1208,7 @@ export function CityHud({
                   setTray(false);
                   onRoad();
                 }}
-                icon={<Route size={20} />}
+                icon={<Icon3d name="road" size={30} />}
               >
                 {t("طرق")}
               </Menu>
@@ -1216,7 +1219,7 @@ export function CityHud({
                   setTray(false);
                   onBulldoze();
                 }}
-                icon={<Trash2 size={20} />}
+                icon={<Icon3d name="bulldoze" size={30} />}
               >
                 {t("هدم")}
               </Menu>
@@ -1227,14 +1230,14 @@ export function CityHud({
                 onClick={() => togglePanel("budget")}
                 icon={
                   <span className="relative" data-tut="collect">
-                    <Wallet size={20} />
+                    <Icon3d name="wallet" size={30} />
                     {stored > 0 && <span className="glass-dot" aria-label={t("اجمع {amount}", { amount: money(stored) })} />}
                   </span>
                 }
               >
                 {t("الميزانية")}
               </Menu>
-              <Menu on={more || inGroup(panel, 3) || inGroup(panel, 1)} testid="menu-more" onClick={() => setMore((m) => !m)} icon={<MoreHorizontal size={20} />}>
+              <Menu on={more || inGroup(panel, 3) || inGroup(panel, 1)} testid="menu-more" onClick={() => setMore((m) => !m)} icon={<Icon3d name="more" size={30} />}>
                 {t("المزيد")}
               </Menu>
             </div>

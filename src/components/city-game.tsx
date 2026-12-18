@@ -1161,7 +1161,7 @@ export function CityGame() {
           setTool({ kind: "site", project: kind, developer: dev });
           pushToast(t("اضغط على الخريطة في مكان المشروع"));
         }}
-        player={player ?? { name: t("المحافظ"), avatar: "🧔🏽" }}
+        player={player ?? { name: t("المحافظ"), avatar: "p:0" }}
         onEditPlayer={() => setEditPlayer(true)}
         onBuilderHire={() => finance(hireBuilder(simRef.current))}
         onBuilderFire={() => finance(fireBuilder(simRef.current))}

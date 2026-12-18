@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Avatar } from "./icon3d";
 import { approvalGroups } from "@/game/civic";
 import {
   Award,
@@ -147,7 +148,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "100";
+export const GAME_VERSION = "101";
 
 export function MoreSheet({
   snap,
@@ -1399,9 +1400,7 @@ export function TutorialCard({ step, onSkip }: { step: number; onSkip: () => voi
           </span>
           <p className="mt-1.5 text-sm font-extrabold leading-relaxed">{t(item.text)}</p>
         </div>
-        <span className="tut-guide self-center" aria-hidden="true">
-          🤖
-        </span>
+        <Avatar value="p:2" size={52} className="self-center" />
       </div>
       <div className="mt-2 flex gap-2">
         <button type="button" className="tut-primary flex-1 text-xs" onClick={() => setHidden(true)}>

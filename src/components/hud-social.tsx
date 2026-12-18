@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Avatar } from "./icon3d";
 import { NpcFinance } from "@/components/hud-npc";
 import { HardHat, MessageCircle, Send } from "lucide-react";
 import { stats, type Sim } from "@/game/sim";
@@ -14,7 +15,7 @@ const fmt = (n: number) => bigNum(n, getLang());
 
 export type Player = { name: string; avatar: string };
 
-export const AVATARS = ["🧔🏽", "👨🏻", "👳🏽‍♂️", "👨🏽‍💼", "👩🏽‍💼", "🧕🏽", "👩🏻", "👨🏾‍🦱", "🧑🏻‍💻", "🦅", "🐪", "⛵"];
+export const AVATARS = ["p:0", "p:1", "🧔🏽", "👨🏻", "👳🏽‍♂️", "👨🏽‍💼", "👩🏽‍💼", "🧕🏽", "👩🏻", "👨🏾‍🦱", "🧑🏻‍💻", "🦅", "🐪", "⛵"];
 
 export function loadPlayer(): Player | null {
   try {
@@ -22,7 +23,7 @@ export function loadPlayer(): Player | null {
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<Player>;
     if (typeof p.name !== "string" || typeof p.avatar !== "string") return null;
-    return { name: p.name.slice(0, 24), avatar: p.avatar };
+    return { name: p.name.slice(0, 24), avatar: p.avatar === "🧔🏽" ? "p:0" : p.avatar };
   } catch {
     return null;
   }
@@ -82,7 +83,7 @@ export function PlayerSetup({
                 avatar === a ? "border-sc-ink bg-sc-lime" : "border-transparent bg-white"
               }`}
             >
-              {a}
+              <Avatar value={a} size={36} />
             </button>
           ))}
         </div>
@@ -287,7 +288,7 @@ export function People({
                 }}
                 className="sc-choice flex w-full items-center gap-2 rounded-md px-2 py-2 text-start"
               >
-                <span className="text-3xl">{d.avatar}</span>
+                <Avatar value={d.avatar} size={40} />
                 <span className="min-w-0 flex-1">
                   <span className="flex justify-between text-sm font-extrabold">
                     <span>{t(d.name)}</span>
@@ -320,7 +321,7 @@ export function People({
         <button type="button" className="sc-textbtn h-9 text-xs" onClick={() => setOpen(null)}>
           {t("رجوع")}
         </button>
-        <span className="text-2xl">{d.avatar}</span>
+        <Avatar value={d.avatar} size={34} />
         <span className="text-sm font-extrabold">
           {t(d.name)} · <span className="font-medium">{t(d.role)}</span>
         </span>
@@ -350,7 +351,7 @@ export function People({
             key={i}
             className={`flex items-end gap-1 ${m.from === "me" ? "flex-row" : "flex-row-reverse"}`}
           >
-            <span className="text-lg">{m.from === "me" ? player.avatar : d.avatar}</span>
+            <Avatar value={m.from === "me" ? player.avatar : d.avatar} size={24} />
             <span
               className={`max-w-[80%] rounded-lg px-2 py-1 ${
                 m.from === "me" ? "bg-sc-lime/60" : "bg-sc-mint"
