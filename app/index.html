@@ -24,7 +24,8 @@
 <title>المحافظ</title>
 <meta name="theme-color" content="#048685"/>
 <style>
-  html, body { margin: 0; background: #048685; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  html:has(#intro), html:has(#intro) body { background: #048685; }
+  html, body { margin: 0; background: #070b08; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 </style>
 </head>
 <body><div id="root"></div><style>#intro{position:fixed;inset:0;z-index:100000;background:#048685;overflow:hidden;transition:opacity .5s}
@@ -44,5 +45,5 @@
 @keyframes introShine{0%{left:-40%}55%,100%{left:120%}}
 @keyframes introSea{to{background-position:100% 100%}}
 @keyframes introPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,150,40,0)}50%{box-shadow:0 0 26px 8px rgba(255,160,50,.6),0 0 54px 16px rgba(255,230,150,.3)}}
-@media(prefers-reduced-motion:reduce){#intro *,#intro *::after{animation:none!important}}</style><div id="intro"><div class="bg"></div><div class="fade"></div><div class="card"><div class="frame"><div class="art"><div class="img" role="img" aria-label="المحافظ"></div><div class="sea"></div><div class="logo"></div><button class="go" aria-label="العب" onclick="window.__mohafezStarted=true;window.__mohafezStartedAt=Date.now();window.dispatchEvent(new Event('mohafez:start'));const e=document.getElementById('intro');e.style.opacity='0';e.style.pointerEvents='none';setTimeout(()=>e.remove(),520)">العب</button></div></div></div></div><script type="module" src="./main.tsx"></script></body>
+@media(prefers-reduced-motion:reduce){#intro *,#intro *::after{animation:none!important}}</style><div id="intro"><div class="bg"></div><div class="fade"></div><div class="card"><div class="frame"><div class="art"><div class="img" role="img" aria-label="المحافظ"></div><div class="sea"></div><div class="logo"></div><button class="go" aria-label="العب" onclick="window.__mohafezStarted=true;window.__mohafezStartedAt=Date.now();window.dispatchEvent(new Event('mohafez:start'));const e=document.getElementById('intro');e.style.opacity='0';e.style.pointerEvents='none';document.querySelector('meta[name=theme-color]')?.setAttribute('content','#070b08');setTimeout(()=>e.remove(),520)">العب</button></div></div></div></div><script type="module" src="./main.tsx"></script></body>
 </html>

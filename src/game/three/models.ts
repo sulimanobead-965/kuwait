@@ -1,5 +1,6 @@
 import { premiumPalm } from "./premium-palm";
 import { premiumModel } from "./premium-model";
+import { kenneyModel } from "./kenney-model.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
@@ -2718,12 +2719,22 @@ export function setPremiumKinds(kinds: string[] | "all") {
   heights.clear();
 }
 
+/** Ordinary zones (homes, shops, offices, industry) use the Kenney city kit. */
+let KENNEY = true;
+export function setKenneyBuildings(on: boolean) {
+  KENNEY = on;
+  cache.clear();
+  heights.clear();
+}
+
 export function buildingModel(kind: Kind, level: number, detail: Detail): BuildingModel {
   const key = `${kind}:${level}:${detail}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const replacement = PREMIUM_KINDS.has("ALL") || PREMIUM_KINDS.has(kind) ? premiumModel(kind, level, detail) : undefined;
   if (replacement) { cache.set(key, replacement); return replacement; }
+  const kit = KENNEY ? kenneyModel(kind, level, detail) : undefined;
+  if (kit) { cache.set(key, kit); return kit; }
   const p = emptyParts();
   roundNow = polish && detail === 0;
   if (detail === 3) blockModel(kind, level, p);

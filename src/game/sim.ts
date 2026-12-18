@@ -1812,6 +1812,12 @@ function tickInner(s: Sim, dt: number) {
 /** How many seconds of income a building holds before it stops filling. */
 let holdSeconds = 48;
 
+/** A building whose till is mostly full: worth a coin bubble over it. */
+export function coinReady(b: Building) {
+  const rate = rateCache.get(b) ?? 0;
+  return b.stored >= 1 && (rate <= 0 || b.stored >= rate * holdSeconds * 0.85);
+}
+
 function accrue(b: Building, rate: number, dt: number) {
   if (rate <= 0) return;
   b.stored = Math.min(rate * holdSeconds, b.stored + rate * dt);

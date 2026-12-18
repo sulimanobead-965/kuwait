@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { HudTool } from "../../components/city-hud.tsx";
 import type { Sim } from "@/game/sim";
-import { cellKey, createInitialDistrict, isCelebrating, isLand, nearestOpenLot } from "@/game/sim";
+import { cellKey, coinReady, createInitialDistrict, isCelebrating, isLand, nearestOpenLot } from "@/game/sim";
 import type { CrisisKind, DisasterKind } from "@/game/sim";
 import { COLS, FINE_ROW0, LAND, OLD_COL0, ROWS } from "@/game/land";
 import { isLandmark } from "@/game/catalog";
@@ -130,7 +130,7 @@ function loadGraphicsLevel() {
 /** Shortest gap between two shadow-map redraws while the view keeps changing (ms). */
 const SHADOW_EVERY = 250;
 /** Render-resolution multiplier for each quality level. */
-const QUALITY_SCALE = [1, 0.8, 0.65, 0.5];
+const QUALITY_SCALE = [1, 0.85, 0.72, 0.6];
 
 function loadGraphicsMode(): GraphicsMode {
   try {
@@ -561,9 +561,9 @@ export class CityWorld {
     const rect = this.canvas.getBoundingClientRect();
     this.width = Math.max(1, rect.width);
     this.height = Math.max(1, rect.height);
-    this.pixelRatio = Math.min(window.innerWidth < 700 ? 1.5 : 1.8, window.devicePixelRatio || 1);
-    const base = this.width < 600 ? 1 : this.pixelRatio;
-    this.renderer.setPixelRatio(Math.max(0.5, base * QUALITY_SCALE[this.quality]!));
+    this.pixelRatio = Math.min(2, window.devicePixelRatio || 1);
+    const base = this.pixelRatio;
+    this.renderer.setPixelRatio(Math.max(1, base * QUALITY_SCALE[this.quality]!));
     this.renderer.setSize(this.width, this.height, false);
     this.updateProjection();
     if (this.districtId) this.frameDistrict();
@@ -610,8 +610,8 @@ export class CityWorld {
     this.sun.castShadow = next < 3;
     this.dirtyShadows = true;
     // Only the render resolution changes; the camera stays where the player put it.
-    const base = this.width < 600 ? 1 : this.pixelRatio;
-    this.renderer.setPixelRatio(Math.max(0.5, base * QUALITY_SCALE[next]!));
+    const base = this.pixelRatio;
+    this.renderer.setPixelRatio(Math.max(1, base * QUALITY_SCALE[next]!));
     this.renderer.setSize(this.width, this.height, false);
   }
 
@@ -868,7 +868,7 @@ export class CityWorld {
     if (this.currentTool?.kind !== "bulldoze") {
       let best: { id: string; d: number } | null = null;
       for (const b of this.sim.buildings) {
-        if (b.stored < 1) continue;
+        if (!coinReady(b)) continue;
         const record = this.records.get(b.id);
         if (!record) continue;
         const projected = record.position.clone().project(this.camera);
@@ -1632,6 +1632,7 @@ export class CityWorld {
   private place(rec: BuildingRecord, remodeled = false) {
     const detail = this.detailOf(rec);
     rec.height = modelHeight(rec.kind, rec.level, detail) + 0.02;
+    rec.position.y = LAND_HEIGHT + Math.max(2.6, rec.height + 1.1);
     this.heights.set(cellKey(rec.c, rec.r), rec.height);
     const batch = rec.visible ? this.batchFor(rec.kind, rec.level, detail, rec.shadow) : null;
     if (batch === rec.batch) {
@@ -2157,7 +2158,7 @@ export class CityWorld {
   private coinsAt = 0;
   private coinMatrix = new THREE.Matrix4();
   private coinPoint = new THREE.Vector3();
-  private coinScale = new THREE.Vector3(1.28, 1.28, 1.28);
+  private coinScale = new THREE.Vector3(1.05, 1.05, 1.05);
 
   private coinMesh() {
     if (this.coins) return this.coins;
@@ -2200,7 +2201,7 @@ export class CityWorld {
       shown.length = 0;
       const candidates: { rec: BuildingRecord; d: number }[] = [];
       for (const b of sim.buildings) {
-        if (b.stored < 1) continue;
+        if (!coinReady(b)) continue;
         const rec = this.records.get(b.id);
         if (!rec || !rec.batch) continue;
         const p = this.coinPoint.copy(rec.position).project(this.camera);
@@ -2217,7 +2218,7 @@ export class CityWorld {
       if (rec.src.stored < 1 || !this.records.has(rec.id)) continue;
       this.coinPoint.set(
         rec.x,
-        LAND_HEIGHT + 5.15 + Math.sin(this.elapsed * 2 + rec.c) * 0.2,
+        rec.position.y + Math.sin(this.elapsed * 2 + rec.c) * 0.15,
         rec.z,
       );
       this.coinMatrix.compose(this.coinPoint, this.camera.quaternion, this.coinScale);
@@ -2316,7 +2317,7 @@ const SHADOW_REACH = 95;
 /** Most dust rings started in one frame. */
 const MAX_PUFFS = 8;
 /** Most coins drawn at once. */
-const COIN_CAP = 120;
+const COIN_CAP = 36;
 /** Road meshes are built per square chunk of this many cells. */
 const ROAD_CHUNK = 48;
 const roadChunkId = (c: number, r: number) =>

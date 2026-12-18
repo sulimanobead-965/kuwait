@@ -663,7 +663,7 @@ export function CityHud({
         {snap.started && <WeatherOverlay snap={snap} />}
         {snap.started && (
           <div
-            className={`pointer-events-auto absolute left-14 z-10 flex w-[min(17rem,calc(100vw-8.5rem))] flex-col gap-1 ${ownership ? "top-44" : "top-[4.75rem]"}`}
+            className={`pointer-events-auto absolute left-14 z-10 flex w-[min(17rem,calc(100vw-8.5rem))] flex-col gap-1 ${ownership ? "top-44" : "top-[6.4rem]"}`}
             dir={dir}
           >
             <DilemmaCard snap={snap} onEstate={onEstate} />

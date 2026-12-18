@@ -50,9 +50,10 @@
 }
 
 .game-shell {
-  position: relative;
+  /* Pinned to every edge so no page colour shows under the bar on home-screen launch. */
+  position: fixed;
+  inset: 0;
   display: flex;
-  height: 100dvh;
   flex-direction: column;
   overflow: hidden;
   user-select: none;
