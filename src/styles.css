@@ -53,8 +53,6 @@
   /* Pinned to every edge so no page colour shows under the bar on home-screen launch. */
   position: fixed;
   inset: 0;
-  /* iOS home-screen apps can report a viewport shorter than the screen; app/index.html measures the gap. */
-  bottom: calc(-1 * var(--shell-gap, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1691,4 +1689,41 @@ body {
 
 .glass-sheet .sc-on.border-sc-ink {
   border-color: var(--g-acc);
+}
+
+/* Budget button: a green dot while there is income waiting to be collected. */
+.glass-dot {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--g-acc);
+  box-shadow: 0 0 0 2px #fff;
+}
+
+/* iOS home-screen launch can leave a strip under the page that only the page background
+   reaches: the dock then sits flush on the bottom edge and that strip matches it. */
+html.ios-gap,
+html.ios-gap body {
+  background: #f8f9fa;
+}
+
+html.ios-gap .glass-dock {
+  margin: 0;
+  max-width: none;
+  border-radius: 1.4rem 1.4rem 0 0;
+  border-bottom: 0;
+  background: #f8f9fa;
+  box-shadow: 0 -2px 10px rgb(32 33 36 / 0.12);
+}
+
+html.ios-gap .sc-status.safe-bottom {
+  padding-bottom: 0;
+}
+
+html.ios-gap .sc-status.safe-bottom {
+  padding-left: 0;
+  padding-right: 0;
 }

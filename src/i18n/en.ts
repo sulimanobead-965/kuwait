@@ -790,8 +790,8 @@ export const EN: Record<string, string> = {
     "Pave a road: tap the Roads button, then drag your finger across the land.",
   "ابنِ بيتاً: افتح «سكن وتجارة»، اختر فيلا، ثم اضغط أرضاً بجانب طريق.":
     "Build a home: open “Housing & commerce”, pick a villa, then tap a lot next to a road.",
-  "اجمع الدخل: اضغط العملة الذهبية فوق المباني أو زر «اجمع».":
-    "Collect income: tap the gold coins over buildings or the “Collect” button.",
+  "اجمع الدخل: اضغط العملة الذهبية فوق المباني أو من قائمة «الميزانية».":
+    "Collect income: tap the gold coins over buildings or use the Budget menu.",
   "رقِّ مبنى: اضغط أي مبنى ثم «ترقّي». التجارة تصير ناطحة سحاب في المستوى ٥.":
     "Upgrade a building: tap any building, then “Upgrade”. Shops become skyscrapers at level 5.",
   "افتح الميزانية: الضرائب ومصاريف السكن والتعليم والصحة تحدد رضا الناس.":

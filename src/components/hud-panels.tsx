@@ -147,7 +147,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "99";
+export const GAME_VERSION = "100";
 
 export function MoreSheet({
   snap,
@@ -1368,7 +1368,7 @@ export const TUTORIAL: { text: string; target: string }[] = [
     text: "ابنِ بيتاً: افتح «سكن وتجارة»، اختر فيلا، ثم اضغط أرضاً بجانب طريق.",
     target: "tool-homes",
   },
-  { text: "اجمع الدخل: اضغط العملة الذهبية فوق المباني أو زر «اجمع».", target: "collect" },
+  { text: "اجمع الدخل: اضغط العملة الذهبية فوق المباني أو من قائمة «الميزانية».", target: "collect" },
   {
     text: "رقِّ مبنى: اضغط أي مبنى ثم «ترقّي». التجارة تصير ناطحة سحاب في المستوى ٥.",
     target: "upgrade",

@@ -671,14 +671,6 @@ export function CityHud({
     <>
       <div className="pointer-events-none absolute inset-0 z-10">
         {snap.started && <WeatherOverlay snap={snap} />}
-        {snap.started && (
-          <div
-            className={`pointer-events-auto absolute left-14 z-10 flex w-[min(17rem,calc(100vw-8.5rem))] flex-col gap-1 ${ownership ? "top-44" : "hud-under-badge"}`}
-            dir={dir}
-          >
-            <DilemmaCard snap={snap} onEstate={onEstate} />
-          </div>
-        )}
         {snap.started && ownership && (
           <div
             className="pointer-events-auto absolute left-1/2 top-2 z-10 w-[min(22rem,70vw)] -translate-x-1/2 rounded-md bg-sc-mint/95 p-2 text-sc-ink shadow"
@@ -745,7 +737,6 @@ export function CityHud({
             </button>
           </div>
         )}
-        {snap.started && !panel && <MissionBar snap={snap} onOpen={() => togglePanel("advisors")} />}
         {snap.started && (
           <FlashEvents snap={snap} paused={!!panel || tutorial >= 0 || !!celebration} onEstate={onEstate} />
         )}
@@ -780,19 +771,6 @@ export function CityHud({
         )}
       </div>
 
-      {snap.district && snap.started && (
-        <div className="pointer-events-none absolute bottom-48 left-1/2 z-20 -translate-x-1/2">
-          <button
-            type="button"
-            data-testid="current-district"
-            onClick={onFocusDistrict}
-            className="district-focus pointer-events-auto"
-          >
-            {t(districtById(snap.district)?.name ?? "")} ·{" "}
-            {t(snap.district === "free" ? "عرض المدينة" : "عرض القطع")}
-          </button>
-        </div>
-      )}
       <div className="pointer-events-none absolute inset-0 z-20 flex flex-col">
         <div className="relative min-h-0 flex-1">
           <div className="absolute inset-x-0 top-2 flex flex-col items-center gap-1 px-16">
@@ -964,7 +942,14 @@ export function CityHud({
                 {panel === "laws" && (
                   <Laws snap={snap} onOrdinance={onOrdinance} onLawBudget={onLawBudget} />
                 )}
-                {panel === "advisors" && <Advisors snap={snap} />}
+                {panel === "advisors" && (
+                  <>
+                    <div className="mb-2">
+                      <DilemmaCard snap={snap} onEstate={onEstate} />
+                    </div>
+                    <Advisors snap={snap} />
+                  </>
+                )}
                 {panel === "disasters" && (
                   <>
                     <Disasters snap={snap} onDisaster={onDisaster} onRandom={onRandom} />
@@ -1199,19 +1184,6 @@ export function CityHud({
                 }}
               />
             )}
-            {stored > 0 && (
-              <button
-                type="button"
-                data-tut="collect"
-                data-testid="collect-all"
-                onClick={onCollect}
-                aria-label={t("اجمع {amount}", { amount: money(stored) })}
-                className="glass-collect pointer-events-auto"
-              >
-                <Banknote size={18} strokeWidth={2.4} aria-hidden="true" />
-                {t("اجمع {amount}", { amount: money(stored) })}
-              </button>
-            )}
             <NewsTicker toasts={toasts} dir={dir} />
             <div className="hud-actions glass-dock" dir={dir}>
               <Menu
@@ -1253,7 +1225,12 @@ export function CityHud({
                 tut="menu-budget"
                 testid="menu-budget"
                 onClick={() => togglePanel("budget")}
-                icon={<Wallet size={20} />}
+                icon={
+                  <span className="relative" data-tut="collect">
+                    <Wallet size={20} />
+                    {stored > 0 && <span className="glass-dot" aria-label={t("اجمع {amount}", { amount: money(stored) })} />}
+                  </span>
+                }
               >
                 {t("الميزانية")}
               </Menu>
