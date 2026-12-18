@@ -784,7 +784,7 @@ export const EN: Record<string, string> = {
     "Now: {residents} residents · {happy}% approval · price index {index}",
 
   // ------------------------------------------------------------ tutorial
-  "أهلاً يا مساعد المختار! هذا حيّك. شغّل الوقت من زر ▶ أسفل الشاشة.":
+  "أهلاً يا مساعد المختار! هذا حيّك. شغّل الوقت من زر ▶ أعلى الشاشة.":
     "Welcome, Assistant Mukhtar! This is your district. Start time with the ▶ button at the bottom.",
   "ارصف طريقاً: اضغط زر الطرق ثم اسحب بإصبعك على الأرض.":
     "Pave a road: tap the Roads button, then drag your finger across the land.",
@@ -2170,4 +2170,6 @@ export const EN: Record<string, string> = {
   "زاد احتياطي الخزينة": "the treasury reserve grew",
   "مكافأة للموظفين": "Bonus for employees",
   "الموظفين فرحانين بالمكافأة": "employees are happy with the bonus",
+  "بناء": "Build",
+  "رضا {n}%": "Approval {n}%",
 };

@@ -38,6 +38,7 @@ import {
   Wallet,
   Globe2,
   Map as MapIcon,
+  MoreHorizontal,
 } from "lucide-react";
 import { CATALOG, kindsIn, maxLevelOf, ROAD_COST, type Category, type Kind } from "@/game/catalog";
 import {
@@ -191,6 +192,15 @@ const PANEL_GROUPS: { title: string; tabs: { id: Panel; label: string }[] }[] = 
 const inGroup = (p: Panel | null, i: number) => p !== null && PANEL_GROUPS[i]!.tabs.some((tab) => tab.id === p);
 const groupOf = (p: Panel | null) => (p ? PANEL_GROUPS.find((g) => g.tabs.some((tab) => tab.id === p)) : undefined);
 const BUDGET_GROUP: Panel[] = PANEL_GROUPS[0]!.tabs.map((tab) => tab.id);
+
+/** The build tray's tabs: every building family in one place. */
+const BUILD_TABS: [Category, string][] = [
+  ["housing", "سكن"],
+  ["commerce", "تجارة"],
+  ["services", "خدمات"],
+  ["industry", "صناعة"],
+  ["landmarks", "معالم"],
+];
 
 type Panel =
   | "graphs"
@@ -685,98 +695,55 @@ export function CityHud({
           </div>
         )}
         {snap.started && (
-          <div className="hud-tools safe-top pointer-events-auto absolute right-1 top-0 flex flex-col items-center gap-1 pt-2">
-            <Round
-              label={t("سكن وتجارة")}
-              tut="tool-homes"
-              on={tray && (cat === "housing" || cat === "commerce")}
-              onClick={() => openCat("housing")}
+          <div className="hud-strip glass pointer-events-auto absolute flex items-center gap-1.5" dir={dir}>
+            <button
+              type="button"
+              data-testid="rank"
+              onClick={() => togglePanel("advisors")}
+              className="hud-badge flex min-w-0 flex-1 items-center gap-1.5 text-start"
             >
-              <LayoutGrid size={18} />
-            </Round>
-            <Round
-              label={t("طرق")}
-              tut="tool-road"
-              on={tool?.kind === "road"}
-              onClick={() => {
-                setTray(false);
-                onRoad();
-              }}
-            >
-              <Route size={18} />
-            </Round>
-            <Round
-              label={t("تنظيم منطقة")}
-              on={tool?.kind === "zone" || zone !== null}
-              onClick={onZone}
-            >
-              <Grid2x2 size={18} />
-            </Round>
-            <Round
-              label={t("كهرباء وماء وخدمات")}
-              on={tray && cat === "services"}
-              onClick={() => openCat("services")}
-            >
-              <Zap size={18} />
-            </Round>
-            <Round
-              label={t("معالم")}
-              on={tray && cat === "landmarks"}
-              onClick={() => openCat("landmarks")}
-            >
-              <Landmark size={18} />
-            </Round>
-            <Round
-              label={t("صناعة وميناء ومصفاة")}
-              on={tray && cat === "industry"}
-              onClick={() => openCat("industry")}
-            >
-              <Factory size={18} />
-            </Round>
-            <Round
-              label={t("هدم")}
-              on={tool?.kind === "bulldoze"}
-              onClick={() => {
-                setTray(false);
-                onBulldoze();
-              }}
-            >
-              <Trash2 size={18} />
-            </Round>
-            <Round
-              label={t("هدم منطقة")}
-              on={tool?.kind === "demolish"}
-              onClick={() => {
-                setTray(false);
-                onDemolish();
-              }}
-            >
-              <Eraser size={18} />
-            </Round>
-            <Rci r={dem.r} c={dem.c} i={dem.i} />
-          </div>
-        )}
-        {snap.started && (
-          <button
-            type="button"
-            data-testid="rank"
-            onClick={() => togglePanel("advisors")}
-            className="hud-badge nv-glass pointer-events-auto absolute left-2 top-0 mt-2 flex flex-col items-start rounded-2xl px-2.5 py-1.5 text-start text-white"
-            dir={dir}
-          >
-            <span className="flex items-center gap-1.5 text-sm font-extrabold">
               <span className="text-2xl leading-none">{player.avatar}</span>
-              <span className="flex flex-col leading-tight">
-                <span data-testid="player-label">{player.name}</span>
-                <span className="flex items-center gap-1 text-xs text-sc-gold">
-                  <Trophy size={12} /> {t(RANKS[rankOf(st.residents)]!.title)}
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate text-[13px] font-extrabold" data-testid="player-label">{player.name}</span>
+                <span className={`truncate text-[11px] font-bold ${st.happy < 40 ? "text-coral" : "glass-good"}`}>
+                  {t("رضا {n}%", { n: st.happy })} · <span dir="ltr" data-hud="date">{formatCityDate(snap.day)}</span>
                 </span>
               </span>
+            </button>
+            <span
+              className={`hud-stat ${snap.coins < 0 ? "text-coral" : ""}`}
+              data-testid="coins"
+              id="hud-coins"
+              title={t(RANKS[rankOf(st.residents)]!.title)}
+            >
+              <Banknote size={14} className="glass-accent" />
+              <span dir="ltr">{money(snap.coins)}</span>
             </span>
-            <span className={`text-xs font-bold ${st.happy < 40 ? "text-coral" : "text-sc-lime"}`}>
-              {t("رضا الناس {n}%", { n: st.happy })}
+            <span className="hud-stat" title={t("السكان")}>
+              <Users size={14} className="glass-accent" />
+              <span dir="ltr">{money(st.residents)}</span>
             </span>
-          </button>
+            <button
+              type="button"
+              data-tut="speed-1"
+              aria-label={snap.speed === 0 ? t("تشغيل") : t("إيقاف")}
+              aria-pressed={snap.speed > 0}
+              onClick={() => onSpeed(snap.speed === 0 ? 1 : 0)}
+              className="glass-play"
+            >
+              {snap.speed === 0 ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
+            </button>
+            <button
+              type="button"
+              aria-label={t("أسرع")}
+              data-testid="speed-cycle"
+              onClick={() => onSpeed(snap.speed >= 3 ? 1 : ((snap.speed + 1) as 1 | 2 | 3))}
+              className="glass-speed"
+              dir="ltr"
+            >
+              ×{Math.max(1, snap.speed)}
+            </button>
+          </div>
         )}
         {snap.started && !panel && <MissionBar snap={snap} onOpen={() => togglePanel("advisors")} />}
         {snap.started && (
@@ -785,18 +752,20 @@ export function CityHud({
         {snap.started && (
           <div className="hud-left pointer-events-auto absolute flex flex-col gap-2">
             <PeopleButton unread={unreadCount(snap)} onClick={() => togglePanel("people")} />
-            <Round label={t("تقريب")} onClick={() => onZoom(1.28)}>
-              <Plus size={18} />
-            </Round>
-            <Round label={t("تبعيد")} onClick={() => onZoom(1 / 1.28)}>
-              <Minus size={18} />
-            </Round>
-            <Round label={t("لف الخريطة يساراً")} onClick={() => onRotate(-45)}>
-              <RotateCcw size={18} />
-            </Round>
-            <Round label={t("لف الخريطة يميناً")} onClick={() => onRotate(45)}>
-              <RotateCw size={18} />
-            </Round>
+            <span className="hud-fine flex flex-col gap-2">
+              <Round label={t("تقريب")} onClick={() => onZoom(1.28)}>
+                <Plus size={18} />
+              </Round>
+              <Round label={t("تبعيد")} onClick={() => onZoom(1 / 1.28)}>
+                <Minus size={18} />
+              </Round>
+              <Round label={t("لف الخريطة يساراً")} onClick={() => onRotate(-45)}>
+                <RotateCcw size={18} />
+              </Round>
+              <Round label={t("لف الخريطة يميناً")} onClick={() => onRotate(45)}>
+                <RotateCw size={18} />
+              </Round>
+            </span>
             <Round
               label={t("البوصلة: اضغط ليصير الشمال للأعلى")}
               testid="compass"
@@ -1117,27 +1086,34 @@ export function CityHud({
               </div>
             )}
             {tray && tool?.kind !== "road" && tool?.kind !== "bulldoze" && (
-              <div className="pt-2">
-                {(cat === "housing" || cat === "commerce") && (
-                  <div className="mb-1 flex gap-1 px-2">
+              <div className="glass-sheet pt-2">
+                <div className="mb-1 flex items-center gap-1 overflow-x-auto px-2">
+                  {BUILD_TABS.map(([id, label]) => (
                     <button
+                      key={id}
                       type="button"
-                      aria-pressed={cat === "housing"}
-                      onClick={() => onCategory("housing")}
-                      className={`sc-menu px-3 text-sm ${cat === "housing" ? "sc-on" : ""}`}
+                      aria-pressed={cat === id}
+                      onClick={() => onCategory(id)}
+                      className={`glass-chip shrink-0 ${cat === id ? "on" : ""}`}
                     >
-                      {t("سكن")}
+                      {t(label)}
                     </button>
-                    <button
-                      type="button"
-                      aria-pressed={cat === "commerce"}
-                      onClick={() => onCategory("commerce")}
-                      className={`sc-menu px-3 text-sm ${cat === "commerce" ? "sc-on" : ""}`}
-                    >
-                      {t("تجارة")}
-                    </button>
-                  </div>
-                )}
+                  ))}
+                  <button
+                    type="button"
+                    aria-pressed={tool?.kind === "zone" || zone !== null}
+                    onClick={() => {
+                      setTray(false);
+                      onZone();
+                    }}
+                    className="glass-chip shrink-0"
+                  >
+                    <Grid2x2 size={13} /> {t("تنظيم منطقة")}
+                  </button>
+                  <span className="ms-auto shrink-0">
+                    <Rci r={dem.r} c={dem.c} i={dem.i} />
+                  </span>
+                </div>
                 <div className="flex gap-2 overflow-x-auto px-2 pb-1">
                   {cards.map((def) => {
                     const price = priceOf(def.cost, snap);
@@ -1179,7 +1155,7 @@ export function CityHud({
               </div>
             )}
             {tool?.kind === "road" && (
-              <p className="px-3 pt-2 text-xs font-bold text-sc-lime">
+              <p className="glass-sheet px-3 py-2 text-xs font-bold">
                 {t(
                   "اسحب والطريق يلف مع اليابسة. الشوارع الرئيسية ثابتة في الأحياء، والجانبي بين القطع.",
                 )}{" "}
@@ -1189,12 +1165,15 @@ export function CityHud({
               </p>
             )}
             {tool?.kind === "bulldoze" && (
-              <p className="px-3 pt-2 text-xs font-bold text-sc-gold">
-                {t("اضغط مبنى أو طريق. يرجع لك نصف التكلفة.")}
-              </p>
+              <div className="glass-sheet flex items-center gap-2 px-3 py-2">
+                <p className="flex-1 text-xs font-bold glass-warn">{t("اضغط مبنى أو طريق. يرجع لك نصف التكلفة.")}</p>
+                <button type="button" onClick={onDemolish} className="glass-chip shrink-0">
+                  <Eraser size={13} /> {t("هدم منطقة")}
+                </button>
+              </div>
             )}
             {tool?.kind === "demolish" && !zone && (
-              <p className="px-3 pt-2 text-xs font-bold text-sc-gold">
+              <p className="glass-sheet glass-warn px-3 py-2 text-xs font-bold">
                 {t("اسحب بإصبع لتحديد منطقة الهدم ثم أكّد. حرّك الخريطة بإصبعين، أو اسحب إلى طرف الشاشة لتتحرك معك.")}
               </p>
             )}
@@ -1220,7 +1199,55 @@ export function CityHud({
                 }}
               />
             )}
-            <div className="hud-actions flex gap-1.5 px-2 py-2">
+            {stored > 0 && (
+              <button
+                type="button"
+                data-tut="collect"
+                data-testid="collect-all"
+                onClick={onCollect}
+                aria-label={t("اجمع {amount}", { amount: money(stored) })}
+                className="glass-collect pointer-events-auto"
+              >
+                <Banknote size={18} strokeWidth={2.4} aria-hidden="true" />
+                {t("اجمع {amount}", { amount: money(stored) })}
+              </button>
+            )}
+            <NewsTicker toasts={toasts} dir={dir} />
+            <div className="hud-actions glass-dock" dir={dir}>
+              <Menu
+                on={tray && tool?.kind !== "road" && tool?.kind !== "bulldoze"}
+                tut="tool-homes"
+                testid="menu-build"
+                onClick={() =>
+                  tray ? setTray(false) : openCat(BUILD_TABS.some(([id]) => id === cat) ? cat : "housing")
+                }
+                icon={<Building2 size={20} />}
+              >
+                {t("بناء")}
+              </Menu>
+              <Menu
+                on={tool?.kind === "road"}
+                tut="tool-road"
+                testid="menu-road"
+                onClick={() => {
+                  setTray(false);
+                  onRoad();
+                }}
+                icon={<Route size={20} />}
+              >
+                {t("طرق")}
+              </Menu>
+              <Menu
+                on={tool?.kind === "bulldoze" || tool?.kind === "demolish"}
+                testid="menu-bulldoze"
+                onClick={() => {
+                  setTray(false);
+                  onBulldoze();
+                }}
+                icon={<Trash2 size={20} />}
+              >
+                {t("هدم")}
+              </Menu>
               <Menu
                 on={panel !== null && BUDGET_GROUP.includes(panel)}
                 tut="menu-budget"
@@ -1230,73 +1257,10 @@ export function CityHud({
               >
                 {t("الميزانية")}
               </Menu>
-              <Menu on={inGroup(panel, 3)} testid="menu-companies" onClick={() => togglePanel("companies")} icon={<Globe2 size={20} />}>
-                {t("الاستثمار")}
-              </Menu>
-              <Menu on={inGroup(panel, 1)} testid="menu-board" onClick={() => togglePanel("board")} icon={<Landmark size={20} />}>
-                {t("المجلس")}
-              </Menu>
-              {stored > 0 ? (
-                <button
-                  type="button"
-                  data-tut="collect"
-                  data-testid="collect-all"
-                  onClick={onCollect}
-                  aria-label={t("اجمع {amount}", { amount: money(stored) })}
-                  title={t("اجمع {amount}", { amount: money(stored) })}
-                  className="sc-menu sc-on grid min-w-0 flex-1 place-items-center px-1"
-                >
-                  <Banknote size={24} strokeWidth={2.4} aria-hidden="true" />
-                </button>
-              ) : null}
-              <Menu on={more} testid="menu-more" onClick={() => setMore((m) => !m)} icon={<MapIcon size={20} />}>
+              <Menu on={more || inGroup(panel, 3) || inGroup(panel, 1)} testid="menu-more" onClick={() => setMore((m) => !m)} icon={<MoreHorizontal size={20} />}>
                 {t("المزيد")}
               </Menu>
             </div>
-            <div className="hud-status flex items-center gap-1 overflow-x-auto px-2 pb-2" dir="ltr">
-              <Round label={t("إيقاف")} on={snap.speed === 0} onClick={() => onSpeed(0)}>
-                <Pause size={16} />
-              </Round>
-              <Round
-                label={t("تشغيل")}
-                tut="speed-1"
-                on={snap.speed === 1}
-                onClick={() => onSpeed(1)}
-              >
-                <Play size={16} />
-              </Round>
-              <Round label={t("سريع")} on={snap.speed === 2} onClick={() => onSpeed(2)}>
-                <FastForward size={16} />
-              </Round>
-              <Round label={t("أسرع")} on={snap.speed === 3} onClick={() => onSpeed(3)}>
-                <ChevronsRight size={16} />
-              </Round>
-              <span className="sc-lcd shrink-0 text-sm" dir="ltr" data-hud="date">
-                {formatCityDate(snap.day)}
-              </span>
-              <span
-                className={`sc-lcd shrink-0 text-sm ${snap.coins < 0 ? "text-coral" : ""}`}
-                data-testid="coins"
-                id="hud-coins"
-              >
-                <span dir="ltr">{money(snap.coins)}</span>
-                <span className="text-xs">{currency()}</span>
-              </span>
-              <span className="sc-lcd shrink-0 gap-1 text-sm" title={t("السكان")}>
-                <Users size={13} />
-                <span dir="ltr">{money(st.residents)}</span>
-              </span>
-            </div>
-            <button
-              type="button"
-              className="hud-ticker sc-ticker flex w-full items-center px-3 text-start text-sm"
-              dir={dir}
-              data-testid="ticker"
-              onClick={() => togglePanel("voices")}
-            >
-              <span className="truncate">{line}</span>
-            </button>
-            <NewsTicker toasts={toasts} dir={dir} />
           </footer>
         )}
         {snap.started && tutorial >= 0 && !panel && (

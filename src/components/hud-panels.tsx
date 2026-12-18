@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ScrollText,
   Siren,
+  Globe2,
   Users,
   Languages,
   X,
@@ -124,6 +125,7 @@ export function LangPicker({ className = "" }: { className?: string }) {
 
 export type MoreAction =
   | "districts"
+  | "companies"
   | "graphs"
   | "laws"
   | "advisors"
@@ -145,7 +147,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "98";
+export const GAME_VERSION = "99";
 
 export function MoreSheet({
   snap,
@@ -191,6 +193,8 @@ export function MoreSheet({
               : t("التقارير وآراء الناس"),
           icon: <Newspaper size={20} />,
         },
+        { id: "companies", label: t("الاستثمار"), icon: <Globe2 size={20} /> },
+        { id: "board", label: t("المجلس"), icon: <Landmark size={20} /> },
         { id: "disasters", label: t("الكوارث والأزمات"), icon: <Siren size={20} /> },
         { id: "people", label: t("اللاعبون"), icon: <Users size={20} /> },
         { id: "me", label: t("ملفي"), icon: <Award size={20} /> },
@@ -1358,7 +1362,7 @@ export function WelcomeBack({
 // ------------------------------------------------------------------ tutorial
 
 export const TUTORIAL: { text: string; target: string }[] = [
-  { text: "أهلاً يا مساعد المختار! هذا حيّك. شغّل الوقت من زر ▶ أسفل الشاشة.", target: "speed-1" },
+  { text: "أهلاً يا مساعد المختار! هذا حيّك. شغّل الوقت من زر ▶ أعلى الشاشة.", target: "speed-1" },
   { text: "ارصف طريقاً: اضغط زر الطرق ثم اسحب بإصبعك على الأرض.", target: "tool-road" },
   {
     text: "ابنِ بيتاً: افتح «سكن وتجارة»، اختر فيلا، ثم اضغط أرضاً بجانب طريق.",

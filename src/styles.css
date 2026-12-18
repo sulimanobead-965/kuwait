@@ -1368,3 +1368,327 @@ body {
 .hud-under-badge {
   top: calc(env(safe-area-inset-top) + 5.2rem);
 }
+
+/* ───────── White glass theme (v99): light frosted panels, grey icons, one green accent. ───────── */
+:root {
+  --g-bg: rgb(255 255 255 / 0.88);
+  --g-ink: #3c4043;
+  --g-mute: #5f6368;
+  --g-line: rgb(60 64 67 / 0.12);
+  --g-acc: #1e8e3e;
+  --g-acc-soft: #e6f4ea;
+  --g-shadow: 0 2px 10px rgb(32 33 36 / 0.18);
+  --color-sc-mint: #ffffff;
+  --color-sc-ink: #3c4043;
+}
+
+.glass,
+.nv-glass,
+.glass-sheet,
+.glass-dock,
+.district-focus,
+.view-3d-badge,
+.graphics-note {
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: var(--g-bg);
+  color: var(--g-ink);
+  box-shadow: var(--g-shadow);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  text-shadow: none;
+}
+
+.nv-glass .text-white,
+.nv-glass.text-white {
+  color: inherit;
+}
+
+.nv-glass .text-sc-gold,
+.mission-bar .text-sc-gold {
+  color: var(--g-acc);
+}
+
+.glass-good,
+.glass-accent {
+  color: var(--g-acc);
+}
+
+.glass-warn {
+  color: #b3541e;
+}
+
+/* Top strip: who you are, money, people, date and the clock. */
+.hud-strip {
+  top: calc(env(safe-area-inset-top) + 0.5rem);
+  left: max(0.5rem, env(safe-area-inset-left));
+  right: max(0.5rem, env(safe-area-inset-right));
+  border-radius: 1.4rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.6rem;
+  z-index: 12;
+}
+
+.hud-strip .hud-badge {
+  position: static;
+}
+
+.hud-stat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  border-radius: 999px;
+  background: rgb(60 64 67 / 0.06);
+  padding: 0.25rem 0.45rem;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.glass-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: var(--g-acc);
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(30 142 62 / 0.35);
+}
+
+.glass-speed {
+  flex: none;
+  min-width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: rgb(60 64 67 / 0.08);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mission-bar {
+  top: calc(env(safe-area-inset-top) + 4.05rem);
+  left: auto;
+  right: max(0.5rem, env(safe-area-inset-right));
+  min-height: 0;
+  max-width: 13rem;
+  margin-top: 0;
+  border-radius: 1rem;
+  padding: 0.3rem 0.6rem;
+}
+
+.mission-bar .mission-track {
+  background: rgb(60 64 67 / 0.12);
+}
+
+.mission-bar .mission-fill {
+  background: var(--g-acc);
+}
+
+.hud-under-badge {
+  top: calc(env(safe-area-inset-top) + 8.2rem);
+}
+
+.flash-card {
+  top: calc(env(safe-area-inset-top) + 8rem);
+}
+
+.hud-left {
+  top: calc(env(safe-area-inset-top) + 4.2rem);
+}
+
+/* Touch screens pinch to zoom and twist to turn: those buttons only show with a mouse. */
+@media (pointer: coarse) {
+  .hud-fine {
+    display: none !important;
+  }
+}
+
+.sc-round,
+.sc-x {
+  border: 1px solid rgb(255 255 255 / 0.8);
+  background: var(--g-bg);
+  color: var(--g-ink);
+  box-shadow: var(--g-shadow);
+  text-shadow: none;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.sc-menu {
+  border: 1px solid var(--g-line);
+  background: #fff;
+  color: var(--g-ink);
+  box-shadow: 0 1px 3px rgb(32 33 36 / 0.12);
+  text-shadow: none;
+}
+
+.sc-round svg,
+.sc-menu svg {
+  filter: none;
+}
+
+.sc-on,
+.sc-menu.sc-on,
+.sc-round.sc-on {
+  border-color: transparent;
+  background: var(--g-acc);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(30 142 62 / 0.35);
+  text-shadow: none;
+}
+
+.sc-choice,
+.more-item,
+.sc-textbtn {
+  border: 1px solid var(--g-line);
+  background: #fff;
+  color: var(--g-ink);
+  box-shadow: 0 1px 3px rgb(32 33 36 / 0.12);
+}
+
+.more-item:active {
+  background: var(--g-acc-soft);
+}
+
+.sc-title {
+  background: var(--g-acc-soft);
+  color: var(--g-ink);
+}
+
+.sc-panel {
+  border: 1px solid var(--g-line);
+  background: rgb(255 255 255 / 0.97);
+  color: var(--g-ink);
+  box-shadow: 0 12px 32px rgb(32 33 36 / 0.25);
+}
+
+.sc-round:focus-visible,
+.sc-menu:focus-visible,
+.sc-x:focus-visible,
+.sc-textbtn:focus-visible {
+  outline: 2px solid var(--g-acc);
+}
+
+/* Bottom: no slab, just a floating dock (and the build tray above it when open). */
+.sc-status {
+  display: block !important;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.glass-dock {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.15rem;
+  max-width: 30rem;
+  margin: 0 auto 0.5rem;
+  margin-inline: max(0.5rem, env(safe-area-inset-left));
+  border-radius: 1.5rem;
+  padding: 0.3rem;
+}
+
+@media (min-width: 31rem) {
+  .glass-dock {
+    margin-inline: auto;
+  }
+}
+
+.glass-dock .sc-menu,
+.glass-dock .sc-menu.sc-on {
+  min-height: 3.1rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--g-mute);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.glass-dock .sc-menu.sc-on {
+  color: var(--g-acc);
+}
+
+.glass-dock .sc-tab-icon {
+  border-radius: 999px;
+  padding: 0.2rem 0.9rem;
+}
+
+.glass-dock .sc-on .sc-tab-icon {
+  background: var(--g-acc-soft);
+}
+
+.glass-sheet {
+  margin: 0 0.5rem 0.4rem;
+  border-radius: 1.2rem;
+}
+
+.glass-sheet .text-sc-lime,
+.glass-sheet .text-sc-gold {
+  color: var(--g-acc);
+}
+
+.glass-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  border-radius: 999px;
+  background: rgb(60 64 67 / 0.07);
+  padding: 0 0.8rem;
+  color: var(--g-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.glass-chip.on,
+.glass-chip[aria-pressed="true"] {
+  background: var(--g-acc);
+  color: #fff;
+}
+
+.glass-collect {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 auto 0.45rem;
+  border-radius: 999px;
+  background: var(--g-acc);
+  padding: 0.45rem 1rem;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgb(30 142 62 / 0.4);
+}
+
+/* News: a quiet white pill over the dock, only while there is news. */
+.hud-news {
+  width: auto !important;
+  margin: 0 0.5rem 0.4rem;
+  border-radius: 999px;
+  background: var(--g-bg) !important;
+  color: var(--g-ink) !important;
+  box-shadow: var(--g-shadow);
+}
+
+.hud-news:empty {
+  display: none;
+}
+
+.mission-bar.text-white {
+  color: var(--g-ink);
+}
+
+.district-focus {
+  font-size: 0.8rem;
+}
+
+.glass-sheet .border-sc-ink {
+  border-color: var(--g-line);
+  border-radius: 0.9rem;
+}
+
+.glass-sheet .sc-on.border-sc-ink {
+  border-color: var(--g-acc);
+}
