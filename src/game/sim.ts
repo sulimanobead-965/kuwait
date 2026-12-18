@@ -101,6 +101,8 @@ export type Sim = {
   estate?: Estate;
   /** A new game's Sharq waterfront: coastal road, corniche, gardens, marinas (waterfront.ts). */
   waterfront?: boolean;
+  /** A free-zone city started without the ready-made ring roads and highways. */
+  noHighways?: boolean;
   /** Collect all buildings' income automatically every N game months (0 = by hand). */
   autoCollect?: number;
   /** A one-off emergency grant: extra happiness until this day. */
@@ -1594,7 +1596,7 @@ export function cellTaken(s: Sim, c: number, r: number) {
     // The corniche and its gardens stay open.
     (!!s.waterfront && waterfrontReserved().has(k)) ||
     // Under the smooth highways and coastal road (drawn over the grid).
-    (s.district === "free" && ribbonFootprint(s.district, s.waterfront).core.has(k)) ||
+    (s.district === "free" && ribbonFootprint(s.district, s.waterfront, !s.noHighways).core.has(k)) ||
     !islandOpen(s, c, r)
   );
 }
@@ -2058,7 +2060,7 @@ function collectOpen(
   for (let r = rA; r <= rB; r += 1) {
     for (let c = cA; c <= cB; c += 1) {
       const key = cellKey(c, r);
-      if (!isLand(c, r) || skip.has(key) || roadIsSchematic(s.district, key)) continue;
+      if (!isLand(c, r) || skip.has(key) || fixedRoad(s, key)) continue;
       if (cellTaken(s, c, r)) continue;
       cells.push({ c, r });
     }
@@ -2298,7 +2300,7 @@ function areaTables(s: Sim, blockParcels: boolean, blockSchematic: boolean) {
   const ix = cityIndex(s);
   const linked = linkedIslands(s);
   // New blocks and their ring streets keep a cell clear of the smooth highways.
-  const ribbonNear = s.district === "free" ? ribbonFootprint(s.district, s.waterfront).near : null;
+  const ribbonNear = s.district === "free" ? ribbonFootprint(s.district, s.waterfront, !s.noHighways).near : null;
   for (let r = 0; r < ROWS; r += 1) {
     let rowB = 0;
     let rowS = 0;
@@ -2312,7 +2314,7 @@ function areaTables(s: Sim, blockParcels: boolean, blockSchematic: boolean) {
         !!ribbonNear?.has(k) ||
         (s.sites.length > 0 && siteAt(s.sites, c, r) !== null) ||
         (blockParcels && !!s.district && s.district !== "free" && isDistrictLand(s.district, k)) ||
-        (blockSchematic && roadIsSchematic(s.district, k));
+        (blockSchematic && fixedRoad(s, k));
       rowB += bad ? 1 : 0;
       rowS += isLand(c, r) && coastal(c, r) ? 1 : 0;
       blocked[(r + 1) * W + c + 1] = blocked[r * W + c + 1]! + rowB;
@@ -2761,7 +2763,7 @@ export function bulldoze(s: Sim, c: number, r: number): Act {
     return { ok: true };
   }
   const k = cellKey(c, r);
-  if (roadIsSchematic(s.district, k)) return { ok: false, msg: t("الشارع الرئيسي ثابت في مخطط الحي") };
+  if (fixedRoad(s, k)) return { ok: false, msg: t("الشارع الرئيسي ثابت في مخطط الحي") };
   const ri = s.roads.indexOf(k);
   if (ri >= 0) {
     s.roads.splice(ri, 1);
@@ -2793,7 +2795,7 @@ export function demolishPreview(s: Sim, c0: number, r0: number, c1: number, r1: 
   for (const k of s.roads) {
     const [c, r] = k.split(",").map(Number) as [number, number];
     if (!inside(c, r)) continue;
-    if (fenced(s, c, r) || roadIsSchematic(s.district, k)) {
+    if (fenced(s, c, r) || fixedRoad(s, k)) {
       kept += 1;
       continue;
     }
@@ -3051,7 +3053,7 @@ function upkeepOf(s: Sim) {
   let n = 0;
   for (const b of s.buildings) n += (UPKEEP[b.kind] ?? 5) * (1 + (b.level - 1) * 0.5);
   // The municipality maintains a neighborhood's planned streets; yours cost a little.
-  for (const k of s.roads) if (!roadIsSchematic(s.district, k)) n += 0.3;
+  for (const k of s.roads) if (!fixedRoad(s, k)) n += 0.3;
   for (const key of Object.keys(ORDINANCE_COST) as (keyof Ordinances)[])
     if (s.ordinances[key] && s.lawBudget[key].period === "month") n += lawPayment(s, key);
   if (consulting(s)) n *= 0.85;
@@ -3562,7 +3564,12 @@ export function advanceQuest(s: Sim) {
 export function createInitialDistrict(district: DistrictId, seed = true): Sim {
   const s = createInitial();
   s.district = district;
-  s.roads = districtRoads(districtById(district)!);
+  // A new free-zone city starts clean: no ready-made ring roads crossing the empty
+  // desert, just the starter town; the player lays the roads as the city grows.
+  if (district === "free" && seed) {
+    s.noHighways = true;
+    s.roads = [];
+  } else s.roads = districtRoads(districtById(district)!);
   if (seed) seedStarter(s);
   return s;
 }
@@ -3692,6 +3699,10 @@ function seedWaterfront(s: Sim) {
 export const roadIsSchematic = (district: DistrictId | null | undefined, key: string) =>
   isSchematicRoad(district, key);
 
+/** A fixed road of the city's plan (none in a free zone started without highways). */
+const fixedRoad = (s: Sim, key: string): boolean =>
+  !(s.district === "free" && s.noHighways) && roadIsSchematic(s.district, key);
+
 export function loadSim(district?: DistrictId | null): Sim {
   if (typeof localStorage === "undefined")
     return district ? createInitialDistrict(district) : createInitial();
@@ -3724,6 +3735,7 @@ export function loadSim(district?: DistrictId | null): Sim {
     s.charity = loadCharity((p as { charity?: unknown }).charity);
     s.estate = loadEstate((p as { estate?: unknown }).estate);
     s.waterfront = Boolean((p as { waterfront?: unknown }).waterfront);
+    s.noHighways = Boolean((p as { noHighways?: unknown }).noHighways) || undefined;
     s.aidUntil = Math.max(0, Number(p.aidUntil) || 0);
     s.aidHappy = clamp(Number(p.aidHappy) || 0, 0, 30);
     if (Array.isArray(p.years)) s.years = p.years.filter((y) => y && typeof y === "object").slice(-60);
@@ -3825,7 +3837,7 @@ export function loadSim(district?: DistrictId | null): Sim {
       // Roads on land, and bridges over the sea.
       if (c >= 0 && r >= 0 && c < COLS && r < ROWS) roadCells.push(cellKey(c, r));
     }
-    if (s.district) roadCells.push(...districtRoads(districtById(s.district)!));
+    if (s.district && !(s.district === "free" && s.noHighways)) roadCells.push(...districtRoads(districtById(s.district)!));
     s.roads = [...new Set(roadCells)];
     const taken = new Set(s.roads);
     const buildings = pz.buildingsZ ? unpackBuildings(pz.buildingsZ) : Array.isArray(p.buildings) ? p.buildings : [];
@@ -3927,6 +3939,7 @@ export function saveSim(s: Sim) {
     charity: s.charity,
     estate: s.estate,
     waterfront: s.waterfront ? 1 : undefined,
+    noHighways: s.noHighways ? 1 : undefined,
     aidUntil: s.aidUntil,
     aidHappy: s.aidHappy,
     years: s.years,

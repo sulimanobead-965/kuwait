@@ -61,8 +61,13 @@ export function highwaysTrimmed(): Pt[][] {
   return out;
 }
 
-export function ribbonPaths(district: string | null | undefined, waterfront: boolean | undefined): Pt[][] {
+export function ribbonPaths(
+  district: string | null | undefined,
+  waterfront: boolean | undefined,
+  highways = true,
+): Pt[][] {
   if (district !== "free") return [];
+  if (!highways) return waterfront ? [waterfrontPlan().road] : [];
   return waterfront ? [...highwaysTrimmed(), waterfrontPlan().road] : highwayPaths();
 }
 
@@ -72,24 +77,24 @@ const memo = new Map<string, { core: Set<string>; near: Set<string> }>();
  * `core`: cells the ribbon's asphalt reaches (no grid road drawn, no building).
  * `near`: core plus a cell's margin (new blocks and their streets stay out).
  */
-let last: { district: unknown; wf: boolean; out: { core: Set<string>; near: Set<string> } } | null = null;
-export function ribbonFootprint(district: string | null | undefined, waterfront: boolean | undefined) {
+let last: { district: unknown; wf: boolean; hw: boolean; out: { core: Set<string>; near: Set<string> } } | null = null;
+export function ribbonFootprint(district: string | null | undefined, waterfront: boolean | undefined, highways = true) {
   // Called for every candidate lot: answer the common repeat without building a key.
-  if (last && last.district === district && last.wf === !!waterfront) return last.out;
-  const r = footprintOf(district, waterfront);
-  last = { district, wf: !!waterfront, out: r };
+  if (last && last.district === district && last.wf === !!waterfront && last.hw === highways) return last.out;
+  const r = footprintOf(district, waterfront, highways);
+  last = { district, wf: !!waterfront, hw: highways, out: r };
   return r;
 }
 
-function footprintOf(district: string | null | undefined, waterfront: boolean | undefined) {
-  const key = `${district}|${!!waterfront}`;
+function footprintOf(district: string | null | undefined, waterfront: boolean | undefined, highways: boolean) {
+  const key = `${district}|${!!waterfront}|${highways}`;
   const hit = memo.get(key);
   if (hit) return hit;
   const core = new Set<string>();
   const near = new Set<string>();
   const CORE = HALF + 0.35,
     NEAR = HALF + 1.4;
-  for (const path of ribbonPaths(district, waterfront))
+  for (const path of ribbonPaths(district, waterfront, highways))
     for (let i = 0; i + 1 < path.length; i += 1) {
       const [ac, ar] = path[i]!,
         [bc, br] = path[i + 1]!;

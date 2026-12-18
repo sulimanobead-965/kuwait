@@ -262,13 +262,30 @@ export function createTerrain() {
         `#include <color_fragment>
         if (vLandUp > 0.5) {
           vec2 p = vLandW.xz;
-          // One soft noise for the patches; one hash per small cell for grit and shrubs.
-          diffuseColor.rgb *= 0.9 + 0.2 * landNoise(p * 0.12);
-          vec2 g = floor(p * 4.0);
+          // Large, soft changes of tone (pale sand, warmer sand, a reddish cast in
+          // places) from a few layers of noise, so the desert never looks flat.
+          float n1 = landNoise(p * 0.03);
+          float n2 = landNoise(p * 0.085 + 7.3);
+          float n3 = landNoise(p * 0.24 + 3.1);
+          float tone = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
+          diffuseColor.rgb *= mix(vec3(0.86, 0.82, 0.77), vec3(1.09, 1.07, 1.02), smoothstep(0.22, 0.82, tone));
+          float rust = smoothstep(0.6, 0.88, landNoise(p * 0.016 + 11.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.04, 0.9, 0.78), rust * 0.5);
+          // Wind ripples on the dunes, bent by noise, only in the open patches.
+          float warp = landNoise(p * 0.05) * 6.0;
+          float ripple = sin(p.x * 1.15 + p.y * 0.42 + warp);
+          diffuseColor.rgb *= 1.0 + 0.06 * ripple * smoothstep(0.4, 0.8, n2);
+          // Fine gravel.
+          vec2 g = floor(p * 6.0);
           float h = landHash(g);
-          vec2 f = fract(p * 4.0) - 0.5;
-          if (h > 0.955 && dot(f, f) < 0.07) diffuseColor.rgb *= 0.74;
-          else if (h < 0.004 && dot(f, f) < 0.16) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.5, 0.26), 0.85);
+          vec2 f = fract(p * 6.0) - 0.5;
+          if (h > 0.982 && dot(f, f) < 0.09) diffuseColor.rgb *= 0.8;
+          // Low desert scrub grows in clumps, not scattered one by one.
+          float scrub = smoothstep(0.74, 0.82, landNoise(p * 0.055 + 19.0));
+          vec2 sg = floor(p * 2.2);
+          vec2 sf = fract(p * 2.2) - 0.5;
+          if (scrub > 0.0 && landHash(sg + 5.0) > 0.72 && dot(sf, sf) < 0.11)
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.47, 0.5, 0.3), 0.75 * scrub);
         }`,
       );
   };

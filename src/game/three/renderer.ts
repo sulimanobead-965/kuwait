@@ -1308,7 +1308,7 @@ export class CityWorld {
     // The free zone's highways (and a new game's coastal road): smooth lines, built
     // once per city; the waterfront scene comes with the coastal road.
     const wf = district === "free" && !!sim.waterfront;
-    const hwKey = `${district}|${wf}`;
+    const hwKey = `${district}|${wf}|${!sim.noHighways}`;
     if (hwKey !== this.highwayKey) {
       this.highwayKey = hwKey;
       if (this.highwayMesh) {
@@ -1322,7 +1322,7 @@ export class CityWorld {
         this.waterfront = null;
       }
       if (district === "free") {
-        const paths = ribbonPaths(district, wf);
+        const paths = ribbonPaths(district, wf, !sim.noHighways);
         this.highwayMesh = new THREE.Mesh(createHighways(paths), this.materials.opaque);
         this.highwayMesh.receiveShadow = true;
         this.highwayMesh.name = "highways";
@@ -1335,7 +1335,11 @@ export class CityWorld {
       // Grid road cells under a smooth road are not drawn (the ribbon covers them).
       this.hiddenRoads =
         district === "free"
-          ? new Set([...highwaySet(), ...(wf ? waterfrontPlan().roadCells : []), ...ribbonFootprint(district, wf).core])
+          ? new Set([
+              ...(sim.noHighways ? [] : highwaySet()),
+              ...(wf ? waterfrontPlan().roadCells : []),
+              ...ribbonFootprint(district, wf, !sim.noHighways).core,
+            ])
           : undefined;
       // Palms are placed around the highways: place them again now.
       this.refreshPalms(sim);
@@ -1808,12 +1812,12 @@ export class CityWorld {
     const matrix = new THREE.Matrix4();
     let index = 0;
     const MAX = 598;
-    const highways = sim.district === "free" ? highwaySet() : null;
+    const highways = sim.district === "free" && !sim.noHighways ? highwaySet() : null;
     const lots = new Set(sim.buildings.map((b) => `${b.c},${b.r}`));
     // Highway centre lines in world space, to keep every palm off the wide roads.
     const segs: [number, number, number, number][] = [];
     const wfPlan = sim.district === "free" && sim.waterfront ? waterfrontPlan() : null;
-    const paths = ribbonPaths(sim.district, !!wfPlan);
+    const paths = ribbonPaths(sim.district, !!wfPlan, !sim.noHighways);
     for (const path of paths)
       for (let i = 0; i + 1 < path.length; i += 1) {
         const a = cellWorld(path[i]![0], path[i]![1]),
