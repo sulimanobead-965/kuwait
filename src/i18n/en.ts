@@ -608,8 +608,8 @@ export const EN: Record<string, string> = {
   "ترقّي مجاني": "Free upgrade",
   "ترقّي {amount}": "Upgrade {amount}",
   مجاني: "Free",
-  "اسحب والطريق يلف مع اليابسة. الشوارع الرئيسية ثابتة في الأحياء، والجانبي بين القطع.":
-    "Drag and the road follows the land. Main roads are fixed in districts; side streets go between blocks.",
+  "اسحب والطريق يمشي مستقيم، ويلف زاوية لما تغيّر اتجاه إصبعك.":
+    "Drag and the road runs straight, turning a corner when your finger changes direction.",
   "مجاني.": "Free.",
   "{amount} د.ك.": "{amount} KD.",
   "اضغط مبنى أو طريق. يرجع لك نصف التكلفة.": "Tap a building or road. You get half the cost back.",

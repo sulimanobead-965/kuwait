@@ -153,6 +153,8 @@ export function CityGame() {
   const timeRef = useRef(0);
   const worldRef = useRef<CityWorld | FallbackCityWorld | null>(null);
   const lastRoadCell = useRef<Cell | null>(null);
+  /** The straight leg being drawn in this stroke: where it started and which way it runs. */
+  const roadLeg = useRef<{ o: Cell; axis: "c" | "r" | null } | null>(null);
   const [graphicsError, setGraphicsError] = useState(false);
   // Always daytime: the city is shown in daylight only.
   const [dayMode, setDayModeState] = useState<DayMode>("day");
@@ -300,6 +302,7 @@ export function CityGame() {
           zoom: (factor) => world?.zoom(factor),
           strokeEnd: () => {
             lastRoadCell.current = null;
+            roadLeg.current = null;
           },
           zone: (box) => setZone(box),
         },
@@ -316,6 +319,7 @@ export function CityGame() {
           zoom: (factor) => world?.zoom(factor),
           strokeEnd: () => {
             lastRoadCell.current = null;
+            roadLeg.current = null;
           },
           zone: (box) => setZone(box),
         },
@@ -422,6 +426,27 @@ export function CityGame() {
         if (!act.ok) toastRef.current(act.msg);
         else noteQuests();
       } else if (current?.kind === "road") {
+        // Roads run in straight lines: the stroke locks to a row or a column and
+        // turns a corner only when the finger moves clearly sideways.
+        const leg = roadLeg.current;
+        if (!leg || !lastRoadCell.current) roadLeg.current = { o: at, axis: null };
+        else {
+          const dc = Math.abs(at.c - leg.o.c);
+          const dr = Math.abs(at.r - leg.o.r);
+          if (!leg.axis && Math.max(dc, dr) >= 2) leg.axis = dc >= dr ? "c" : "r";
+          if (leg.axis) {
+            const side = leg.axis === "c" ? dr : dc;
+            if (side >= 4) {
+              // Turn: the corner is the last cell on the current line.
+              const corner = lastRoadCell.current;
+              roadLeg.current = { o: corner, axis: leg.axis === "c" ? "r" : "c" };
+            }
+            const cur = roadLeg.current!;
+            at = cur.axis === "c" ? { ...at, r: cur.o.r } : { ...at, c: cur.o.c };
+          } else {
+            at = Math.abs(at.c - leg.o.c) >= Math.abs(at.r - leg.o.r) ? { ...at, r: leg.o.r } : { ...at, c: leg.o.c };
+          }
+        }
         const from = lastRoadCell.current;
         const path = from
           ? routeOnLand(from.c, from.r, at.c, at.r)
@@ -717,7 +742,10 @@ export function CityGame() {
   useEffect(() => {
     worldRef.current?.setTool(tool);
     worldRef.current?.setZone(zone);
-    if (tool?.kind !== "road") lastRoadCell.current = null;
+    if (tool?.kind !== "road") {
+      lastRoadCell.current = null;
+      roadLeg.current = null;
+    }
   }, [tool, zone]);
 
   useEffect(() => {

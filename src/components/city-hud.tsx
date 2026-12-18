@@ -1141,7 +1141,7 @@ export function CityHud({
             {tool?.kind === "road" && (
               <p className="glass-sheet px-3 py-2 text-xs font-bold">
                 {t(
-                  "اسحب والطريق يلف مع اليابسة. الشوارع الرئيسية ثابتة في الأحياء، والجانبي بين القطع.",
+                  "اسحب والطريق يمشي مستقيم، ويلف زاوية لما تغيّر اتجاه إصبعك.",
                 )}{" "}
                 {priceOf(ROAD_COST, snap) === 0
                   ? t("مجاني.")
