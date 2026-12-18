@@ -28,7 +28,6 @@ import {
   X,
   Zap,
   ZapOff,
-  SunMoon,
   Home,
   Eraser,
   Factory,
@@ -808,27 +807,6 @@ export function CityHud({
                 <Navigation2 size={18} className="absolute inset-0" fill="currentColor" />
               </span>
             </Round>
-            <Round
-              label={t("الإضاءة: {mode}", {
-                mode: dayMode === "auto" ? "تلقائية" : dayMode === "day" ? "نهار" : "ليل",
-              })}
-              testid="day-mode"
-              on={dayMode === "night"}
-              onClick={() =>
-                onDayMode(dayMode === "auto" ? "day" : dayMode === "day" ? "night" : "auto")
-              }
-            >
-              <SunMoon size={18} />
-            </Round>
-            <span className="view-3d-badge" dir={dir}>
-              {t(
-                dayMode === "night"
-                  ? "ليل المدينة"
-                  : dayMode === "day"
-                    ? "نهار المدينة"
-                    : "دورة النهار والليل",
-              )}
-            </span>
           </div>
         )}
       </div>

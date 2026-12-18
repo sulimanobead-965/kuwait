@@ -154,7 +154,8 @@ export function CityGame() {
   const worldRef = useRef<CityWorld | FallbackCityWorld | null>(null);
   const lastRoadCell = useRef<Cell | null>(null);
   const [graphicsError, setGraphicsError] = useState(false);
-  const [dayMode, setDayModeState] = useState<DayMode>("auto");
+  // Always daytime: the city is shown in daylight only.
+  const [dayMode, setDayModeState] = useState<DayMode>("day");
 
   const [snap, setSnap] = useState<Sim>(createInitial());
   const [tool, setTool] = useState<Tool>(null);

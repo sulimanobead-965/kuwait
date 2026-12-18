@@ -442,7 +442,7 @@ export class CityWorld {
       lodLevels: 0,
       instancedPalms: 0,
       instancedCars: 0,
-      dayMode: "auto",
+      dayMode: "day",
       night: 0,
       lodDistribution: {},
       culledBuildings: 0,
