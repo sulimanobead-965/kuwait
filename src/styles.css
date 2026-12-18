@@ -53,6 +53,8 @@
   /* Pinned to every edge so no page colour shows under the bar on home-screen launch. */
   position: fixed;
   inset: 0;
+  /* iOS home-screen apps can report a viewport shorter than the screen; app/index.html measures the gap. */
+  bottom: calc(-1 * var(--shell-gap, 0px));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -725,7 +727,7 @@ body {
 
 /* Notch, Dynamic Island and home indicator. */
 .safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: calc(env(safe-area-inset-bottom) * 0.6);
   padding-left: max(0.5rem, env(safe-area-inset-left));
   padding-right: max(0.5rem, env(safe-area-inset-right));
 }
@@ -1350,14 +1352,19 @@ body {
 }
 
 /* Mission bar beside the player badge. */
-.mission-bar{left:calc(46% + 4px);right:4.4rem;min-height:3.9rem;max-width:15rem;transition:box-shadow .3s,transform .3s}
+.mission-bar{top:env(safe-area-inset-top);left:calc(46% + 4px);right:4.4rem;min-height:3.9rem;max-width:15rem;transition:box-shadow .3s,transform .3s}
 .mission-track{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.18);overflow:hidden}
 .mission-fill{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#3fd07a,#b8f26a);transition:width .6s cubic-bezier(.2,.8,.2,1)}
 .mission-done{transform:scale(1.06);box-shadow:0 0 0 2px #b8f26a,0 0 24px 6px rgba(184,242,106,.55)}
 
 /* Urgent event card with a countdown ring. */
-.flash-card{left:50%;top:5.4rem;width:min(92vw,22rem);transform:translateX(-50%);animation:flashIn .45s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 0 0 2px rgba(255,190,80,.7),0 16px 40px rgba(0,0,0,.45);z-index:30}
+.flash-card{left:50%;top:calc(env(safe-area-inset-top) + 5.4rem);width:min(92vw,22rem);transform:translateX(-50%);animation:flashIn .45s cubic-bezier(.2,1.4,.4,1) both;box-shadow:0 0 0 2px rgba(255,190,80,.7),0 16px 40px rgba(0,0,0,.45);z-index:30}
 .flash-ring{flex:none;display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:999px;font-weight:900;font-size:1rem;color:#fff;background:conic-gradient(#ffbe50 var(--p),rgba(255,255,255,.15) 0);position:relative}
 .flash-ring::before{content:"";position:absolute;inset:4px;border-radius:999px;background:#13305a}
 .flash-ring>span{position:relative}
 @keyframes flashIn{from{opacity:0;transform:translateX(-50%) translateY(-18px) scale(.9)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+
+/* Cards under the player badge clear the Dynamic Island too. */
+.hud-under-badge {
+  top: calc(env(safe-area-inset-top) + 5.2rem);
+}
