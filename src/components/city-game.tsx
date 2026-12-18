@@ -326,6 +326,19 @@ export function CityGame() {
       worldRef.current = world;
       failed = true;
     }
+    // Opening flight once the cover's play button is pressed (or right away if it
+    // was pressed before the city finished loading).
+    const playIntro = () => {
+      const w = worldRef.current as { introFlight?: (s?: number) => void } | null;
+      window.setTimeout(() => {
+        w?.introFlight?.();
+        audioRef.current?.unlock();
+        audioRef.current?.play("whoosh", !!simRef.current?.mute);
+      }, 120);
+    };
+    const flags = window as unknown as { __mohafezStarted?: boolean };
+    if (flags.__mohafezStarted) playIntro();
+    else window.addEventListener("mohafez:start", playIntro, { once: true });
     simRef.current = loadSim(FREE_ZONE);
     if (simRef.current.district) {
       simRef.current.started = true;

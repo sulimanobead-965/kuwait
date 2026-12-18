@@ -59,6 +59,7 @@ import {
   type ProjectOrder,
 } from "@/game/finance";
 import { NumberField } from "@/components/hud-social";
+import { useAfterIntro } from "@/components/use-after-intro";
 import { unreadVoices, type VoiceMood } from "@/game/voices";
 import {
   DEVELOPER_IDS,
@@ -144,7 +145,7 @@ export type MoreAction =
   | "language";
 
 /** Shown in the More menu, to tell which published version is open. */
-export const GAME_VERSION = "91";
+export const GAME_VERSION = "92";
 
 export function MoreSheet({
   snap,
@@ -1376,6 +1377,7 @@ export const TUTORIAL: { text: string; target: string }[] = [
 
 export function TutorialCard({ step, onSkip }: { step: number; onSkip: () => void }) {
   const [hidden, setHidden] = useState(false);
+  const ready = useAfterIntro();
   const item = TUTORIAL[step];
   useEffect(() => {
     if (!item) return;
@@ -1383,7 +1385,7 @@ export function TutorialCard({ step, onSkip }: { step: number; onSkip: () => voi
     el?.classList.add("tut-pulse");
     return () => el?.classList.remove("tut-pulse");
   }, [item]);
-  if (!item || hidden) return null;
+  if (!item || hidden || !ready) return null;
   return (
     <div className="tutorial-card sc-panel pointer-events-auto" dir={dirOf()} data-testid="tutorial">
       <div className="flex items-start gap-3">

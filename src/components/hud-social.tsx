@@ -5,6 +5,7 @@ import { stats, type Sim } from "@/game/sim";
 import { BUILDER_NAME, BUILDER_SIGN_ON, builderFee } from "@/game/builder";
 import { askRate, npcDef, NPCS, type NpcId } from "@/game/npcs";
 import { LangPicker } from "@/components/hud-panels";
+import { useAfterIntro } from "@/components/use-after-intro";
 import { currency, dirOf, percentSign, t, tx, useLang, bigNum, getLang } from "@/i18n";
 
 const fmt = (n: number) => bigNum(n, getLang());
@@ -45,6 +46,8 @@ export function PlayerSetup({
   const lang = useLang();
   const [name, setName] = useState(initial?.name ?? "");
   const [avatar, setAvatar] = useState(initial?.avatar ?? AVATARS[0]!);
+  const ready = useAfterIntro();
+  if (!ready) return null;
   return (
     <div className="celebrate pointer-events-auto" dir={dirOf(lang)}>
       <form

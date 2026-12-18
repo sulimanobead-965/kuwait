@@ -291,6 +291,8 @@ export class CityWorld {
   private targetGoal = this.target.clone();
   private viewHeight = 47;
   private viewHeightGoal = 47;
+  /** Opening flight after the cover: from high above, turning, down onto the city. */
+  private intro: { t0: number; dur: number; h0: number; h1: number; yaw0: number; yaw1: number; target: THREE.Vector3 } | null = null;
   private width = 1;
   private height = 1;
   private pixelRatio = 1;
@@ -663,6 +665,7 @@ export class CityWorld {
   }
 
   private onDown = (e: PointerEvent) => {
+    this.stopIntro();
     if (this.disabled) return;
     this.canvas.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -893,6 +896,7 @@ export class CityWorld {
   };
 
   private onWheel = (e: WheelEvent) => {
+    this.stopIntro();
     if (this.disabled) return;
     e.preventDefault();
     // Shift + wheel turns the map; the plain wheel zooms.
@@ -1025,6 +1029,33 @@ export class CityWorld {
   /** Current heading, 0–360 (0 = north up). */
   heading() {
     return ((this.yaw % 360) + 360) % 360;
+  }
+
+  /** Play the opening flight onto the current view (cancelled by any touch). */
+  introFlight(seconds = 3.6) {
+    const h1 = this.viewHeightGoal;
+    this.intro = {
+      t0: this.elapsed,
+      dur: seconds,
+      h0: Math.min(MAX_VIEW, Math.max(h1 * 9, 260)),
+      h1,
+      yaw0: this.yawGoal + 150,
+      yaw1: this.yawGoal,
+      target: this.targetGoal.clone(),
+    };
+    this.viewHeight = this.intro.h0;
+    this.yaw = this.intro.yaw0;
+    this.updateProjection();
+    this.poseCamera();
+  }
+
+  private stopIntro() {
+    if (!this.intro) return;
+    this.viewHeight = this.viewHeightGoal = this.intro.h1;
+    this.yaw = this.yawGoal = this.intro.yaw1;
+    this.intro = null;
+    this.updateProjection();
+    this.poseCamera();
   }
 
   focus(cell: Cell, viewHeight = 32) {
@@ -2052,6 +2083,21 @@ export class CityWorld {
     this.sea.update(this.elapsed);
     this.waterfront?.update(this.elapsed);
     const smoothing = 1 - Math.exp(-dt * 9);
+    if (this.intro) {
+      const k = Math.min(1, (this.elapsed - this.intro.t0) / this.intro.dur);
+      // Ease in-out, with the height falling on a log scale so the dive feels even.
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      this.viewHeight = this.viewHeightGoal = Math.exp(
+        Math.log(this.intro.h0) + (Math.log(this.intro.h1) - Math.log(this.intro.h0)) * e,
+      );
+      this.yaw = this.yawGoal = this.intro.yaw0 + (this.intro.yaw1 - this.intro.yaw0) * e;
+      this.target.copy(this.intro.target);
+      this.targetGoal.copy(this.intro.target);
+      this.updateProjection();
+      this.poseCamera();
+      this.dirtyShadows = true;
+      if (k >= 1) this.intro = null;
+    }
     if (Math.abs(this.yaw - this.yawGoal) > 0.02) {
       this.yaw += (this.yawGoal - this.yaw) * (1 - Math.exp(-dt * 10));
       this.poseCamera();

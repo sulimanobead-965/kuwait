@@ -1,4 +1,4 @@
-export type SoundKind = "place" | "road" | "collect" | "error" | "quest";
+export type SoundKind = "place" | "road" | "collect" | "error" | "quest" | "whoosh";
 
 let soundHook: ((kind: SoundKind) => void) | null = null;
 
@@ -35,6 +35,34 @@ export function createAudio() {
     g.connect(c.destination);
     o.start(t);
     o.stop(t + dur);
+  }
+
+  /** A swell of filtered noise: wind rushing past as the camera dives in. */
+  function whoosh(dur: number) {
+    const c = ensure();
+    const t = c.currentTime;
+    const buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i += 1) d[i] = Math.random() * 2 - 1;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const f = c.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(300, t);
+    f.frequency.exponentialRampToValueAtTime(1600, t + dur * 0.6);
+    f.frequency.exponentialRampToValueAtTime(400, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.12, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f);
+    f.connect(g);
+    g.connect(c.destination);
+    src.start(t);
+    src.stop(t + dur);
+    // A soft chord as the city comes into view.
+    [293.66, 369.99, 440].forEach((fr, i) => tone(fr, 1.4, "sine", 0.035, dur * 0.8 + i * 0.06));
   }
 
   // Background music: a slow, quiet loop in maqam hijaz (D, Eb, F#, G, A, Bb, C) with a
@@ -131,7 +159,7 @@ export function createAudio() {
         /* ignore */
       }
     },
-    play(kind: "place" | "road" | "collect" | "error" | "quest", mute: boolean) {
+    play(kind: SoundKind, mute: boolean) {
       // A light tap on phones that support it (set by the native app shell).
       soundHook?.(kind);
       if (mute) return;
@@ -144,6 +172,8 @@ export function createAudio() {
         } else if (kind === "collect") {
           tone(880, 0.07, "sine", 0.05);
           tone(1175, 0.11, "sine", 0.04, 0.06);
+        } else if (kind === "whoosh") {
+          whoosh(3.4);
         } else if (kind === "error") {
           tone(180, 0.12, "square", 0.03);
         } else {

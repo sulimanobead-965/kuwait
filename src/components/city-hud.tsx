@@ -777,6 +777,7 @@ export function CityHud({
             </span>
           </button>
         )}
+        {snap.started && !panel && <MissionBar snap={snap} onOpen={() => togglePanel("advisors")} />}
         {snap.started && (
           <div className="hud-left pointer-events-auto absolute flex flex-col gap-2">
             <PeopleButton unread={unreadCount(snap)} onClick={() => togglePanel("people")} />
@@ -1321,6 +1322,44 @@ export function CityHud({
         {celebration && <CelebrationCard item={celebration} onClose={onCelebrationClose} />}
       </div>
     </>
+  );
+}
+
+/**
+ * The current mission, always in view at the top of the map: what to do, a
+ * progress bar and the reward, with a short glow when a mission is finished.
+ */
+function MissionBar({ snap, onOpen }: { snap: Sim; onOpen: () => void }) {
+  const q = QUESTS[snap.quest];
+  const [flash, setFlash] = useState(false);
+  const last = useRef(snap.quest);
+  useEffect(() => {
+    if (snap.quest === last.current) return;
+    last.current = snap.quest;
+    setFlash(true);
+    const id = window.setTimeout(() => setFlash(false), 1600);
+    return () => window.clearTimeout(id);
+  }, [snap.quest]);
+  if (!q) return null;
+  const done = Math.min(q.total, q.progress(snap));
+  const pct = Math.round((done / Math.max(1, q.total)) * 100);
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      data-testid="mission"
+      className={`mission-bar nv-glass pointer-events-auto absolute top-0 mt-2 flex flex-col gap-1 rounded-2xl px-2.5 py-1.5 text-start text-white ${flash ? "mission-done" : ""}`}
+      dir={dirOf()}
+    >
+      <span className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-sc-gold">
+        <span>🎯 {t("مهمة")}</span>
+        <span dir="ltr">+{money(q.reward)}</span>
+      </span>
+      <span className="line-clamp-2 text-xs font-extrabold leading-snug">{t(q.text)}</span>
+      <span className="mission-track">
+        <span className="mission-fill" style={{ width: `${pct}%` }} />
+      </span>
+    </button>
   );
 }
 

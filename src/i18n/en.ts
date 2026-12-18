@@ -2119,4 +2119,5 @@ export const EN: Record<string, string> = {
   "رأس المال": "Capital",
   "القيمة السوقية": "Market value",
   "أدرج الشركة": "List the company",
+  "مهمة": "Mission",
 };
