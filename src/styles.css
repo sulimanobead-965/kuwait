@@ -1703,27 +1703,15 @@ body {
   box-shadow: 0 0 0 2px #fff;
 }
 
-/* iOS home-screen launch can leave a strip under the page that only the page background
-   reaches: the dock then sits flush on the bottom edge and that strip matches it. */
+/* iOS home-screen launch (black-translucent status bar) makes the viewport shorter than the
+   screen by the status-bar height, leaving a dead strip at the bottom. Stretch the app over
+   that strip so the whole screen is used and the dock sits at its normal place. */
 html.ios-gap,
 html.ios-gap body {
   background: #f8f9fa;
 }
 
-html.ios-gap .glass-dock {
-  margin: 0;
-  max-width: none;
-  border-radius: 1.4rem 1.4rem 0 0;
-  border-bottom: 0;
-  background: #f8f9fa;
-  box-shadow: 0 -2px 10px rgb(32 33 36 / 0.12);
-}
-
-html.ios-gap .sc-status.safe-bottom {
-  padding-bottom: 0;
-}
-
-html.ios-gap .sc-status.safe-bottom {
-  padding-left: 0;
-  padding-right: 0;
+html.ios-gap .game-shell {
+  bottom: auto;
+  height: calc(100% + var(--ios-gap, 0px));
 }
